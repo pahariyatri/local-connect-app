@@ -7,6 +7,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import Button from "../components/atoms/Button";
 import StepProgress from "../builder/components/StepProgress";
+import DateRangePicker from "../builder/components/DateRangePicker";
+import { useLocalizationContext } from "@/contexts/LocalizationContext";
 import layoutStyles from "../builder/builder.module.css";
 import { getLocations } from "@/services/catalogService";
 import {
@@ -58,20 +60,11 @@ const fmt = (d: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en
 const field = "w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-base text-slate-900 placeholder:text-slate-400 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-100";
 const label = "block text-sm font-semibold text-slate-800 mb-2";
 
-function Stepper({ value, onChange, min, max, labelText }: { value: number; onChange: (n: number) => void; min: number; max: number; labelText: string }) {
-  return (
-    <div className="flex items-center gap-4">
-      <button type="button" aria-label={`Fewer ${labelText}`} onClick={() => onChange(Math.max(min, value - 1))} className="h-12 w-12 rounded-2xl border border-slate-300 bg-white text-xl font-bold text-slate-700">−</button>
-      <span className="w-8 text-center text-xl font-black text-slate-900" aria-live="polite">{value}</span>
-      <button type="button" aria-label={`More ${labelText}`} onClick={() => onChange(Math.min(max, value + 1))} className="h-12 w-12 rounded-2xl border border-slate-300 bg-white text-xl font-bold text-slate-700">+</button>
-    </div>
-  );
-}
-
 function RequestJourney() {
   const router = useRouter();
   const sp = useSearchParams();
   const { user, authStatus } = useAuth();
+  const { dict } = useLocalizationContext();
   const contentRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   const [places, setPlaces] = useState<{ id: number; name: string; type: string }[]>([]);
@@ -276,24 +269,43 @@ function RequestJourney() {
             )}
 
             {d.step === 2 && (
-              <section className="space-y-7" aria-labelledby="rq-h2">
+              <section className="space-y-4" aria-labelledby="rq-h2">
                 <div>
                   <h1 id="rq-h2" className="text-2xl sm:text-3xl font-black text-slate-900">When, and for how many?</h1>
                   <p className="text-sm text-slate-600 mt-1">{catLabel} in {d.place}</p>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div><label htmlFor="rq-start" className={label}>From</label><input id="rq-start" type="date" min={today()} className={field} value={d.startDate} onChange={(e) => set("startDate", e.target.value)} /></div>
-                  <div><label htmlFor="rq-end" className={label}>To <span className="font-normal text-slate-500">(optional)</span></label><input id="rq-end" type="date" min={d.startDate || today()} className={field} value={d.endDate} onChange={(e) => set("endDate", e.target.value)} /></div>
+                {/* Same calendar and counters as the trip builder's dates step. */}
+                <div className="p-4 sm:p-6 bg-white rounded-[2rem] shadow-sm border border-slate-100" data-testid="rq-dates">
+                  <DateRangePicker
+                    startDate={d.startDate || null}
+                    endDate={d.endDate || null}
+                    onDateChange={(start, end) => setD((x) => ({ ...x, startDate: start || "", endDate: end || "", flexibleDates: start ? false : x.flexibleDates }))}
+                    dict={dict}
+                  />
+                  <label className="mt-4 flex min-h-[44px] items-center gap-3 text-sm font-medium text-slate-800">
+                    <input type="checkbox" className="h-5 w-5 accent-emerald-700" checked={d.flexibleDates} onChange={(e) => set("flexibleDates", e.target.checked)} data-testid="rq-flexible" />
+                    I don't have exact dates yet
+                  </label>
                 </div>
                 {!datesOk && <p className="text-sm text-red-700">Dates can't be in the past, and the end date must come after the start.</p>}
-                <label className="flex min-h-[44px] items-center gap-3 text-sm font-medium text-slate-800">
-                  <input type="checkbox" className="h-5 w-5 accent-emerald-700" checked={d.flexibleDates} onChange={(e) => set("flexibleDates", e.target.checked)} />
-                  I don't have exact dates yet
-                </label>
-                <div className="flex flex-wrap gap-10">
-                  <div><p className={label}>Travelers</p><Stepper value={d.guests} onChange={(n) => set("guests", n)} min={1} max={30} labelText="travelers" /></div>
-                  {d.category === "stay" && <div><p className={label}>Rooms</p><Stepper value={d.rooms} onChange={(n) => set("rooms", n)} min={1} max={10} labelText="rooms" /></div>}
-                </div>
+                {([
+                  ["Guests", "How many people are travelling?", "guests", 1, 30] as const,
+                  ...(d.category === "stay" ? [["Rooms", "How many rooms do you need?", "rooms", 1, 10] as const] : []),
+                ]).map(([title, sub, key, min, max]) => (
+                  <div key={key} className="p-4 sm:p-6 bg-white rounded-[2rem] shadow-sm border border-slate-100 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="font-bold text-slate-900">{title}</p>
+                      <p className="text-xs text-slate-500">{sub}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button type="button" aria-label={`Fewer ${title.toLowerCase()}`} onClick={() => set(key, Math.max(min, d[key] - 1))} disabled={d[key] <= min}
+                        className="w-11 h-11 rounded-full border border-slate-200 text-xl font-bold disabled:opacity-40">−</button>
+                      <span className="w-8 text-center text-lg font-black tabular-nums" aria-live="polite">{d[key]}</span>
+                      <button type="button" aria-label={`More ${title.toLowerCase()}`} onClick={() => set(key, Math.min(max, d[key] + 1))} disabled={d[key] >= max}
+                        className="w-11 h-11 rounded-full border border-slate-200 text-xl font-bold disabled:opacity-40">+</button>
+                    </div>
+                  </div>
+                ))}
                 {d.category === "transport" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div><label htmlFor="rq-from" className={label}>Pickup from</label><input id="rq-from" className={field} value={d.from} maxLength={80} onChange={(e) => set("from", e.target.value)} placeholder="e.g. Bhuntar airport" /></div>
