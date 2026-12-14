@@ -7,7 +7,7 @@ import { Icon } from '../atoms/Icon';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocalizationContext } from '@/contexts/LocalizationContext';
 import { BRAND_CONFIG } from '@/config/brandConfig';
-import { userAvatarInitial } from '@/utils/text';
+import AccountMenu from '../molecules/AccountMenu';
 
 export default function Header() {
   const pathname = usePathname();
@@ -27,6 +27,9 @@ export default function Header() {
     : 'My Account';
 
   const handleLogout = () => {
+    // Drop the cached vendor id so the next account on this browser never
+    // inherits it (it caused 403s on /booking/vendor/:id).
+    try { window.localStorage.removeItem('vendorId'); } catch { /* non-fatal */ }
     logout();
     router.push(`/`);
   };
@@ -48,8 +51,14 @@ export default function Header() {
   }, [pathname]);
 
   const isVendor = !!user && /vendor|host|broker/i.test(user.role || '');
+  const isAdmin = user?.role === 'Admin';
 
-  const navLinks = isVendor
+  const navLinks = isAdmin
+    ? [
+        { href: `/admin/dashboard`, label: 'Admin dashboard' },
+        { href: `/explore`, label: 'Explore' },
+      ]
+    : isVendor
     ? [
         { href: `/vendor/dashboard`, label: 'Dashboard' },
         { href: `/vendor/services`, label: 'Services' },
@@ -122,30 +131,7 @@ export default function Header() {
           {/* Desktop User Section */}
           <div className="hidden lg:flex items-center gap-2">
             {user ? (
-              <div className="flex items-center gap-1.5 bg-slate-50 p-1 pl-1.5 pr-2 rounded-full border border-slate-200/70">
-                <Link
-                  href={`/profile`}
-                  data-testid="header-account"
-                  className="flex items-center gap-2 hover:opacity-80 transition-opacity"
-                >
-                  <span className="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[11px] font-black shadow-sm flex-shrink-0">
-                    {userAvatarInitial(user.name, user.phone)}
-                  </span>
-                  <span className="text-xs font-bold text-slate-800 max-w-[120px] truncate">
-                    {accountLabel}
-                  </span>
-                </Link>
-                <div className="w-[1px] h-4 bg-slate-200 mx-1" />
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  data-testid="header-logout"
-                  className="text-[11px] font-bold text-slate-500 hover:text-rose-600 px-2 py-1 rounded-full hover:bg-rose-50 transition-colors"
-                  title={commonDict.log_out || 'Log out'}
-                >
-                  {commonDict.log_out || 'Log out'}
-                </button>
-              </div>
+              <AccountMenu user={user} accountLabel={accountLabel} logoutLabel={commonDict.log_out || 'Log out'} onLogout={handleLogout} />
             ) : (
               <Link
                 href={`/auth/login`}
@@ -164,14 +150,7 @@ export default function Header() {
               Trip/Sign In from the header at all on mobile (AUDIT-056). */}
           <div className="lg:hidden flex items-center gap-2">
             {user && (
-              <Link
-                href={`/profile`}
-                data-testid="header-account-mobile"
-                aria-label="Your account"
-                className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-black shadow-sm active:scale-95 transition-transform"
-              >
-                {userAvatarInitial(user.name, user.phone)}
-              </Link>
+              <AccountMenu user={user} accountLabel={accountLabel} logoutLabel={commonDict.log_out || 'Log out'} onLogout={handleLogout} />
             )}
 
             <div className="relative" ref={mobileMenuRef}>
@@ -211,23 +190,7 @@ export default function Header() {
                   </Link>
 
                   <div className="border-t border-slate-100 mt-1.5 pt-1.5">
-                    {user ? (
-                      <>
-                        <Link
-                          href={`/profile`}
-                          className="block px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                        >
-                          {accountLabel}
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={handleLogout}
-                          className="w-full text-left px-4 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50"
-                        >
-                          {commonDict.log_out || 'Log out'}
-                        </button>
-                      </>
-                    ) : (
+                    {user ? null : (
                       <Link
                         href={`/auth/login`}
                         data-testid="header-mobile-sign-in"

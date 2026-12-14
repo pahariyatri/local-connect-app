@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, Suspense } from "react";
+import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Typography from "../../components/atoms/Typography";
@@ -8,10 +8,11 @@ import Button from "../../components/atoms/Button";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
 import Loading from "@/app/components/atoms/Loading";
 import { getVendorBookings, getVendorItems, respondToBookingItem, updateBookingItemFulfilment } from "@/services/bookingService";
-import { getMyVendor } from "@/services/vendorService";
+import { useMyVendorId } from "@/hooks/useMyVendorId";
+import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, VendorStage, formatInr, stageOf } from "@/utils/vendorStage";
 import { toApiUiError } from "@/utils/apiErrors";
 
-type FilterKey = "requests" | "all" | "pending" | "confirmed" | "completed" | "cancelled";
+type FilterKey = "requests" | "all" | Exclude<VendorStage, "needs_response">;
 type ViewMode = "list" | "calendar";
 
 const MONTH_NAMES = [
@@ -19,27 +20,10 @@ const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December"
 ];
 
-// Backend BookingStatus (backend/src/feature/booking/entities/booking.entity.ts)
-// collapsed into the four buckets the existing UI/translations already use.
-const STATUS_TO_FILTER: Record<string, FilterKey> = {
-  CREATED: "pending",
-  PAYMENT_PENDING: "pending",
-  CONFIRMED: "confirmed",
-  VENDOR_ACCEPTED: "confirmed",
-  COMPLETED: "completed",
-  CANCELLED: "cancelled",
-  REFUNDED: "cancelled",
-  ABANDONED: "cancelled",
-};
-
-const STATUS_BADGE: Record<FilterKey, string> = {
-  requests: "bg-orange-100 text-orange-700",
-  all: "bg-slate-100 text-slate-700",
-  pending: "bg-amber-100 text-amber-700",
-  confirmed: "bg-emerald-500 text-white",
-  completed: "bg-slate-100 text-slate-400",
-  cancelled: "bg-red-100 text-red-700",
-};
+// Bookings are bucketed by the backend's vendor-facing stage (utils/vendorStage),
+// not the raw BookingStatus: payment-first bookings turn CONFIRMED before the
+// vendor answers, which used to leave "Pending" empty while requests waited.
+const LIST_FILTERS: Array<"all" | Exclude<VendorStage, "needs_response">> = ["all", "awaiting_payment", "confirmed", "completed", "cancelled"];
 
 function PackageIcon({ className = "" }: { className?: string }) {
   return (
@@ -82,33 +66,13 @@ function ManageBookingsPageContent() {
   const [calendarDate, setCalendarDate] = useState<Date>(new Date());
   const [selectedDay, setSelectedDay] = useState<number>(new Date().getDate());
 
-  // Lazy initializer (not an effect) — localStorage only exists client-side,
-  // but this page is behind auth and always client-rendered in practice.
-  const [vendorId, setVendorId] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    try { return window.localStorage.getItem("vendorId"); } catch { return null; }
-  });
+  const { vendorId, resolving: resolvingVendor } = useMyVendorId();
 
-  const [resolvingVendor, setResolvingVendor] = useState(() => {
-    if (typeof window === "undefined") return true;
-    try { return !window.localStorage.getItem("vendorId"); } catch { return true; }
-  });
-
-  useEffect(() => {
-    if (vendorId) return;
-    let cancelled = false;
-    getMyVendor()
-      .then((vendor) => {
-        if (cancelled || !vendor?.id) return;
-        setVendorId(vendor.id);
-        try { window.localStorage.setItem("vendorId", vendor.id); } catch { /* non-fatal */ }
-      })
-      .catch(() => { /* handled by empty state */ })
-      .finally(() => { if (!cancelled) setResolvingVendor(false); });
-    return () => { cancelled = true; };
-  }, [vendorId]);
-
-  const [filter, setFilter] = useState<FilterKey>("all");
+  const [filter, setFilterState] = useState<FilterKey>("all");
+  // Open on "Requests" when something waits for this vendor's answer, until the
+  // vendor picks a tab themselves.
+  const userPickedFilter = useRef(false);
+  const setFilter = (f: FilterKey) => { userPickedFilter.current = true; setFilterState(f); };
   const [bookings, setBookings] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [state, setState] = useState<"idle" | "loading" | "error" | "ready">("idle");
@@ -152,6 +116,7 @@ function ManageBookingsPageContent() {
       setPendingItems(items);
       setToDeliver(accepted.filter((i: any) => ["CONFIRMED", "TRAVEL_IN_PROGRESS"].includes(i.booking?.status) && !i.completedAt));
       setItemsState("ready");
+      if (!userPickedFilter.current && items.length > 0) setFilterState("requests");
     } catch {
       setItemsState("error");
     }
@@ -196,13 +161,13 @@ function ManageBookingsPageContent() {
   const res = dict.page.vendor_onboarding.guest_assists;
   const bookingRes = dict.page.vendor_dashboard.bookings;
 
-  const filterCounts: Record<FilterKey, number> = { requests: pendingItems.length, all: bookings.length, pending: 0, confirmed: 0, completed: 0, cancelled: 0 };
-  bookings.forEach((b) => { filterCounts[STATUS_TO_FILTER[b.status] || "pending"]++; });
+  const filterCounts: Record<FilterKey, number> = { requests: pendingItems.length, all: bookings.length, awaiting_payment: 0, confirmed: 0, completed: 0, cancelled: 0 };
+  bookings.forEach((b) => { const st = stageOf(b); if (st !== "needs_response") filterCounts[st]++; });
 
-  const filtered = filter === "all" ? bookings : bookings.filter((b) => STATUS_TO_FILTER[b.status] === filter);
+  const filtered = filter === "all" ? bookings : bookings.filter((b) => stageOf(b) === filter);
   const totalRevenue = bookings
-    .filter((b) => STATUS_TO_FILTER[b.status] !== "cancelled")
-    .reduce((sum, b) => sum + Number(b.totalAmount || 0), 0);
+    .filter((b) => stageOf(b) !== "cancelled")
+    .reduce((sum, b) => sum + Number(b.vendorAmount ?? b.totalAmount ?? 0), 0);
 
   if (resolvingVendor) return <Loading />;
 
@@ -288,9 +253,9 @@ function ManageBookingsPageContent() {
                 filter === "requests" ? "bg-slate-900 text-white" : "bg-amber-50 text-amber-700 border border-amber-100 hover:bg-amber-100"
               }`}
             >
-              Requests <span className="ml-1 opacity-70">({filterCounts.requests})</span>
+              Requests <span className="ml-1 opacity-70">({itemsState === "ready" ? filterCounts.requests : "…"})</span>
             </button>
-            {(["all", "pending", "confirmed", "completed", "cancelled"] as FilterKey[]).map((key) => (
+            {LIST_FILTERS.map((key) => (
               <button
                 key={key}
                 onClick={() => setFilter(key)}
@@ -298,7 +263,7 @@ function ManageBookingsPageContent() {
                   filter === key ? "bg-slate-900 text-white" : "bg-white text-slate-500 border border-slate-100 hover:bg-slate-50"
                 }`}
               >
-                {bookingRes.filters[key]} <span className="ml-1 opacity-60">({filterCounts[key]})</span>
+                {key === "all" ? bookingRes.filters.all : VENDOR_STAGE_CHIP[key]} <span className="ml-1 opacity-60">({filterCounts[key]})</span>
               </button>
             ))}
           </div>
@@ -346,7 +311,10 @@ function ManageBookingsPageContent() {
                       {guestName} · {item.booking?.guestCount} guest{item.booking?.guestCount === 1 ? "" : "s"} · {item.booking?.travelDate ? new Date(item.booking.travelDate).toLocaleDateString() : "—"}
                     </p>
                     <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-50">
-                      <span className="text-lg font-bold text-emerald-600">₹{Number(item.vendorPrice || 0).toLocaleString()}</span>
+                      <div className="flex flex-col">
+                        <span className="text-lg font-bold text-emerald-600">{formatInr(item.subtotal ?? item.vendorPrice)}</span>
+                        <Link href={`/vendor/bookings/${item.booking?.id}`} className="text-xs font-semibold text-slate-600 underline underline-offset-2">View details</Link>
+                      </div>
                       <div className="flex gap-2">
                         <button
                           onClick={() => handleRespond(item.id, "reject")}
@@ -438,7 +406,7 @@ function ManageBookingsPageContent() {
           {filter !== "requests" && state === "ready" && (
             <div className="space-y-6">
               {filtered.map((booking, idx) => {
-                const filterKey = STATUS_TO_FILTER[booking.status] || "pending";
+                const stage = stageOf(booking);
                 const customerName = [booking.user?.firstName, booking.user?.lastName].filter(Boolean).join(" ") || "Guest";
                 return (
                   <div
@@ -456,8 +424,8 @@ function ManageBookingsPageContent() {
                           <h3 className="text-base font-bold text-slate-900 leading-tight truncate">{booking.directService?.name || booking.package?.name || "Trip request"}</h3>
                         </div>
                       </div>
-                      <span className={`px-3 py-1 rounded-full text-[10px] font-semibold shrink-0 ${STATUS_BADGE[filterKey]}`}>
-                        {bookingRes.filters[filterKey]}
+                      <span className={`px-3 py-1 rounded-full text-[10px] font-semibold shrink-0 ${VENDOR_STAGE_BADGE[stage]}`}>
+                        {VENDOR_STAGE_CHIP[stage]}
                       </span>
                     </div>
 
@@ -476,13 +444,17 @@ function ManageBookingsPageContent() {
                       </div>
                       <div className="text-right">
                         <p className="text-xs font-medium text-slate-400 mb-0.5">{res.card.earnings}</p>
-                        <p className="text-base font-bold text-emerald-600">₹{Number(booking.totalAmount || 0).toLocaleString()}</p>
+                        <p className="text-base font-bold text-emerald-600">{formatInr(booking.vendorAmount ?? booking.totalAmount)}</p>
                       </div>
                     </div>
 
-                    <Button variant="ghost" className="w-full h-11 rounded-xl bg-slate-50 hover:bg-white hover:border-emerald-100 text-slate-900 font-semibold text-sm border border-slate-100 transition-all">
+                    <Link
+                      href={`/vendor/bookings/${booking.id}`}
+                      data-testid="vendor-booking-details-link"
+                      className="flex items-center justify-center w-full min-h-[44px] rounded-xl bg-slate-50 hover:bg-white hover:border-emerald-200 text-slate-900 font-semibold text-sm border border-slate-200 transition-all"
+                    >
                       {res.card.details}
-                    </Button>
+                    </Link>
                   </div>
                 );
               })}
@@ -493,7 +465,7 @@ function ManageBookingsPageContent() {
                     {bookingRes.not_found}
                   </Typography>
                   <p className="text-slate-400 text-sm font-medium">
-                    {filter === "all" ? bookingRes.empty_state : bookingRes.empty_filter.replace("{filter}", bookingRes.filters[filter])}
+                    {filter === "all" ? bookingRes.empty_state : bookingRes.empty_filter.replace("{filter}", VENDOR_STAGE_CHIP[filter])}
                   </p>
                 </div>
               )}
@@ -581,23 +553,23 @@ function ManageBookingsPageContent() {
             {selectedDayBookings.length > 0 ? (
               <div className="space-y-4 pt-2">
                 {selectedDayBookings.map((booking) => {
-                  const filterKey = STATUS_TO_FILTER[booking.status] || "pending";
+                  const stage = stageOf(booking);
                   const guestName = [booking.user?.firstName, booking.user?.lastName].filter(Boolean).join(" ") || "Guest";
                   return (
-                    <div key={booking.id} className="p-5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                    <Link href={`/vendor/bookings/${booking.id}`} key={booking.id} className="p-5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between hover:border-emerald-200">
                       <div>
-                        <span className={`px-2.5 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest ${STATUS_BADGE[filterKey]}`}>
-                          {bookingRes.filters[filterKey]}
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${VENDOR_STAGE_BADGE[stage]}`}>
+                          {VENDOR_STAGE_CHIP[stage]}
                         </span>
-                        <h4 className="font-black text-slate-900 text-sm mt-1">{booking.package?.name || `Booking #${booking.id}`}</h4>
+                        <h4 className="font-black text-slate-900 text-sm mt-1">{booking.directService?.name || booking.package?.name || `Booking #${booking.id}`}</h4>
                         <p className="text-xs text-slate-400 font-medium">
                           {guestName} · {booking.guestCount} guest{booking.guestCount === 1 ? "" : "s"}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-black text-emerald-600">₹{Number(booking.totalAmount || 0).toLocaleString()}</p>
+                        <p className="text-sm font-black text-emerald-600">{formatInr(booking.vendorAmount ?? booking.totalAmount)}</p>
                       </div>
-                    </div>
+                    </Link>
                   );
                 })}
               </div>

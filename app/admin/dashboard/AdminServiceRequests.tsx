@@ -1,0 +1,178 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  REQUEST_CATEGORY_LABEL,
+  REQUEST_STATUS_BADGE,
+  REQUEST_STATUS_LABEL,
+  adminDemandSummary,
+  adminListServiceRequests,
+  adminUpdateServiceRequest,
+  type RequestStatus,
+} from "@/services/serviceRequestService";
+import { toApiUiError } from "@/utils/apiErrors";
+import { formatDate } from "@/utils/vendorStage";
+
+const STATUSES: RequestStatus[] = ["new", "reviewing", "checking_vendors", "matched", "no_supply", "cancelled_by_traveler", "spam"];
+const maskPhone = (p?: string | null) => (p && p.length >= 4 ? `+91 ******${p.slice(-4)}` : "—");
+
+/**
+ * Admin queue for traveler service requests + a demand table (place × category).
+ * Contacting providers stays manual: the founder sends messages; this screen
+ * only tracks status. A "matched" request must link an APPROVED service (the
+ * API enforces it).
+ */
+export default function AdminServiceRequests() {
+  const [filter, setFilter] = useState<"" | RequestStatus>("");
+  const [rows, setRows] = useState<any[]>([]);
+  const [demand, setDemand] = useState<any[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [edits, setEdits] = useState<Record<number, { status?: RequestStatus; adminNotes?: string; matchedServiceId?: string }>>({});
+  const [saving, setSaving] = useState<number | null>(null);
+  const [revealPhone, setRevealPhone] = useState<Record<number, boolean>>({});
+
+  const load = useCallback(async () => {
+    setState("loading");
+    setError(null);
+    try {
+      const [list, summary] = await Promise.all([adminListServiceRequests({ status: filter || undefined }), adminDemandSummary(30)]);
+      setRows(list.data);
+      setDemand(summary);
+      setState("ready");
+    } catch (err) {
+      setError(toApiUiError(err, "Could not load service requests.").message);
+      setState("error");
+    }
+  }, [filter]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const save = async (r: any) => {
+    const e = edits[r.id] || {};
+    setSaving(r.id);
+    setError(null);
+    try {
+      const body: any = {};
+      if (e.status && e.status !== r.status) body.status = e.status;
+      if (e.adminNotes !== undefined && e.adminNotes !== (r.adminNotes || "")) body.adminNotes = e.adminNotes;
+      if (e.matchedServiceId !== undefined) body.matchedServiceId = e.matchedServiceId.trim() ? Number(e.matchedServiceId) : null;
+      const updated = await adminUpdateServiceRequest(r.id, body);
+      setRows((list) => list.map((x) => (x.id === r.id ? { ...x, ...updated } : x)));
+      setEdits((m) => { const n = { ...m }; delete n[r.id]; return n; });
+    } catch (err) {
+      setError(toApiUiError(err, "Could not save.").message);
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6" data-testid="admin-service-requests">
+      <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6">
+        <h2 className="text-base font-bold text-slate-900">Demand · last 30 days</h2>
+        <p className="text-xs text-slate-600 mt-0.5 mb-4">Explicit traveler requests by place and category. Zero-result searches are under "Supply vs demand".</p>
+        {demand.length === 0 ? (
+          <p className="text-sm text-slate-600">No requests in the last 30 days.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-xs text-slate-500"><th className="py-2 pr-3">Place</th><th className="py-2 pr-3">Category</th><th className="py-2 pr-3 text-right">Requests</th><th className="py-2 pr-3 text-right">Open</th><th className="py-2 pr-3 text-right">Matched</th><th className="py-2 text-right">Travelers</th></tr></thead>
+              <tbody>
+                {demand.map((d, i) => (
+                  <tr key={i} className="border-t border-slate-100" data-testid="demand-row">
+                    <td className="py-2 pr-3 font-semibold text-slate-900">{d.place}</td>
+                    <td className="py-2 pr-3">{REQUEST_CATEGORY_LABEL[d.category as keyof typeof REQUEST_CATEGORY_LABEL] || d.category}</td>
+                    <td className="py-2 pr-3 text-right">{d.total}</td>
+                    <td className="py-2 pr-3 text-right">{d.open}</td>
+                    <td className="py-2 pr-3 text-right">{d.matched}</td>
+                    <td className="py-2 text-right">{d.guests}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 className="text-base font-bold text-slate-900">Requests</h2>
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            Status
+            <select value={filter} onChange={(e) => setFilter(e.target.value as any)} className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-sm">
+              <option value="">All</option>
+              {STATUSES.map((s) => <option key={s} value={s}>{REQUEST_STATUS_LABEL[s]}</option>)}
+            </select>
+          </label>
+        </div>
+
+        {error && <p role="alert" className="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>}
+        {state === "loading" && <div className="h-24 rounded-2xl bg-slate-50 animate-pulse" />}
+        {state === "ready" && rows.length === 0 && <p className="text-sm text-slate-600">No requests{filter ? " with this status" : ""}.</p>}
+
+        <ul className="space-y-4">
+          {rows.map((r) => {
+            const e = edits[r.id] || {};
+            const status = (e.status || r.status) as RequestStatus;
+            const traveler = r.traveler || {};
+            const dirty = Object.keys(e).length > 0;
+            return (
+              <li key={r.id} className="rounded-2xl border border-slate-200 p-4" data-testid="admin-request">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500">{r.ref} · {formatDate(r.createdAt)} · via {String(r.source).replace("_", " ")}</p>
+                    <p className="text-base font-bold text-slate-900">{REQUEST_CATEGORY_LABEL[r.category as keyof typeof REQUEST_CATEGORY_LABEL] || r.category} in {r.place || "—"}</p>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      {r.guests} traveler{r.guests === 1 ? "" : "s"}
+                      {r.startDate ? ` · ${formatDate(r.startDate)}${r.endDate ? ` – ${formatDate(r.endDate)}` : ""}` : " · dates not given"}
+                      {r.flexibleDates ? " · flexible" : ""}
+                    </p>
+                  </div>
+                  <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${REQUEST_STATUS_BADGE[r.status as RequestStatus]}`}>{REQUEST_STATUS_LABEL[r.status as RequestStatus] || r.status}</span>
+                </div>
+
+                <dl className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
+                  <div><dt className="inline text-slate-500">Traveler: </dt><dd className="inline font-semibold">{[traveler.firstName, traveler.lastName].filter(Boolean).join(" ") || "—"}</dd></div>
+                  <div>
+                    <dt className="inline text-slate-500">Phone: </dt>
+                    <dd className="inline font-semibold">
+                      {revealPhone[r.id] ? traveler.phone || "—" : maskPhone(traveler.phone)}{" "}
+                      {traveler.phone && !revealPhone[r.id] && <button type="button" className="text-xs text-emerald-700 underline" onClick={() => setRevealPhone((m) => ({ ...m, [r.id]: true }))}>show</button>}
+                    </dd>
+                  </div>
+                  <div><dt className="inline text-slate-500">Prefers: </dt><dd className="inline">{r.contactPreference === "in_app" ? "in-app updates" : r.contactPreference}</dd></div>
+                  <div><dt className="inline text-slate-500">Consent to share (no phone): </dt><dd className="inline">{r.consentShareWithVendors ? "yes" : "no"}</dd></div>
+                  {r.details && Object.keys(r.details).length > 0 && (
+                    <div className="sm:col-span-2"><dt className="inline text-slate-500">Details: </dt><dd className="inline">{Object.entries(r.details).filter(([, v]) => v != null && v !== "").map(([k, v]) => `${k}: ${v}`).join(" · ")}</dd></div>
+                  )}
+                  {r.notes && <div className="sm:col-span-2"><dt className="inline text-slate-500">Note: </dt><dd className="inline whitespace-pre-line">{r.notes}</dd></div>}
+                  {r.matchedService && <div className="sm:col-span-2"><dt className="inline text-slate-500">Matched: </dt><dd className="inline font-semibold">#{r.matchedService.id} {r.matchedService.name}</dd></div>}
+                </dl>
+
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_1fr] gap-3">
+                  <label className="text-xs font-semibold text-slate-700">Status
+                    <select value={status} onChange={(ev) => setEdits((m) => ({ ...m, [r.id]: { ...e, status: ev.target.value as RequestStatus } }))} className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm" data-testid="admin-request-status">
+                      {STATUSES.map((s) => <option key={s} value={s}>{REQUEST_STATUS_LABEL[s]}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">Matched service ID (approved only)
+                    <input inputMode="numeric" value={e.matchedServiceId ?? (r.matchedService?.id ? String(r.matchedService.id) : "")} onChange={(ev) => setEdits((m) => ({ ...m, [r.id]: { ...e, matchedServiceId: ev.target.value.replace(/\D/g, "") } }))} className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm" placeholder="e.g. 12" />
+                  </label>
+                  <label className="sm:col-span-2 text-xs font-semibold text-slate-700">Internal notes (who you contacted, outcome)
+                    <textarea rows={2} maxLength={2000} value={e.adminNotes ?? r.adminNotes ?? ""} onChange={(ev) => setEdits((m) => ({ ...m, [r.id]: { ...e, adminNotes: ev.target.value } }))} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm" />
+                  </label>
+                </div>
+                <div className="mt-3 flex justify-end">
+                  <button type="button" disabled={!dirty || saving === r.id} onClick={() => save(r)} className="min-h-[44px] px-5 rounded-xl bg-emerald-700 text-white text-sm font-semibold disabled:opacity-40" data-testid="admin-request-save">
+                    {saving === r.id ? "Saving…" : "Save"}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  );
+}

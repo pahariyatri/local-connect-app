@@ -56,6 +56,7 @@ export function middleware(request: NextRequest) {
                         // (an indexing directive, not access control) with no
                         // server-side check at all.
                         pathname.startsWith(`/bookings`) ||
+                        pathname.startsWith(`/requests`) ||
                         pathname.startsWith(`/checkout`) ||
                         isProtectedVendorRoute
                         );

@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Service } from "../../types";
-import Typography from "../../../../components/atoms/Typography";
 import Button from "../../../../components/atoms/Button";
 import Textarea from "../../../../components/atoms/Textarea";
 import Input from "../../../../components/atoms/Input";
@@ -13,8 +12,38 @@ import MediaManager, { type MediaItem } from "../../../../components/molecules/M
 import { toApiUiError } from "@/utils/apiErrors";
 import Loading from "@/app/components/atoms/Loading";
 
-type Tab = "details" | "location" | "pricing" | "photos" | "description";
+type SectionId = "details" | "location" | "pricing" | "photos" | "description";
 type Category = { id: number; name: string };
+
+// Module-level on purpose: a component defined inside the page would be a new
+// type every render and remount its inputs (losing focus on each keystroke).
+function SectionCard({ id, index, title, hint, done, children }: { id: SectionId; index: number; title: string; hint: string; done: boolean; children: React.ReactNode }) {
+  return (
+    <section
+      id={`section-${id}`}
+      aria-labelledby={`section-${id}-title`}
+      data-testid={`edit-section-${id}`}
+      data-complete={done ? "true" : "false"}
+      className={`scroll-mt-28 rounded-3xl border bg-white p-5 sm:p-6 shadow-sm ${done ? "border-slate-200" : "border-amber-300 ring-1 ring-amber-100"}`}
+    >
+      <header className="flex items-start justify-between gap-3 mb-5">
+        <div className="flex items-start gap-3">
+          <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${done ? "bg-emerald-600 text-white" : "bg-amber-100 text-amber-800"}`} aria-hidden="true">
+            {done ? "✓" : index}
+          </span>
+          <div>
+            <h2 id={`section-${id}-title`} className="text-base font-bold text-slate-900">{title}</h2>
+            <p className="text-xs text-slate-500 mt-0.5">{hint}</p>
+          </div>
+        </div>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${done ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
+          {done ? "Done" : "Needs attention"}
+        </span>
+      </header>
+      {children}
+    </section>
+  );
+}
 
 export default function EditServicePage() {
   const router = useRouter();
@@ -24,7 +53,6 @@ export default function EditServicePage() {
   const [service, setService] = useState<Service | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "error" | "ready">("loading");
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("details");
 
   // Editable fields, seeded from the loaded service.
   const [name, setName] = useState("");
@@ -96,6 +124,32 @@ export default function EditServicePage() {
 
   const isFormValid = name.trim().length >= 3 && Number(weekdayPrice) > 0 && description.trim().length >= 10;
 
+  // Per-section completeness drives the progress bar and the Done / Needs-attention
+  // badges, so a vendor sees at a glance what is filled and what is left.
+  const sectionDone: Record<SectionId, boolean> = {
+    details: name.trim().length >= 3 && capacity > 0 && !!subcategoryId,
+    location: !!(street.trim() && city.trim() && state.trim() && postalCode.trim()),
+    pricing: Number(weekdayPrice) > 0,
+    photos: images.length > 0,
+    description: description.trim().length >= 10,
+  };
+  const sectionHint: Record<SectionId, string> = {
+    details: "Name (3+ characters), guest capacity and category",
+    location: "Street, city, state and postal code (all four)",
+    pricing: "A weekday price is required; weekend is optional",
+    photos: "Add at least one photo. The first one is the cover",
+    description: "At least 10 characters telling travelers what to expect",
+  };
+  const SECTIONS: { id: SectionId; title: string }[] = [
+    { id: "details", title: "Basic details" },
+    { id: "location", title: "Location" },
+    { id: "pricing", title: "Pricing" },
+    { id: "photos", title: "Photos" },
+    { id: "description", title: "Description" },
+  ];
+  const doneCount = SECTIONS.filter((x) => sectionDone[x.id]).length;
+  const goTo = (id: SectionId) => document.getElementById(`section-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
   const handleSave = async () => {
     if (!service) return;
     setSaving(true);
@@ -141,61 +195,77 @@ export default function EditServicePage() {
   if (!service) return null;
 
   return (
-    <div className="min-h-screen bg-white pb-24">
+    <div className="min-h-screen bg-slate-50 pb-6 md:pb-12">
       <main className="max-w-2xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6">
-        <button onClick={() => router.back()} className="text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-slate-900 transition-colors mb-6">
-          ← Back
+        <button onClick={() => router.back()} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors mb-2">
+          ← Back to my services
         </button>
 
-        {/* Sticky (not fixed) so it never fights the global site header's stacking. */}
-        <div className="sticky top-0 z-10 -mx-6 px-6 py-3 mb-6 bg-white/90 backdrop-blur-xl border-b border-slate-50">
-          <div className="flex gap-2 overflow-x-auto no-scrollbar">
-            {(["details", "location", "pricing", "photos", "description"] as Tab[]).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`flex-shrink-0 px-5 py-2 rounded-full text-xs font-bold capitalize transition-all border-2 ${
-                  tab === t ? "bg-slate-900 border-slate-900 text-white" : "bg-white border-slate-100 text-slate-400"
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mb-10">
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 leading-tight mb-3">{service.name}</h1>
-          <div className="flex flex-wrap gap-2">
+        <div className="mb-5">
+          <p className="text-xs font-semibold text-emerald-700">Editing service</p>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 leading-tight break-words">{name.trim() || service.name}</h1>
+          <div className="flex flex-wrap items-center gap-2 mt-3">
             {subcategoryName && (
-              <span className="px-3 py-1.5 bg-slate-100 text-slate-500 text-xs font-bold rounded-full">{subcategoryName}</span>
+              <span className="px-3 py-1.5 bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-full">{subcategoryName}</span>
             )}
             <button
+              type="button"
+              role="switch"
+              aria-checked={isAvailable}
               onClick={() => setIsAvailable((v) => !v)}
-              className={`px-3 py-1.5 text-xs font-bold rounded-full transition-colors ${
-                isAvailable ? "bg-emerald-500 text-white" : "bg-slate-900 text-white"
+              className={`inline-flex min-h-[36px] items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-full border transition-colors ${
+                isAvailable ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-slate-100 border-slate-300 text-slate-700"
               }`}
             >
-              {isAvailable ? "Active — tap to deactivate" : "Inactive — tap to activate"}
+              <span className={`h-2 w-2 rounded-full ${isAvailable ? "bg-emerald-500" : "bg-slate-400"}`} aria-hidden="true" />
+              {isAvailable ? "Taking bookings · tap to pause" : "Paused · tap to take bookings"}
             </button>
           </div>
         </div>
 
-        {saveError && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl p-3 mb-6">{saveError}</p>}
+        {/* Progress + section jump chips. Sticky (not fixed) so it never fights the global header. */}
+        <div className="sticky top-16 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-6 bg-slate-50/95 backdrop-blur border-b border-slate-200">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-2">
+            <span data-testid="edit-progress">{doneCount} of {SECTIONS.length} sections complete</span>
+            <span className="text-slate-500">{Math.round((doneCount / SECTIONS.length) * 100)}%</span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden mb-3" aria-hidden="true">
+            <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${(doneCount / SECTIONS.length) * 100}%` }} />
+          </div>
+          <nav aria-label="Form sections" className="flex gap-2 overflow-x-auto no-scrollbar">
+            {SECTIONS.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                onClick={() => goTo(x.id)}
+                className={`flex-shrink-0 inline-flex min-h-[36px] items-center gap-1.5 px-3 rounded-full text-xs font-semibold border ${
+                  sectionDone[x.id] ? "bg-white border-emerald-200 text-emerald-800" : "bg-amber-50 border-amber-300 text-amber-900"
+                }`}
+              >
+                <span aria-hidden="true">{sectionDone[x.id] ? "✓" : "•"}</span>
+                {x.title}
+              </button>
+            ))}
+          </nav>
+        </div>
 
-        <div className="space-y-8">
-          {tab === "details" && (
-            <div className="space-y-8 animate-fade-in">
-              <Input label="Service name" name="name" value={name} onChange={(e) => setName(e.target.value)} />
+        {saveError && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3 mb-6">{saveError}</p>}
+
+        <div className="space-y-5">
+          <SectionCard id="details" index={1} title={SECTIONS[0].title} hint={sectionHint.details} done={sectionDone.details}>
+            <div className="space-y-6">
+              <Input label="Service name" name="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Riverside room with breakfast" />
               <div>
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Capacity (guests)</label>
-                <div className="flex flex-wrap gap-3">
+                <p className="block text-xs font-semibold text-slate-700 pl-1 mb-1.5">Guest capacity</p>
+                <div className="flex flex-wrap gap-2">
                   {[1, 2, 4, 6, 8, 12].map((num) => (
                     <button
                       key={num}
+                      type="button"
+                      aria-pressed={capacity === num}
                       onClick={() => setCapacity(num)}
-                      className={`w-14 h-14 rounded-2xl text-base font-black transition-all active:scale-95 ${
-                        capacity === num ? "bg-slate-900 text-white" : "bg-slate-50 text-slate-400 hover:bg-slate-100"
+                      className={`w-12 h-12 rounded-xl text-base font-bold border transition-all active:scale-95 ${
+                        capacity === num ? "bg-emerald-600 border-emerald-600 text-white" : "bg-white border-slate-300 text-slate-700 hover:border-emerald-400"
                       }`}
                     >
                       {num}
@@ -205,14 +275,14 @@ export default function EditServicePage() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Category</label>
+                <p className="block text-xs font-semibold text-slate-700 pl-1 mb-1.5">Category</p>
                 {!changingCategory ? (
                   <button
                     type="button"
                     onClick={() => setChangingCategory(true)}
-                    className="text-sm font-bold text-emerald-600 hover:text-emerald-700 transition-colors"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:border-emerald-400"
                   >
-                    {subcategoryName ? `${subcategoryName} — change` : "Choose a category"}
+                    {subcategoryName ? <>{subcategoryName} <span className="text-emerald-700">· Change</span></> : "Choose a category"}
                   </button>
                 ) : (
                   <div className="space-y-4">
@@ -222,8 +292,8 @@ export default function EditServicePage() {
                           key={cat.id}
                           type="button"
                           onClick={() => setCategoryId(cat.id)}
-                          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 ${
-                            categoryId === cat.id ? "bg-slate-900 text-white" : "bg-slate-50 text-slate-500 hover:bg-slate-100"
+                          className={`min-h-[40px] px-4 rounded-xl text-xs font-semibold border transition-all active:scale-95 ${
+                            categoryId === cat.id ? "bg-slate-900 border-slate-900 text-white" : "bg-white border-slate-300 text-slate-700 hover:border-slate-400"
                           }`}
                         >
                           {cat.name}
@@ -237,8 +307,8 @@ export default function EditServicePage() {
                             key={sub.id}
                             type="button"
                             onClick={() => { setSubcategoryId(sub.id); setSubcategoryName(sub.name); setChangingCategory(false); }}
-                            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 ${
-                              subcategoryId === sub.id ? "bg-emerald-500 text-white" : "bg-white border-2 border-slate-100 text-slate-500 hover:border-emerald-300"
+                            className={`min-h-[40px] px-4 rounded-xl text-xs font-semibold border transition-all active:scale-95 ${
+                              subcategoryId === sub.id ? "bg-emerald-600 border-emerald-600 text-white" : "bg-white border-slate-300 text-slate-700 hover:border-emerald-400"
                             }`}
                           >
                             {sub.name}
@@ -246,69 +316,70 @@ export default function EditServicePage() {
                         ))}
                       </div>
                     )}
+                    <button type="button" onClick={() => setChangingCategory(false)} className="text-xs font-semibold text-slate-600 underline">Keep current category</button>
                   </div>
                 )}
               </div>
             </div>
-          )}
+          </SectionCard>
 
-          {tab === "location" && (
-            <div className="space-y-6 animate-fade-in">
-              <Input label="Street / area" name="street" value={street} onChange={(e) => setStreet(e.target.value)} />
-              <div className="grid grid-cols-2 gap-4">
-                <Input label="City" name="city" value={city} onChange={(e) => setCity(e.target.value)} />
-                <Input label="State" name="state" value={state} onChange={(e) => setState(e.target.value)} />
+          <SectionCard id="location" index={2} title={SECTIONS[1].title} hint={sectionHint.location} done={sectionDone.location}>
+            <div className="space-y-4">
+              <Input label="Street / area" name="street" value={street} onChange={(e) => setStreet(e.target.value)} placeholder="e.g. Near Chalal bridge" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input label="City / village" name="city" value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Kasol" />
+                <Input label="State" name="state" value={state} onChange={(e) => setState(e.target.value)} placeholder="e.g. Himachal Pradesh" />
               </div>
-              <Input label="Postal code" name="postalCode" value={postalCode} onChange={(e) => setPostalCode(e.target.value)} />
+              <Input label="Postal code" name="postalCode" inputMode="numeric" value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="e.g. 175105" />
             </div>
-          )}
+          </SectionCard>
 
-          {tab === "pricing" && (
-            <div className="grid grid-cols-2 gap-4 animate-fade-in">
-              <Input label="Weekday price (₹)" name="weekdayPrice" type="number" value={weekdayPrice} onChange={(e) => setWeekdayPrice(e.target.value)} />
-              <Input label="Weekend price (₹)" name="weekendPrice" type="number" value={weekendPrice} onChange={(e) => setWeekendPrice(e.target.value)} placeholder="Same as weekday" />
+          <SectionCard id="pricing" index={3} title={SECTIONS[2].title} hint={sectionHint.pricing} done={sectionDone.pricing}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input label="Weekday price (₹)" name="weekdayPrice" type="number" inputMode="numeric" value={weekdayPrice} onChange={(e) => setWeekdayPrice(e.target.value)} placeholder="Required" />
+              <Input label="Weekend price (₹)" name="weekendPrice" type="number" inputMode="numeric" value={weekendPrice} onChange={(e) => setWeekendPrice(e.target.value)} placeholder="Same as weekday" />
             </div>
-          )}
+          </SectionCard>
 
-          {tab === "photos" && (
-            <div className="animate-fade-in">
-              <MediaManager value={images} onChange={setImages} folder="service-images" label="" minWidth={480} minHeight={320} />
-            </div>
-          )}
+          <SectionCard id="photos" index={4} title={SECTIONS[3].title} hint={sectionHint.photos} done={sectionDone.photos}>
+            <MediaManager value={images} onChange={setImages} folder="service-images" label="" minWidth={480} minHeight={320} />
+          </SectionCard>
 
-          {tab === "description" && (
+          <SectionCard id="description" index={5} title={SECTIONS[4].title} hint={sectionHint.description} done={sectionDone.description}>
             <Textarea
-              label="Description"
+              label="What travelers get"
               name="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={8}
-              className="min-h-[300px]"
+              placeholder="Rooms, meals, what's included, how to reach, house rules…"
+              className="min-h-[220px]"
+              hint={`${description.trim().length} characters`}
             />
-          )}
+          </SectionCard>
+        </div>
 
-          {saveError && <p role="alert" className="text-xs text-red-500 font-semibold mb-4">{saveError}</p>}
-
+        {/* Save bar: sticky at the bottom so it is reachable from any section. */}
+        <div className="sticky bottom-[76px] md:bottom-0 z-30 -mx-4 sm:-mx-6 mt-8 px-4 sm:px-6 py-3 bg-white/95 backdrop-blur border-t border-slate-200">
           {!isFormValid && (
-            <p role="alert" className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200/80 px-3.5 py-2 rounded-xl mb-4">
-              ⚠️ Service name (min 3 chars), description (min 10 chars), and base weekday price are required.
+            <p role="alert" className="text-xs font-semibold text-amber-800 mb-2">
+              To save: name (3+ characters), a weekday price and a description (10+ characters).
             </p>
           )}
-
-          <div className="pt-6 border-t border-slate-100 flex gap-4">
-            <Button
-              onClick={handleSave}
-              disabled={saving || !isFormValid}
-              className="flex-[2] h-16 rounded-2xl bg-slate-900 text-white font-bold text-sm hover:bg-black active:scale-[0.98] transition-all disabled:opacity-50"
-            >
-              {saving ? "Saving…" : "Save changes"}
-            </Button>
+          <div className="flex gap-3">
             <Button
               variant="ghost"
               onClick={() => router.back()}
-              className="flex-1 h-16 rounded-2xl border-2 border-slate-100 text-slate-400 font-bold text-sm"
+              className="flex-1 h-12 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm"
             >
               Cancel
+            </Button>
+            <Button
+              onClick={handleSave}
+              disabled={saving || !isFormValid}
+              className="flex-[2] h-12 rounded-xl bg-emerald-700 text-white font-semibold text-sm hover:bg-emerald-800 active:scale-[0.98] transition-all disabled:opacity-50"
+            >
+              {saving ? "Saving…" : "Save changes"}
             </Button>
           </div>
         </div>

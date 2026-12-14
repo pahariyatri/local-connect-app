@@ -35,7 +35,8 @@ function LoginPageContent() {
     // Already signed in (e.g. straight after signup, where the session is
     // established by /auth/pin/signup): don't ask for the PIN a second time.
     useEffect(() => {
-        if (user) router.replace(safeRedirect(redirectTo));
+        // Already signed in: same role-aware landing as a fresh PIN login.
+        if (user) router.replace(user.role === "Admin" && (!redirectTo || safeRedirect(redirectTo) === "/") ? "/admin/dashboard" : safeRedirect(redirectTo));
     }, [user, redirectTo, router]);
 
     // While we're still determining auth state (loading user_meta + backend

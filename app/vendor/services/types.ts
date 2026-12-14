@@ -46,4 +46,6 @@ export type Service = {
   thumbnail?: string | null;
   images?: string[] | null;
   addresses?: ServiceAddress[];
+  reviewStatus?: "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "REJECTED";
+  pricingUnit?: string | null;
 };

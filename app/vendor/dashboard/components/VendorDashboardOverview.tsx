@@ -7,6 +7,7 @@ import { getVendorBookings } from "@/services/bookingService";
 import { getVendorById, getMyVendor } from "@/services/vendorService";
 import { getServicesByVendor } from "@/services/catalogService";
 import Badge from "../../../components/molecules/Badge";
+import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, formatDate, stageOf } from "@/utils/vendorStage";
 
 interface VendorDashboardOverviewProps {
   dict: any;
@@ -31,19 +32,6 @@ function DashIcon({ name, className = "" }: { name: IconName; className?: string
     </svg>
   );
 }
-
-// Backend BookingStatus collapsed into the four buckets the UI/translations use
-// (same mapping as app/[]/vendor/bookings/page.tsx).
-const STATUS_TO_BUCKET: Record<string, "pending" | "confirmed" | "completed" | "cancelled"> = {
-  CREATED: "pending",
-  PAYMENT_PENDING: "pending",
-  CONFIRMED: "confirmed",
-  VENDOR_ACCEPTED: "confirmed",
-  COMPLETED: "completed",
-  CANCELLED: "cancelled",
-  REFUNDED: "cancelled",
-  ABANDONED: "cancelled",
-};
 
 export default function VendorDashboardOverview({ dict }: VendorDashboardOverviewProps) {
   const res = dict.page.vendor_dashboard;
@@ -98,15 +86,6 @@ export default function VendorDashboardOverview({ dict }: VendorDashboardOvervie
 
   useEffect(() => { load(); }, [load]);
 
-  const getStatusLabel = (bucket: string) => {
-    switch (bucket) {
-      case "confirmed": return res.recent_bookings.status.confirmed;
-      case "pending": return res.recent_bookings.status.pending;
-      case "completed": return res.recent_bookings.status.completed;
-      default: return bucket;
-    }
-  };
-
   if (state === "loading" || state === "idle") {
     return (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
@@ -137,10 +116,11 @@ export default function VendorDashboardOverview({ dict }: VendorDashboardOvervie
   }
 
   const totalRevenue = bookings
-    .filter((b) => STATUS_TO_BUCKET[b.status] !== "cancelled")
-    .reduce((sum, b) => sum + Number(b.totalAmount || 0), 0);
-  const completedCount = bookings.filter((b) => STATUS_TO_BUCKET[b.status] === "completed").length;
-  const pendingCount = bookings.filter((b) => STATUS_TO_BUCKET[b.status] === "pending").length;
+    .filter((b) => stageOf(b) !== "cancelled")
+    .reduce((sum, b) => sum + Number(b.vendorAmount ?? b.totalAmount ?? 0), 0);
+  const completedCount = bookings.filter((b) => stageOf(b) === "completed").length;
+  // "Pending" on the dashboard = bookings that still need this vendor's answer.
+  const pendingCount = bookings.filter((b) => stageOf(b) === "needs_response").length;
   const recentBookings = bookings.slice(0, 3);
 
   const statCards: { label: string; val: string | number; icon: IconName; color: string; bg: string; route: string }[] = [
@@ -183,22 +163,26 @@ export default function VendorDashboardOverview({ dict }: VendorDashboardOvervie
             </div>
           )}
           {recentBookings.map((booking) => {
-            const bucket = STATUS_TO_BUCKET[booking.status] || "pending";
+            const stage = stageOf(booking);
             const customerName = [booking.user?.firstName, booking.user?.lastName].filter(Boolean).join(" ") || "Guest";
             return (
-              <div key={booking.id} className="flex items-center justify-between p-4 bg-white rounded-2xl border border-slate-100 shadow-sm transition-colors hover:border-emerald-100">
+              <Link
+                key={booking.id}
+                href={`/vendor/bookings/${booking.id}`}
+                data-testid="dashboard-recent-booking"
+                className="flex items-center justify-between gap-3 p-4 bg-white rounded-2xl border border-slate-100 shadow-sm transition-colors hover:border-emerald-200"
+              >
                 <div className="flex-1 min-w-0">
                   <div className="font-semibold text-slate-900 text-sm truncate">{customerName}</div>
-                  <div className="text-xs text-slate-400 mt-0.5 truncate">{booking.directService?.name || booking.package?.name || "Trip request"}</div>
+                  <div className="text-xs text-slate-500 mt-0.5 truncate">
+                    #{booking.id} · {booking.directService?.name || booking.package?.name || "Trip request"} · {formatDate(booking.travelDate)}
+                  </div>
                 </div>
-                <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold shrink-0 ${
-                  bucket === "confirmed" ? "bg-emerald-600 text-white" :
-                  bucket === "pending" ? "bg-amber-500 text-white" :
-                  "bg-slate-100 text-slate-500"
-                }`}>
-                  {getStatusLabel(bucket)}
-                </span>
-              </div>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ${VENDOR_STAGE_BADGE[stage]}`}>{VENDOR_STAGE_CHIP[stage]}</span>
+                  <span className="text-[11px] font-semibold text-emerald-700">View details →</span>
+                </div>
+              </Link>
             );
           })}
         </div>

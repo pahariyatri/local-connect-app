@@ -140,6 +140,15 @@ export const getVendorBookings = async (
   };
 };
 
+/**
+ * One booking as the owning vendor sees it (own items, traveler name; phone only
+ * once paid + accepted). See `GET /api/v1/booking/vendor/:vendorId/bookings/:bookingId`.
+ */
+export const getVendorBookingDetail = async (vendorId: string, bookingId: string | number): Promise<any> => {
+  const raw = await api.get(`/booking/vendor/${vendorId}/bookings/${bookingId}`, { skipCache: true });
+  return (raw as any)?.data ?? raw;
+};
+
 // ─── Vendor confirmation workflow ──────────────────────────────────────
 
 /** A vendor's booking-item request inbox. See `GET /api/v1/booking/vendor/:vendorId/items`. */

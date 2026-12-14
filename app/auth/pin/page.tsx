@@ -147,7 +147,10 @@ function PinPageContent() {
     setNewPinStep(1);
   };
 
-  const goToDestination = () => router.replace(safeRedirect(redirectTo));
+  // With no explicit destination, an Admin lands on their dashboard rather than
+  // the traveler home page. An explicit redirectTo (e.g. from middleware) wins.
+  const destinationFor = (role?: string) =>
+    role === 'Admin' && (!redirectTo || safeRedirect(redirectTo) === '/') ? '/admin/dashboard' : safeRedirect(redirectTo);
 
   /** findOrCreateVerifiedUser's placeholder sentinel — never a real traveler's actual name. */
   const needsName = (firstName?: string, lastName?: string) => firstName === 'User' && !lastName;
@@ -174,9 +177,10 @@ function PinPageContent() {
     // New account (or a legacy one that never went through this) still carries
     // the placeholder name — collect a real one before this session ever sees
     // the app, instead of letting "User" reach any screen or notification.
+    const destination = destinationFor(profile.role);
     const goNext = needsName(profile.firstName, profile.lastName)
-      ? () => router.replace(`/auth/name?redirectTo=${encodeURIComponent(safeRedirect(redirectTo))}`)
-      : goToDestination;
+      ? () => router.replace(`/auth/name?redirectTo=${encodeURIComponent(destination)}`)
+      : () => router.replace(destination);
     setTimeout(goNext, 700);
   };
 

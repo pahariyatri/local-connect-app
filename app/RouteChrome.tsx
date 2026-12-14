@@ -13,7 +13,7 @@ export default function RouteChrome({
   const isAuthRoute = /^\/auth(\/|$)/.test(pathname);
   const isBuilderRoute = /^\/builder(\/|$)/.test(pathname);
   const hasOwnTopNav =
-    /^\/(bookings|admin|results)(\/|$)/.test(pathname) ||
+    /^\/(bookings|results)(\/|$)/.test(pathname) ||
     /^\/vendor\/(?!dashboard|bookings|calendar|contracts|onboarding|partnerships|payouts|services)[^/]+(\/|$)/.test(
       pathname,
     );
