@@ -87,7 +87,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div
             role="note"
             data-testid="staging-banner"
-            style={{ position: 'sticky', top: 0, zIndex: 9999, background: '#b45309', color: '#fff', textAlign: 'center', fontSize: 12, fontWeight: 600, padding: '4px 8px' }}
+            // Not sticky: the site header is sticky at top:0 too, and a sticky banner
+            // covered it (and its account button) once the page scrolled.
+            style={{ position: 'relative', zIndex: 60, background: '#b45309', color: '#fff', textAlign: 'center', fontSize: 12, fontWeight: 600, padding: '4px 8px' }}
           >
             STAGING — test data only. No real bookings or payments.
           </div>

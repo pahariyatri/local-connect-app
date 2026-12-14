@@ -43,6 +43,7 @@ export default function robots(): MetadataRoute.Robots {
                 '/vendor/partnerships',
                 '/vendor/services',
                 '/vendor/bookings',
+                '/vendor/requests',
                 // Internal engineering docs (architecture, state management,
                 // component conventions) served on the public frontend for
                 // the team, not traveler-facing content.

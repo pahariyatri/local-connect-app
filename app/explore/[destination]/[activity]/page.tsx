@@ -28,6 +28,9 @@ const ACTIVITY_MAP: Record<string, { display: string; category: string; keyword:
   restaurants: { display: 'Restaurants', category: 'Food & Dining', keyword: 'restaurants' },
 };
 
+// Discovery category → /request category.
+const REQUEST_CATEGORY: Record<string, string> = { Accommodation: 'stay', Transportation: 'transport', Activities: 'adventure', 'Food & Dining': 'culinary' };
+
 interface PageProps {
   params: Promise<{ destination: string; activity: string }>;
 }
@@ -172,15 +175,21 @@ export default async function DestinationActivityPage({ params }: PageProps) {
 
           {services.length === 0 ? (
             <div className="text-center py-16">
-              <p className="text-slate-400 font-medium mb-6">
-                More {act.display} listings coming soon for {dest.display}.
+              <p className="text-slate-600 font-medium mb-6">
+                No verified {act.keyword} in {dest.display} yet. Tell us what you need and our team will check with local providers. No payment now.
               </p>
-              <a
-                href={`/builder`}
-                className="inline-flex items-center gap-2 h-12 px-6 bg-slate-900 text-white font-black text-xs uppercase tracking-widest rounded-xl"
-              >
-                Plan Your Trip Instead
-              </a>
+              <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                <a
+                  href={`/request?${new URLSearchParams({ category: REQUEST_CATEGORY[act.category] ?? "other", place: dest.display, source: "destination_page" })}`}
+                  data-testid="destination-request-cta"
+                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 bg-emerald-700 text-white font-bold text-sm rounded-xl"
+                >
+                  Request {act.display.toLowerCase()} in {dest.display}
+                </a>
+                <a href={`/builder`} className="inline-flex items-center justify-center min-h-[48px] px-6 border border-slate-300 text-slate-700 font-semibold text-sm rounded-xl">
+                  Plan a whole trip
+                </a>
+              </div>
             </div>
           ) : (
             <div className="space-y-4">

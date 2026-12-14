@@ -33,6 +33,7 @@ function linksFor(role: Role): { href: string; label: string }[] {
     return [
       { href: '/vendor/dashboard', label: 'Vendor dashboard' },
       { href: '/vendor/bookings', label: 'Bookings' },
+      { href: '/vendor/requests', label: 'Requests near you' },
       { href: '/vendor/services', label: 'My services' },
       { href: '/vendor/payouts', label: 'Payouts' },
       { href: '/profile', label: 'My profile' },

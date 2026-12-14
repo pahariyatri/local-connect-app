@@ -40,7 +40,7 @@ export function middleware(request: NextRequest) {
     // an account first); this used to contradict that by redirecting it to
     // login anyway. Founder decision (2026-09): keep it public.
     const reservedVendorSubroutes = [
-        'bookings', 'calendar', 'contracts', 'dashboard', 'partnerships', 'payouts', 'services'
+        'bookings', 'calendar', 'contracts', 'dashboard', 'partnerships', 'payouts', 'requests', 'services'
     ];
 
     const isProtectedVendorRoute = pathname.startsWith(`/vendor`) && (

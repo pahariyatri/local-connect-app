@@ -13,6 +13,7 @@ import layoutStyles from "../builder/builder.module.css";
 import { getLocations } from "@/services/catalogService";
 import {
   DRAFT_KEY,
+  PLAN_KEY,
   REQUEST_CATEGORY_LABEL,
   createServiceRequest,
   type RequestCategory,
@@ -79,6 +80,21 @@ function RequestJourney() {
     }
     const cat = sp.get("category") as RequestCategory | null;
     const place = (sp.get("place") || "").trim();
+    // From the trip builder: prefill from the plan snapshot it left behind.
+    let plan: any = null;
+    if (typeof window !== "undefined" && sp.get("from") === "plan") {
+      try { plan = JSON.parse(window.sessionStorage.getItem(PLAN_KEY) || "null"); } catch { plan = null; }
+    }
+    if (plan) {
+      const route = [plan.origin, ...(plan.destinations || [])].filter(Boolean).join(" → ");
+      return {
+        step: 1, category: "other" as RequestCategory, place: place || (plan.destinations || []).join(", ").slice(0, 120), locationId: null,
+        startDate: plan.startDate || "", endDate: plan.endDate || "", flexibleDates: !plan.startDate,
+        guests: Math.min(30, Math.max(1, Number(plan.guestCount) || 2)), rooms: 1, from: plan.origin || "", to: "", tripType: "one_way" as const,
+        notes: `Trip plan: ${route}${plan.stops?.length ? ` · stops: ${plan.stops.map((x: any) => x.name).join(", ")}` : ""}`.slice(0, 500),
+        contactPreference: "in_app" as const, consent: false,
+      };
+    }
     return {
       step: 1,
       // Coming from "All services" (or no category) the traveler chooses; we
@@ -136,7 +152,7 @@ function RequestJourney() {
     if (!valid[4]) return;
     if (!user) {
       try { window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch { /* storage blocked */ }
-      const back = `/request?resume=1&source=${encodeURIComponent(source)}`;
+      const back = `/request?resume=1&source=${encodeURIComponent(source)}${sp.get("from") === "plan" ? "&from=plan" : ""}`;
       router.push(`/auth/login?redirectTo=${encodeURIComponent(back)}`);
       return;
     }
@@ -146,6 +162,9 @@ function RequestJourney() {
         d.category === "transport" ? { from: d.from.trim() || null, to: d.to.trim() || null, tripType: d.tripType }
         : d.category === "stay" ? { rooms: d.rooms }
         : {};
+      if (sp.get("from") === "plan") {
+        try { const plan = JSON.parse(window.sessionStorage.getItem(PLAN_KEY) || "null"); if (plan) details.plan = plan; } catch { /* no plan */ }
+      }
       const out = await createServiceRequest({
         category: d.category ?? "other",
         source,
@@ -162,7 +181,7 @@ function RequestJourney() {
         consentShareWithVendors: d.consent,
         idempotencyKey: idemKey,
       });
-      try { window.sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+      try { window.sessionStorage.removeItem(DRAFT_KEY); window.sessionStorage.removeItem(PLAN_KEY); } catch { /* ignore */ }
       setDone({ ref: out?.ref || "" });
     } catch (err) {
       const e = err as { statusCode?: number; message?: string };

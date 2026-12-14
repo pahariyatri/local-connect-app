@@ -53,6 +53,14 @@ export const adminDemandSummary = async (days = 30): Promise<any[]> => {
   return Array.isArray(out) ? out : [];
 };
 
+export const getVendorOpenRequests = async (): Promise<{ cities: string[]; data: any[] }> => {
+  const out = unwrap(await api.get('/service-requests/vendor/open', { skipCache: true }));
+  return { cities: Array.isArray(out?.cities) ? out.cities : [], data: Array.isArray(out?.data) ? out.data : [] };
+};
+
+export const answerServiceRequest = async (id: number, canServe: boolean, note?: string) =>
+  unwrap(await api.post(`/service-requests/${id}/vendor-answer`, { canServe, note }));
+
 export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = {
   new: 'Received',
   reviewing: 'Under review',
@@ -86,3 +94,5 @@ export const exploreToRequestCategory = (c: string): RequestCategory =>
   c === 'stay' ? 'stay' : c === 'transport' ? 'transport' : c === 'trek' ? 'adventure' : c === 'restaurant' ? 'culinary' : 'other';
 
 export const DRAFT_KEY = 'py_service_request_draft';
+/** Trip-builder plan handed to /request ("Send this plan to Pahari Yatri"). */
+export const PLAN_KEY = 'py_builder_plan';

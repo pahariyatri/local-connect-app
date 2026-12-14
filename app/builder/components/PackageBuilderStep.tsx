@@ -14,6 +14,7 @@ import { sessionTracker } from "@/services/sessionService";
 import { trackTravellerRequestSubmit } from "@/lib/analytics";
 import { addRecentView } from "@/lib/recentlyViewed";
 import { tripShape, dayNeedsStay } from "@/lib/tripDates";
+import { PLAN_KEY } from "@/services/serviceRequestService";
 
 interface PackageBuilderStepProps {
   origin: string;
@@ -277,6 +278,27 @@ export default function PackageBuilderStep({
     }
   }, [origin, destinations, startDate, endDate, guestCount, servicePreferences, totalPrice, selections, itineraryDays, onCreatingChange]);
 
+  // No priced service picked (often: nothing listed yet for these stops), or the
+  // traveler wants help with the rest: hand the whole plan to the /request
+  // journey, which owns login, consent and submission.
+  const sendPlanToTeam = () => {
+    const plan = {
+      origin,
+      destinations,
+      routeStops: routeStops || [],
+      stops: (tripStops || []).map((s) => ({ day: s.day, name: s.name })),
+      startDate: startDate || "",
+      endDate: endDate || "",
+      guestCount,
+      servicePreferences: servicePreferences || [],
+      selectedServices: buildSelectedServicesForApi(),
+    };
+    try { window.sessionStorage.setItem(PLAN_KEY, JSON.stringify(plan)); } catch { /* storage blocked: /request still works without it */ }
+    const p = new URLSearchParams({ source: "builder", from: "plan" });
+    if (destinations?.length) p.set("place", destinations.join(", ").slice(0, 120));
+    router.push(`/request?${p}`);
+  };
+
   useEffect(() => {
     if (onStep5Footer && !loading) {
       onStep5Footer({ totalPrice, onCreatePackage: handleCreatePackage });
@@ -318,6 +340,23 @@ export default function PackageBuilderStep({
           Totals use each service&apos;s listed base price. The exact amount for your dates and guests is confirmed before you pay.
           {trip.truncated ? ` Plans show the first ${itineraryDays.length} days.` : ""}
         </p>
+      </div>
+
+      <div
+        data-testid="builder-send-plan"
+        className={`rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${totalPrice <= 0 ? "border-emerald-300 bg-emerald-50" : "border-slate-200 bg-white"}`}
+      >
+        <div>
+          <p className="text-sm font-bold text-slate-900">{totalPrice <= 0 ? "Nothing to book here yet? Send us this plan" : "Want help with the rest of the trip?"}</p>
+          <p className="text-xs text-slate-600 mt-0.5">Our team checks with local hosts, drivers and guides along your route. No payment now.</p>
+        </div>
+        <button
+          type="button"
+          onClick={sendPlanToTeam}
+          className={`shrink-0 min-h-[44px] px-4 rounded-xl text-sm font-semibold ${totalPrice <= 0 ? "bg-emerald-700 text-white" : "border border-emerald-600 text-emerald-800"}`}
+        >
+          Send this plan to Pahari Yatri
+        </button>
       </div>
 
       <div className="space-y-12">

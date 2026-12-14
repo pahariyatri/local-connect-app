@@ -14,7 +14,7 @@ export default function RouteChrome({
   const isBuilderRoute = /^\/builder(\/|$)/.test(pathname);
   const hasOwnTopNav =
     /^\/(bookings|results)(\/|$)/.test(pathname) ||
-    /^\/vendor\/(?!dashboard|bookings|calendar|contracts|onboarding|partnerships|payouts|services)[^/]+(\/|$)/.test(
+    /^\/vendor\/(?!dashboard|bookings|calendar|contracts|onboarding|partnerships|payouts|requests|services)[^/]+(\/|$)/.test(
       pathname,
     );
   // Payment and booking-request screens own the bottom of the viewport (Pay /

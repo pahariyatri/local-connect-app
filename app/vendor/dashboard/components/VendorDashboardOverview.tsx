@@ -146,6 +146,15 @@ export default function VendorDashboardOverview({ dict }: VendorDashboardOvervie
         ))}
       </div>
 
+      <Link href="/vendor/requests" data-testid="dashboard-open-requests-link"
+        className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-emerald-200 bg-emerald-50 hover:border-emerald-300">
+        <div>
+          <p className="text-sm font-bold text-slate-900">Requests near you</p>
+          <p className="text-xs text-slate-600">Travelers asking for services in your area. Tell us if you can help.</p>
+        </div>
+        <span className="text-sm font-semibold text-emerald-800 shrink-0">Open →</span>
+      </Link>
+
       {/* Recent activity — real bookings, most recent first */}
       <div className="space-y-3">
         <div className="flex justify-between items-center px-1">
