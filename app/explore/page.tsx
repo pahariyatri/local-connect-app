@@ -10,7 +10,6 @@ import { searchDiscoveryServices, type DiscoveryService } from "@/services/searc
 import { sessionTracker } from "@/services/sessionService";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
 import english from "@/dictionaries/en.json";
-import ServiceRequestSheet from "../components/organisms/ServiceRequestSheet";
 import { exploreToRequestCategory, REQUEST_CATEGORY_LABEL } from "@/services/serviceRequestService";
 import styles from "./explore.module.css";
 
@@ -50,14 +49,19 @@ function ExplorePageContent() {
   const title = activeCategory === "transport" ? copy.transport_title : activeCategory === "stay" ? copy.stay_title : activeCategory === "trek" ? copy.guide_title : copy.title;
   const subtitle = activeCategory === "transport" ? copy.transport_subtitle : copy.subtitle;
   const hasFilters = Boolean(query) || activeCategory !== "all";
-  // "Request this service" sheet. ?request=open reopens it after the login round-trip.
-  const requestOpen = searchParams.get("request") === "open";
-  const [requestSource, setRequestSource] = useState<"explore_empty" | "explore_footer">("explore_empty");
+  // "Request this service" opens the guided /request journey (same layout as
+  // the trip builder), pre-filled from what the traveler searched.
   const requestCategory = exploreToRequestCategory(activeCategory);
   const requestPlace = (searchParams.get("location") || searchParams.get("q") || "").trim();
-  const openRequest = (source: "explore_empty" | "explore_footer") => { setRequestSource(source); updateUrl({ request: "open" }); };
-  const closeRequest = () => updateUrl({ request: null }, true);
-  const requestReturnTo = (() => { const p = new URLSearchParams(searchParams.toString()); p.set("request", "open"); return `/explore?${p}`; })();
+  const openRequest = (source: "explore_empty" | "explore_footer") => {
+    const p = new URLSearchParams({ category: requestCategory, source });
+    if (requestPlace) p.set("place", requestPlace);
+    if (query.trim()) p.set("q", query.trim());
+    router.push(`/request?${p}`);
+  };
+  // Old links (?request=open) from the previous popup version.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (searchParams.get("request") === "open") openRequest("explore_empty"); }, []);
   const requestCta = requestCategory === "other"
     ? (requestPlace ? `Request a service in ${requestPlace}` : "Request a service")
     : `Request ${REQUEST_CATEGORY_LABEL[requestCategory].toLowerCase()}${requestPlace ? ` in ${requestPlace}` : ""}`;
@@ -143,7 +147,6 @@ function ExplorePageContent() {
       <aside className={styles.plannerBanner}><div><span className={styles.bannerIcon}><Icon name="compass" className="w-6 h-6" /></span><h2>{copy.banner_title}</h2></div><Link id="explore-plan-cta" href={`/builder`}>{copy.plan_trip}<Icon name="arrow-right" className="w-4 h-4" /></Link></aside>
     </main>
     <PublicFooter />
-    <ServiceRequestSheet open={requestOpen} onClose={closeRequest} returnTo={requestReturnTo} prefill={{ category: requestCategory, place: requestPlace, searchQuery: query, source: requestSource }} />
   </div>;
 }
 

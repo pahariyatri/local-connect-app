@@ -73,8 +73,8 @@ export default function DestinationSelector({
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-5 duration-500">
       <div className="space-y-4">
-        <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] pl-2 mb-2 block italic">
-            {b.route_title || "Starting Point"} (optional)
+        <label htmlFor="builder-origin" className="text-sm font-semibold text-slate-800 pl-1 mb-1 block">
+            Where are you starting from? <span className="font-normal text-slate-500">(optional)</span>
         </label>
         <OriginAutocomplete
           name="builder-origin"
