@@ -165,8 +165,9 @@ function ManageBookingsPageContent() {
   bookings.forEach((b) => { const st = stageOf(b); if (st !== "needs_response") filterCounts[st]++; });
 
   const filtered = filter === "all" ? bookings : bookings.filter((b) => stageOf(b) === filter);
+  // Only money the vendor has actually secured: confirmed (fee paid + accepted) or delivered.
   const totalRevenue = bookings
-    .filter((b) => stageOf(b) !== "cancelled")
+    .filter((b) => ["confirmed", "completed"].includes(stageOf(b)))
     .reduce((sum, b) => sum + Number(b.vendorAmount ?? b.totalAmount ?? 0), 0);
 
   if (resolvingVendor) return <Loading />;

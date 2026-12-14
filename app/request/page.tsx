@@ -37,7 +37,7 @@ const CATEGORIES: { id: RequestCategory; hint: string; icon: string }[] = [
 
 interface Draft {
   step: number;
-  category: RequestCategory;
+  category: RequestCategory | null;
   place: string;
   locationId: number | null;
   startDate: string;
@@ -88,7 +88,9 @@ function RequestJourney() {
     const place = (sp.get("place") || "").trim();
     return {
       step: 1,
-      category: cat && CATEGORIES.some((c) => c.id === cat) ? cat : "stay",
+      // Coming from "All services" (or no category) the traveler chooses; we
+      // don't preselect "Something else" for them.
+      category: cat && cat !== "other" && CATEGORIES.some((c) => c.id === cat) ? cat : null,
       place,
       locationId: null,
       startDate: "",
@@ -127,10 +129,10 @@ function RequestJourney() {
 
   const datesOk = (!d.startDate || d.startDate >= today()) && (!d.endDate || !d.startDate || d.endDate >= d.startDate);
   const valid: Record<number, boolean> = {
-    1: d.place.trim().length >= 2,
+    1: !!d.category && d.place.trim().length >= 2,
     2: datesOk && (d.flexibleDates || !!d.startDate),
     3: d.consent,
-    4: d.place.trim().length >= 2 && datesOk && d.consent,
+    4: !!d.category && d.place.trim().length >= 2 && datesOk && d.consent,
   };
 
   const goNext = () => { setError(null); if (valid[d.step]) set("step", Math.min(4, d.step + 1)); };
@@ -152,7 +154,7 @@ function RequestJourney() {
         : d.category === "stay" ? { rooms: d.rooms }
         : {};
       const out = await createServiceRequest({
-        category: d.category,
+        category: d.category ?? "other",
         source,
         locationId: d.locationId ?? undefined,
         locationText: d.locationId ? undefined : d.place.trim(),
@@ -177,7 +179,7 @@ function RequestJourney() {
     }
   };
 
-  const catLabel = REQUEST_CATEGORY_LABEL[d.category];
+  const catLabel = d.category ? REQUEST_CATEGORY_LABEL[d.category] : "Service";
 
   if (done) {
     const steps = [
@@ -240,7 +242,7 @@ function RequestJourney() {
               <section className="space-y-7" aria-labelledby="rq-h1">
                 <div>
                   <h1 id="rq-h1" className="text-2xl sm:text-3xl font-black text-slate-900">What do you need?</h1>
-                  <p className="text-sm text-slate-600 mt-1">Pick one. You can send another request later.</p>
+                  <p className="text-sm text-slate-600 mt-1">Pick one, then tell us where. You can send another request later.</p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Service type">
                   {CATEGORIES.map((c) => {

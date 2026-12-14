@@ -370,7 +370,9 @@ function AdminDashboard() {
         );
     }
 
-    const tabBadge = (t: Tab) => (t === "vendors" ? (dashboard?.vendors.pendingVerification ?? 0) + pendingServices.length : 0);
+    // Vendors awaiting verification (that is what the Vendor tab lists);
+    // pending services are listed on Overview, which gets their count.
+    const tabBadge = (t: Tab) => (t === "vendors" ? (dashboard?.vendors.pendingVerification ?? 0) : t === "overview" ? pendingServices.length : 0);
     const NavList = ({ testId }: { testId: string }) => (
         <ul className="space-y-1" data-testid={testId}>
             {ADMIN_TABS.map((t) => {

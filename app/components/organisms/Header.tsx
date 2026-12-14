@@ -111,8 +111,8 @@ export default function Header() {
             </Link>
           ))}
 
-          {/* Contextual CTA in Nav */}
-          <Link
+          {/* Contextual CTA in Nav (not for admins: they don't plan trips here) */}
+          {!isAdmin && <Link
             href={planTripHref}
             className={`ml-1 flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold transition-all shadow-sm ${
               isPlanActive
@@ -121,7 +121,7 @@ export default function Header() {
             }`}
           >
             <span>{isVendor ? 'Add Service' : (navDict.plan || 'Plan a Trip')}</span>
-          </Link>
+          </Link>}
         </nav>
 
         {/* Account and mobile navigation */}
@@ -182,12 +182,12 @@ export default function Header() {
                     </Link>
                   ))}
 
-                  <Link
+                  {!isAdmin && <Link
                     href={planTripHref}
                     className="block mx-3 my-1.5 px-3 py-2 rounded-xl text-center text-sm font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80"
                   >
                     {isVendor ? 'Add Service' : (navDict.plan || 'Plan a Trip')}
-                  </Link>
+                  </Link>}
 
                   <div className="border-t border-slate-100 mt-1.5 pt-1.5">
                     {user ? null : (

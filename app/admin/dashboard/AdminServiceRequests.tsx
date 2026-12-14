@@ -14,6 +14,7 @@ import { toApiUiError } from "@/utils/apiErrors";
 import { formatDate } from "@/utils/vendorStage";
 
 const STATUSES: RequestStatus[] = ["new", "reviewing", "checking_vendors", "matched", "no_supply", "cancelled_by_traveler", "spam"];
+const DETAIL_LABEL: Record<string, string> = { from: "Pickup", to: "Drop", tripType: "Trip", rooms: "Rooms" };
 const maskPhone = (p?: string | null) => (p && p.length >= 4 ? `+91 ******${p.slice(-4)}` : "—");
 
 /**
@@ -121,7 +122,7 @@ export default function AdminServiceRequests() {
               <li key={r.id} className="rounded-2xl border border-slate-200 p-4" data-testid="admin-request">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-semibold text-slate-500">{r.ref} · {formatDate(r.createdAt)} · via {String(r.source).replace("_", " ")}</p>
+                    <p className="text-xs font-semibold text-slate-500">{r.ref} · {formatDate(r.createdAt)} · via {String(r.source).replace(/_/g, " ")}</p>
                     <p className="text-base font-bold text-slate-900">{REQUEST_CATEGORY_LABEL[r.category as keyof typeof REQUEST_CATEGORY_LABEL] || r.category} in {r.place || "—"}</p>
                     <p className="text-xs text-slate-600 mt-0.5">
                       {r.guests} traveler{r.guests === 1 ? "" : "s"}
@@ -144,7 +145,7 @@ export default function AdminServiceRequests() {
                   <div><dt className="inline text-slate-500">Prefers: </dt><dd className="inline">{r.contactPreference === "in_app" ? "in-app updates" : r.contactPreference}</dd></div>
                   <div><dt className="inline text-slate-500">Consent to share (no phone): </dt><dd className="inline">{r.consentShareWithVendors ? "yes" : "no"}</dd></div>
                   {r.details && Object.keys(r.details).length > 0 && (
-                    <div className="sm:col-span-2"><dt className="inline text-slate-500">Details: </dt><dd className="inline">{Object.entries(r.details).filter(([, v]) => v != null && v !== "").map(([k, v]) => `${k}: ${v}`).join(" · ")}</dd></div>
+                    <div className="sm:col-span-2"><dt className="inline text-slate-500">Details: </dt><dd className="inline">{Object.entries(r.details).filter(([, v]) => v != null && v !== "").map(([k, v]) => `${DETAIL_LABEL[k] ?? k}: ${v === "one_way" ? "one way" : v === "return" ? "return trip" : v}`).join(" · ")}</dd></div>
                   )}
                   {r.notes && <div className="sm:col-span-2"><dt className="inline text-slate-500">Note: </dt><dd className="inline whitespace-pre-line">{r.notes}</dd></div>}
                   {r.matchedService && <div className="sm:col-span-2"><dt className="inline text-slate-500">Matched: </dt><dd className="inline font-semibold">#{r.matchedService.id} {r.matchedService.name}</dd></div>}

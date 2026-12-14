@@ -116,7 +116,7 @@ export default function VendorDashboardOverview({ dict }: VendorDashboardOvervie
   }
 
   const totalRevenue = bookings
-    .filter((b) => stageOf(b) !== "cancelled")
+    .filter((b) => ["confirmed", "completed"].includes(stageOf(b)))
     .reduce((sum, b) => sum + Number(b.vendorAmount ?? b.totalAmount ?? 0), 0);
   const completedCount = bookings.filter((b) => stageOf(b) === "completed").length;
   // "Pending" on the dashboard = bookings that still need this vendor's answer.
