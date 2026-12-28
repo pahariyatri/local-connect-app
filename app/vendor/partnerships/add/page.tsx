@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Loading from "@/app/components/atoms/Loading";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { DirectoryRow, REGIONS, TYPE_LABEL, getPartnerDirectory, regionLabel, requestPartnership } from "@/services/partnershipService";
@@ -20,12 +20,19 @@ export default function FindPartnersPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
+  // Only the newest request may update the list: a slow earlier response
+  // (e.g. before a filter was tapped) must not overwrite newer results.
+  const seq = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++seq.current;
     setState("loading");
     try {
-      setRows(await getPartnerDirectory({ region, type, q: q.trim() }));
+      const next = await getPartnerDirectory({ region, type, q: q.trim() });
+      if (mine !== seq.current) return;
+      setRows(next);
       setState("ready");
     } catch (err) {
+      if (mine !== seq.current) return;
       setError(toApiUiError(err, "Could not load partners.").message);
       setState("error");
     }
