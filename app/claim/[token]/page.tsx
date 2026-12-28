@@ -5,12 +5,15 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/apiClient";
-import { claimVendorProfile, getClaimInfo } from "@/services/prebuiltVendorService";
+import { claimVendorProfile, getClaimInfo, setupPinFromClaimLink } from "@/services/prebuiltVendorService";
+import { isWeakPin } from "@/utils/validation";
 import { toApiUiError } from "@/utils/apiErrors";
 
 /**
- * A vendor opens the claim link Pahari Yatri sent after the call. They sign
- * in with the number the link is bound to (OTP-verified), claim the
+ * A vendor opens the claim link Pahari Yatri sent in their WhatsApp chat.
+ * First time: they set a 4-digit PIN right here (no OTP; the link is bound to
+ * their number and works once) and are signed in with the profile claimed.
+ * Already have a PIN: they sign in with it and claim. Then they edit the
  * prepared profile, then edit it, add photos and prices, and submit each
  * service for review. Nothing is public until admin approves.
  */
@@ -22,6 +25,9 @@ export default function ClaimPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [needsRelogin, setNeedsRelogin] = useState(false);
+  const [pin, setPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -41,6 +47,24 @@ export default function ClaimPage() {
     } catch (err) {
       const e = err as { statusCode?: number; message?: string };
       setError(e?.statusCode && [400, 403, 410].includes(e.statusCode) && e.message ? e.message : toApiUiError(err, "Could not claim this profile.").message);
+    } finally { setBusy(false); }
+  };
+
+  const setupPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinError(null); setError(null);
+    if (!/^\d{4}$/.test(pin)) return setPinError("Enter a 4-digit PIN.");
+    if (pin !== confirmPin) return setPinError("The two PINs do not match.");
+    if (isWeakPin(pin)) return setPinError("This PIN is too easy to guess. Avoid 1234, 0000 or repeated digits.");
+    setBusy(true);
+    try {
+      await setupPinFromClaimLink(token, pin, confirmPin);
+      await refreshUser();
+      router.replace("/vendor/services?claimed=1");
+    } catch (err) {
+      const ex = err as { statusCode?: number; message?: string };
+      if (ex?.statusCode === 409) setPinError("This number already has a PIN. Use “Sign in” below, then claim.");
+      else setError(ex?.statusCode && [400, 403, 410].includes(ex.statusCode) && ex.message ? ex.message : toApiUiError(err, "Could not set your PIN.").message);
     } finally { setBusy(false); }
   };
 
@@ -76,9 +100,31 @@ export default function ClaimPage() {
                 {busy ? "Claiming…" : "Claim this profile"}
               </button>
             ) : (
-              <Link href={loginHref} data-testid="claim-login" className="mt-5 flex min-h-[48px] items-center justify-center rounded-2xl bg-emerald-700 text-white text-sm font-semibold">
-                Sign in with the number ending {info.phoneLast4}
-              </Link>
+              <>
+                <form onSubmit={setupPin} className="mt-5 space-y-3" data-testid="claim-pin-setup">
+                  <p className="text-sm font-semibold text-slate-900">First time here? Set a 4-digit PIN</p>
+                  <p className="text-xs text-slate-600">You will sign in with the number ending {info.phoneLast4} and this PIN from now on.</p>
+                  <label className="block text-xs font-medium text-slate-700">
+                    PIN
+                    <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={pin}
+                      onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} data-testid="claim-pin"
+                      className="mt-1 w-full min-h-[48px] rounded-xl border border-slate-300 px-3 text-lg tracking-[0.5em]" />
+                  </label>
+                  <label className="block text-xs font-medium text-slate-700">
+                    Confirm PIN
+                    <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={confirmPin}
+                      onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 4))} data-testid="claim-pin-confirm"
+                      className="mt-1 w-full min-h-[48px] rounded-xl border border-slate-300 px-3 text-lg tracking-[0.5em]" />
+                  </label>
+                  {pinError && <p className="text-sm text-red-700" role="alert">{pinError}</p>}
+                  <button type="submit" disabled={busy} data-testid="claim-pin-submit" className="w-full min-h-[48px] rounded-2xl bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50">
+                    {busy ? "Setting up…" : "Set PIN and claim"}
+                  </button>
+                </form>
+                <Link href={loginHref} data-testid="claim-login" className="mt-3 flex min-h-[44px] items-center justify-center rounded-2xl border border-slate-300 text-sm font-semibold text-slate-800">
+                  Already have a PIN? Sign in
+                </Link>
+              </>
             )}
           </>
         )}

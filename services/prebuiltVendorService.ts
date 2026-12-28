@@ -17,5 +17,9 @@ export const getClaimInfo = async (token: string): Promise<{ businessName: strin
 export const claimVendorProfile = async (token: string): Promise<{ vendorId: string; businessName: string }> =>
   unwrap(await api.post(`/vendor-claims/${encodeURIComponent(token)}/claim`, {}));
 
+/** First-time owner: set a PIN from the link (no OTP). The API binds the phone from the link, claims and signs in. */
+export const setupPinFromClaimLink = async (token: string, pin: string, confirmPin: string): Promise<{ vendorId: string; businessName: string }> =>
+  unwrap(await api.post(`/vendor-claims/${encodeURIComponent(token)}/setup`, { pin, confirmPin }, { skipAuth: true }));
+
 export const submitServiceForReview = async (serviceId: number | string): Promise<{ serviceId: number; reviewStatus: string }> =>
   unwrap(await api.post(`/service/${serviceId}/submit-for-review`, {}));
