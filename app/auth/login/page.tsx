@@ -21,6 +21,9 @@ const safeRedirect = (raw: string | null): string => {
     return decoded;
 };
 
+// Vendor console + claim pages only. /vendor/<id>/book/... is the TRAVELER booking path.
+const PARTNER_PATH = /^\/(vendor\/(dashboard|onboarding|services|bookings|partnerships|earnings)|vendor-claim|claim)(\/|\?|$)/;
+
 function LoginPageContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -95,7 +98,7 @@ function LoginPageContent() {
 
     return (
         <AuthShell
-            eyebrow={t.eyebrow}
+            eyebrow={redirectTo && PARTNER_PATH.test(safeRedirect(redirectTo)) ? t.partnerEyebrow : t.eyebrow}
             title={<>{t.titlePrefix} <span className="text-emerald-500">{t.titleHighlight}</span></>}
             subtitle={AUTH_MODE === "otp" ? t.otpSubtitle : t.subtitle}
         >

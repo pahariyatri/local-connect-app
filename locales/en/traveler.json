@@ -2,6 +2,7 @@
   "auth": {
     "phoneEntry": {
       "eyebrow": "Your travel account",
+      "partnerEyebrow": "Your partner account",
       "titlePrefix": "Sign in or",
       "titleHighlight": "get started",
       "subtitle": "Enter your mobile number. Next, sign in with your PIN or create an account if you’re new.",

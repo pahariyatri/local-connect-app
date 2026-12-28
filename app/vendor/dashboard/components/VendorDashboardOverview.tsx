@@ -73,7 +73,9 @@ export default function VendorDashboardOverview({ dict }: VendorDashboardOvervie
       setBookings(bookingsResult.bookings);
       setTotalBookings(bookingsResult.total);
       setRating(typeof vendor?.trustScore === "number" ? vendor.trustScore : null);
-      setMyServices(Array.isArray(services) ? services.filter((s: any) => s.vendor?.id === id) : []);
+      // GET /service/vendor/:id is already owner-scoped server-side and does not
+      // load the `vendor` relation, so filtering on s.vendor.id dropped every row.
+      setMyServices(Array.isArray(services) ? services : []);
       setState("ready");
     } catch {
       setState("error");

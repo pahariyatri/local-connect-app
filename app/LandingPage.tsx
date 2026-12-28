@@ -108,13 +108,15 @@ export default function LandingPage() {
         // A large-card showcase reads best curated to a few — 3, not the
         // whole directory. Explore is where someone browses all of them.
         if (!cancelled && Array.isArray(response) && response.length > 0) {
-          // GET /vendors returns every vendor regardless of verification
-          // status (admin needs that full list) — this section is a public
-          // trust showcase, so it must filter to isVerified itself rather
-          // than blindly taking whichever 3 come first (AUDIT-056: this
-          // previously showed unverified/test vendors whenever they
-          // happened to sort earliest).
-          const verifiedOnly = response.filter((v: any) => v.isVerified);
+          // GET /vendors already returns only publicly visible (verified)
+          // vendors; isVerified is kept as a second guard. Agencies that only
+          // sell trips are B2B partners, not hosts a traveler meets, so they
+          // stay out of this traveler-facing showcase.
+          const verifiedOnly = response.filter((v: any) => {
+            const types: string[] = Array.isArray(v.types) ? v.types : [];
+            const agencyOnly = types.length > 0 && types.every((t) => t === "agency");
+            return v.isVerified && !agencyOnly;
+          });
           setProvidersList(verifiedOnly.slice(0, 3).map(mapBackendVendor));
         }
       } catch {

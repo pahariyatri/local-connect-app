@@ -89,7 +89,7 @@
       "join": {
         "badge": "Are you a local?",
         "title": "Grow Your Income.<br /><span class=\"text-emerald-50\">Join the Network.</span>",
-        "subtitle": "List your service — free to join. Get discovered by thousands of travellers looking for real, local experiences.",
+        "subtitle": "List your service — free to join. Get found by travellers and agents looking for real, local experiences.",
         "cta_join": "Join Free",
         "cta_learn": "Learn More",
         "note": "Free listing · Cancel anytime"
@@ -201,7 +201,7 @@
           },
           {
             "q": "When do I pay?",
-            "a": "Payment becomes available after your local partner accepts the booking. Pay the reservation amount online, then the remaining balance directly to the partner on arrival. Check the amounts and terms on your booking before paying."
+            "a": "You pay a small reservation fee online when you send your booking request. If the local partner declines, the fee is refunded. The service amount itself is paid directly to the partner on arrival. Both amounts are shown before you pay."
           },
           {
             "q": "Where should I start?",
@@ -259,7 +259,7 @@
       },
       "partner_cta": {
         "title": "Are you a Local Expert?",
-        "subtitle": "Join 500+ legends and grow your business",
+        "subtitle": "Join verified local hosts and grow your business",
         "cta": "Enroll Now"
       }
     },
@@ -607,7 +607,7 @@
         "subtitle": "Built by locals, trusted by you.",
         "verified": "100% Verified Vendors",
         "support": "24/7 On-Trip Support",
-        "price": "Best Price Guarantee"
+        "price": "Prices set by local hosts"
       },
       "step_of": "Step {current} of {total}"
     },
@@ -673,7 +673,7 @@
     },
     "bookings": {
       "title": "Your Bookings",
-      "subtitle": "Tracking {count} epic experiences",
+      "subtitle": "{count} bookings in total",
       "booking_id": "Booking ID",
       "dates_label": "Journey Dates",
       "paid_label": "Total Paid",

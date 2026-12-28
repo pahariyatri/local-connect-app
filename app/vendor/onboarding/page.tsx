@@ -138,6 +138,14 @@ export default function VendorOnboardingPage() {
   // Step 1 — basic info
   const [contactFirstName, setContactFirstName] = useState("");
   const [contactLastName, setContactLastName] = useState("");
+  // The login flow (/auth/name) already asked for the name — prefill it instead of asking twice.
+  useEffect(() => {
+    const full = (user?.name || "").trim();
+    if (!full || full === "User") return;
+    const [first, ...rest] = full.split(/\s+/);
+    setContactFirstName((cur) => cur || first);
+    setContactLastName((cur) => cur || rest.join(" "));
+  }, [user?.name]);
   const [businessName, setBusinessName] = useState("");
   const [email, setEmail] = useState(user?.email || "");
 
@@ -478,7 +486,7 @@ export default function VendorOnboardingPage() {
       case 4:
         return (
           <div key={step} className="animate-fade-in">
-            <p className="text-xs sm:text-sm text-slate-400 font-medium mb-4">Optional — you can add these later too.</p>
+            <p className="text-xs sm:text-sm text-slate-400 font-medium mb-4">Documents are optional here — they help us verify you faster.</p>
             <input
               ref={fileInputRef}
               type="file"
@@ -525,7 +533,7 @@ export default function VendorOnboardingPage() {
             )}
 
             <div className="mt-8 pt-6 border-t border-slate-100">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2 mb-3">How should we pay you?</p>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2 mb-3">How should we pay you? {agencyOnly ? "(optional for agencies)" : "(required)"}</p>
               <div className="grid grid-cols-2 gap-3 mb-4">
                 {(["upi", "bank"] as PayoutMethod[]).map((m) => (
                   <button

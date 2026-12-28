@@ -20,6 +20,7 @@ import FeedbackReviewModal, { ReviewItem } from "../../components/molecules/Feed
 import { trackPartnerProfileView } from "@/lib/analytics";
 import { sessionTracker } from "@/services/sessionService";
 import { addRecentView } from "@/lib/recentlyViewed";
+import { servicePriceUnit } from "@/utils/price";
 
 const CATEGORY_IMAGES: Record<string, string> = {
     "Homestays": "https://images.unsplash.com/photo-1587061949409-02df41d5e562?q=80&w=1200",
@@ -153,7 +154,7 @@ export default function VendorProfilePage() {
                         description: s.shortDescription || s.description,
                         price: s.pricing.unitPrice,
                         currency: s.pricing.currency || "INR",
-                        unit: s.pricing.priceUnit ? `per ${s.pricing.priceUnit}` : "per service",
+                        unit: servicePriceUnit(s.pricing)?.long ?? "per service",
                         capacity: s.capacity ?? 2,
                         category: s.category,
                         image: s.thumbnail || categoryFallbackImage(s.category),

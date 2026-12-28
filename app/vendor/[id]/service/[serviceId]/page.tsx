@@ -15,6 +15,7 @@ import {
 import { ApiClientError } from "@/lib/apiClient";
 import { sessionTracker } from "@/services/sessionService";
 import { addRecentView } from "@/lib/recentlyViewed";
+import { servicePriceUnit } from "@/utils/price";
 
 export default function ServiceDetailsPage() {
   const { id: vendorId, serviceId } = useParams<{
@@ -120,7 +121,7 @@ export default function ServiceDetailsPage() {
         maximumFractionDigits: 2,
       }).format(service.pricing.unitPrice)
     : "Price on request";
-  const priceUnit = service.pricing.priceUnit === "night" ? "per night" : "per service";
+  const priceUnit = servicePriceUnit(service.pricing)?.long ?? "per service";
 
   return (
     <div className="min-h-screen bg-white pb-10">

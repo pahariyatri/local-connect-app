@@ -21,8 +21,8 @@ interface DestinationSelectorProps {
   dict: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
-// Launch area only (CLAUDE.md beachhead: Kasol, Tosh, Kalga/Pulga, Barshaini).
-// Manali / Spiti / Tirthan are later-phase and had no inventory behind them.
+// Launch area only (CLAUDE.md beachhead: Kasol, Tosh, Kalga/Pulga, Barshaini;
+// Kasauli, Solan, Shimla added 2026-12-14). Manali / Spiti / Tirthan are later-phase.
 // No stock photo is used where we don't have a real one for the place —
 // those tiles render as plain colour cards instead.
 const DESTINATIONS: Destination[] = [
@@ -35,6 +35,9 @@ const DESTINATIONS: Destination[] = [
   { id: "tosh", name: "Tosh", image: "", tags: "Upper Parvati Valley" },
   { id: "kalga", name: "Kalga & Pulga", image: "", tags: "Forest villages above Barshaini" },
   { id: "barshaini", name: "Barshaini", image: "", tags: "Road head for Kheerganga" },
+  { id: "kasauli", name: "Kasauli", image: "", tags: "Kasauli, Dharampur & Garkhal" },
+  { id: "solan", name: "Solan", image: "", tags: "Solan & Barog" },
+  { id: "shimla", name: "Shimla", image: "", tags: "Shimla, Kufri & Mashobra" },
 ];
 
 export default function DestinationSelector({

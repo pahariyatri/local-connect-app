@@ -20,6 +20,7 @@ interface Booking {
     createdAt: string;
     package?: { name?: string; destinations?: string[]; origin?: string };
     trip?: { name?: string };
+    items?: { status?: string; service?: { name?: string } | null }[];
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -44,12 +45,23 @@ const STATUS_LABEL: Record<string, string> = {
     ABANDONED: "Expired",
 };
 
-type Tab = "upcoming" | "completed" | "cancelled";
-const TAB_STATUSES: Record<Tab, BookingStatus[]> = {
-    upcoming: ["CREATED", "PAYMENT_PENDING", "CONFIRMED", "VENDOR_ACCEPTED"],
-    completed: ["COMPLETED"],
-    cancelled: ["CANCELLED", "REFUNDED", "ABANDONED"],
-};
+type Tab = "upcoming" | "past" | "cancelled";
+const ACTIVE_STATUSES: BookingStatus[] = ["CREATED", "PAYMENT_PENDING", "CONFIRMED", "VENDOR_ACCEPTED"];
+const CANCELLED_STATUSES: BookingStatus[] = ["CANCELLED", "REFUNDED", "ABANDONED"];
+
+/** Local calendar date YYYY-MM-DD, so "today" matches the traveler's own day. */
+function todayLocal(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Cancelled first; otherwise a trip whose date is before today (or COMPLETED) is past. */
+function tabFor(b: Booking, today: string): Tab {
+    if (CANCELLED_STATUSES.includes(b.status)) return "cancelled";
+    if (b.status === "COMPLETED") return "past";
+    if (ACTIVE_STATUSES.includes(b.status) && b.travelDate && b.travelDate.slice(0, 10) < today) return "past";
+    return "upcoming";
+}
 
 const DESTINATION_IMAGES: Record<string, string> = {
     manali: "https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?q=80&w=400",
@@ -64,6 +76,11 @@ function getDestinationImage(booking: Booking): string {
 }
 
 function getTitle(booking: Booking): string {
+    const names = (booking.items || [])
+        .filter((i) => i.status !== "REPLACED")
+        .map((i) => i.service?.name)
+        .filter((n): n is string => !!n);
+    if (names.length) return names.length > 1 ? `${names[0]} + ${names.length - 1} more` : names[0];
     if (booking.package?.destinations?.length) return booking.package.destinations.join(" → ");
     if (booking.package?.name) return booking.package.name;
     if (booking.trip?.name) return booking.trip.name;
@@ -86,14 +103,20 @@ export default function BookingsListPage() {
             .finally(() => setLoading(false));
     }, []);
 
-    const visibleBookings = useMemo(
-        () => bookings.filter((b) => TAB_STATUSES[activeTab].includes(b.status)),
-        [bookings, activeTab]
-    );
+    const tabCounts = useMemo(() => {
+        const today = todayLocal();
+        const counts: Record<Tab, number> = { upcoming: 0, past: 0, cancelled: 0 };
+        bookings.forEach((b) => { counts[tabFor(b, today)] += 1; });
+        return counts;
+    }, [bookings]);
+    const visibleBookings = useMemo(() => {
+        const today = todayLocal();
+        return bookings.filter((b) => tabFor(b, today) === activeTab);
+    }, [bookings, activeTab]);
 
     if (!dict) return <div className="min-h-screen bg-slate-50" />;
     const res = dict.page.bookings;
-    const tabLabels: Record<Tab, string> = { upcoming: "Upcoming", completed: "Completed", cancelled: "Cancelled" };
+    const tabLabels: Record<Tab, string> = { upcoming: "Upcoming", past: "Past", cancelled: "Cancelled" };
 
     return (
         <div className="min-h-screen bg-white pb-20 sm:pb-28">
@@ -120,7 +143,7 @@ export default function BookingsListPage() {
                                 activeTab === tab ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
                             }`}
                         >
-                            {tabLabels[tab]}
+                            {tabLabels[tab]}{!loading && !error ? ` (${tabCounts[tab]})` : ""}
                         </button>
                     ))}
                 </div>

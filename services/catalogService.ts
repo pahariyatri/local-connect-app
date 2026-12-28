@@ -164,6 +164,8 @@ export interface ServiceQuote {
   serviceId: number;
   unitPrice: number;
   totalAmount: number;
+  /** Payment-first: fee charged online when the request is sent (same formula as the booking). */
+  reservationFeeAmount?: number;
   currency: string;
   quantity: number;
   guestCount: number;

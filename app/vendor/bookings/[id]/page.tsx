@@ -149,7 +149,7 @@ export default function VendorBookingDetailPage() {
             label="Phone"
             value={traveler.contactUnlocked && traveler.phone
               ? <a href={`tel:${traveler.phone}`} className="text-emerald-700 underline" data-testid="traveler-phone">{traveler.phone}</a>
-              : <span className="text-slate-500 font-medium">Shown after you accept and the traveler pays the reservation fee</span>}
+              : <span className="text-slate-500 font-medium">Shown after you accept this request</span>}
           />
           <Row label="Reservation fee" value={paid ? <span className="text-emerald-700">Paid</span> : <span className="text-amber-700">Not paid yet</span>} />
           {booking.notes && <Row label="Traveler's note" value={<span className="font-medium whitespace-pre-line">{booking.notes}</span>} />}

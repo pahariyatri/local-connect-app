@@ -12,6 +12,7 @@ import { useLocalizationContext } from "@/contexts/LocalizationContext";
 import english from "@/dictionaries/en.json";
 import { exploreToRequestCategory, REQUEST_CATEGORY_LABEL } from "@/services/serviceRequestService";
 import styles from "./explore.module.css";
+import { servicePriceUnit } from "@/utils/price";
 
 type Category = { id: string; label: string; icon: IconName };
 const CATEGORY_ALIASES: Record<string, string> = { accommodation: "stay", stays: "stay", hotel: "stay", transportation: "transport", adventures: "trek", adventure: "trek", food: "restaurant", "food & beverage": "restaurant" };
@@ -111,7 +112,8 @@ function ExplorePageContent() {
     const p = service.pricing;
     if (!Number.isFinite(p.unitPrice) || !p.currency) return copy.view_pricing;
     const amount = `${p.currency === "INR" ? "₹" : `${p.currency} `}${p.unitPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-    return `${amount}${p.priceUnit ? ` / ${p.priceUnit === "night" ? copy.night : copy.service}` : ""}`;
+    const unit = servicePriceUnit(p);
+    return `${amount}${unit ? ` / ${unit.short}` : ""}`;
   };
 
   return <div className={styles.page}>
