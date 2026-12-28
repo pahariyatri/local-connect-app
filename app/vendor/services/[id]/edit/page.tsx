@@ -8,6 +8,7 @@ import Textarea from "../../../../components/atoms/Textarea";
 import Input from "../../../../components/atoms/Input";
 import { getServiceById, updateService, getCategories, getSubcategories } from "@/services/catalogService";
 import { getMediaKeyFromUrl } from "@/services/mediaService";
+import { submitServiceForReview } from "@/services/prebuiltVendorService";
 import MediaManager, { type MediaItem } from "../../../../components/molecules/MediaManager";
 import { toApiUiError } from "@/utils/apiErrors";
 import Loading from "@/app/components/atoms/Loading";
@@ -150,7 +151,9 @@ export default function EditServicePage() {
   const doneCount = SECTIONS.filter((x) => sectionDone[x.id]).length;
   const goTo = (id: SectionId) => document.getElementById(`section-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-  const handleSave = async () => {
+  const isDraft = ["DRAFT", "REJECTED"].includes((service as any)?.reviewStatus ?? "");
+  // submit=true: save, then send this DRAFT/REJECTED service to the admin approval queue.
+  const handleSave = async (submit = false) => {
     if (!service) return;
     setSaving(true);
     setSaveError(null);
@@ -173,7 +176,8 @@ export default function EditServicePage() {
           ...(weekendPrice ? [{ price: Number(weekendPrice), dayType: "weekend" }] : []),
         ],
       });
-      router.push(`/vendor/services`);
+      if (submit) await submitServiceForReview(service.id);
+      router.push(submit ? `/vendor/services?submitted=1` : `/vendor/services`);
     } catch (err) {
       setSaveError(toApiUiError(err, "We could not save these changes.").message);
     } finally {
@@ -249,6 +253,12 @@ export default function EditServicePage() {
           </nav>
         </div>
 
+        {isDraft && (
+          <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4" data-testid="draft-banner">
+            <p className="text-sm font-bold text-amber-900">{(service as any)?.reviewStatus === "REJECTED" ? "Changes needed before this can go live" : "Draft — not visible to travelers yet"}</p>
+            <p className="text-xs text-amber-900 mt-1">Check every section, add your own photos and a price, then tap <strong>Save &amp; submit for review</strong>. We review it and make it live.</p>
+          </div>
+        )}
         {saveError && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3 mb-6">{saveError}</p>}
 
         <div className="space-y-5">
@@ -363,10 +373,10 @@ export default function EditServicePage() {
         <div className="sticky bottom-[76px] md:bottom-0 z-30 -mx-4 sm:-mx-6 mt-8 px-4 sm:px-6 py-3 bg-white/95 backdrop-blur border-t border-slate-200">
           {!isFormValid && (
             <p role="alert" className="text-xs font-semibold text-amber-800 mb-2">
-              To save: name (3+ characters), a weekday price and a description (10+ characters).
+              To save: name (3+ characters), a weekday price and a description (10+ characters).{isDraft ? " To submit for review, also add at least one photo." : ""}
             </p>
           )}
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <Button
               variant="ghost"
               onClick={() => router.back()}
@@ -375,12 +385,22 @@ export default function EditServicePage() {
               Cancel
             </Button>
             <Button
-              onClick={handleSave}
+              onClick={() => handleSave(false)}
               disabled={saving || !isFormValid}
-              className="flex-[2] h-12 rounded-xl bg-emerald-700 text-white font-semibold text-sm hover:bg-emerald-800 active:scale-[0.98] transition-all disabled:opacity-50"
+              className={`flex-[2] h-12 rounded-xl font-semibold text-sm active:scale-[0.98] transition-all disabled:opacity-50 ${isDraft ? "border border-emerald-700 bg-white text-emerald-800" : "bg-emerald-700 text-white hover:bg-emerald-800"}`}
             >
-              {saving ? "Saving…" : "Save changes"}
+              {saving ? "Saving…" : isDraft ? "Save draft" : "Save changes"}
             </Button>
+            {isDraft && (
+              <Button
+                onClick={() => handleSave(true)}
+                disabled={saving || !isFormValid || images.length === 0}
+                data-testid="submit-for-review"
+                className="order-first basis-full sm:order-none sm:basis-0 flex-[2] h-12 rounded-xl bg-emerald-700 text-white font-semibold text-sm hover:bg-emerald-800 disabled:opacity-50"
+              >
+                Save &amp; submit for review
+              </Button>
+            )}
           </div>
         </div>
       </main>

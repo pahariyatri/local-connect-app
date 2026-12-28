@@ -31,6 +31,7 @@ export default function robots(): MetadataRoute.Robots {
                 '/bookings',
                 '/request',  // also covers /requests
                 '/checkout',
+                '/claim/',
                 // NOTE: /vendor/onboarding is intentionally NOT disallowed
                 // — it's the public "Become a Partner" signup page (linked
                 // from the footer), the main organic-search entry point for

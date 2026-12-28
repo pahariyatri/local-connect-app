@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Service } from "./types";
 import Typography from "../../components/atoms/Typography";
 import Button from "../../components/atoms/Button";
@@ -61,7 +61,8 @@ const REVIEW_BADGE: Record<string, { label: string; cls: string }> = {
   REJECTED: { label: "Changes needed", cls: "bg-red-100 text-red-700" },
 };
 
-export default function ServiceListPage() {
+function ServiceListPageContent() {
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { dict } = useLocalizationContext();
   const res = dict?.page?.vendor_dashboard?.services;
@@ -109,6 +110,12 @@ export default function ServiceListPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  const notice = searchParams?.get("claimed")
+    ? "Profile claimed. Open each service below, check the details, add your photos and a price, then tap \"Save & submit for review\"."
+    : searchParams?.get("submitted")
+    ? "Sent for review. We'll check it and make it live; you'll see the status change here."
+    : null;
+
   if (resolvingVendor) return <Loading />;
 
   if (vendorId === null) {
@@ -140,6 +147,10 @@ export default function ServiceListPage() {
           <Icon name="plus" className="w-5 h-5" />
         </button>
       </header>
+
+      {notice && (
+        <p className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900" role="status" data-testid="services-notice">{notice}</p>
+      )}
 
       {state === "loading" && (
         <div className="space-y-6">
@@ -225,5 +236,14 @@ export default function ServiceListPage() {
         </div>
       )}
     </div>
+  );
+}
+
+// useSearchParams() needs a Suspense boundary for static prerendering.
+export default function ServiceListPage() {
+  return (
+    <Suspense fallback={null}>
+      <ServiceListPageContent />
+    </Suspense>
   );
 }

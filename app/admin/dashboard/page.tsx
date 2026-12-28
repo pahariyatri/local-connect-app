@@ -6,6 +6,7 @@ import Typography from "../../components/atoms/Typography";
 import Button from "../../components/atoms/Button";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import AdminServiceRequests from "./AdminServiceRequests";
+import AdminPrebuiltVendors from "./AdminPrebuiltVendors";
 import MetricsCard from "../../components/organisms/MetricsCard";
 import {
     getAdminVendors,
@@ -31,7 +32,7 @@ import {
 } from "@/services/adminService";
 import { toApiUiError } from "@/utils/apiErrors";
 
-type Tab = "overview" | "vendors" | "requests" | "payouts" | "growth" | "campaigns" | "supply_demand" | "referrals";
+type Tab = "overview" | "vendors" | "prebuilt" | "requests" | "payouts" | "growth" | "campaigns" | "supply_demand" | "referrals";
 
 type Vendor = { id: string; businessName: string; type: string; isVerified: boolean; createdAt: string };
 type PendingService = {
@@ -51,10 +52,11 @@ type Dashboard = {
     traffic: { todaySessions: number; monthlySessions: number };
 };
 
-const ADMIN_TABS: Tab[] = ["overview", "vendors", "requests", "payouts", "growth", "campaigns", "supply_demand", "referrals"];
+const ADMIN_TABS: Tab[] = ["overview", "vendors", "prebuilt", "requests", "payouts", "growth", "campaigns", "supply_demand", "referrals"];
 const TAB_LABEL: Record<Tab, string> = {
     overview: "Overview",
     vendors: "Vendor & service queue",
+    prebuilt: "Pre-built vendors",
     requests: "Service requests",
     payouts: "Payouts & settlements",
     growth: "Growth & funnels",
@@ -66,6 +68,7 @@ const TAB_ICON: Record<Tab, string> = {
     overview: "M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z",
     vendors: "M3 21h18M5 21V7l7-4 7 4v14M9 9h6M9 13h6M9 17h6",
     payouts: "M2 7h20v12H2zM2 11h20M6 15h4",
+    prebuilt: "M12 2l3 7h7l-5.5 4 2 7-6.5-4.5L5.5 20l2-7L2 9h7z",
     requests: "M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9",
     growth: "M3 3v18h18M7 15l4-4 4 4 5-6",
     campaigns: "M3 11l18-8v18L3 13zM7 12v6",
@@ -459,6 +462,7 @@ function AdminDashboard() {
 
                 {/* Tab Content */}
                 {activeTab === "requests" && <AdminServiceRequests />}
+                {activeTab === "prebuilt" && <AdminPrebuiltVendors />}
                 {activeTab === "overview" && (
                     <div className="space-y-8">
                         {/* High Priority Metric Cards */}
