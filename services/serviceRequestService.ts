@@ -53,9 +53,13 @@ export const adminDemandSummary = async (days = 30): Promise<any[]> => {
   return Array.isArray(out) ? out : [];
 };
 
-export const getVendorOpenRequests = async (): Promise<{ cities: string[]; data: any[] }> => {
+export const getVendorOpenRequests = async (): Promise<{ cities: string[]; regions: string[]; data: any[] }> => {
   const out = unwrap(await api.get('/service-requests/vendor/open', { skipCache: true }));
-  return { cities: Array.isArray(out?.cities) ? out.cities : [], data: Array.isArray(out?.data) ? out.data : [] };
+  return {
+    cities: Array.isArray(out?.cities) ? out.cities : [],
+    regions: Array.isArray(out?.regions) ? out.regions : [],
+    data: Array.isArray(out?.data) ? out.data : [],
+  };
 };
 
 export const answerServiceRequest = async (id: number, canServe: boolean, note?: string) =>

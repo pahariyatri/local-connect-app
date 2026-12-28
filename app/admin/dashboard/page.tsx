@@ -34,7 +34,7 @@ import { toApiUiError } from "@/utils/apiErrors";
 
 type Tab = "overview" | "vendors" | "prebuilt" | "requests" | "payouts" | "growth" | "campaigns" | "supply_demand" | "referrals";
 
-type Vendor = { id: string; businessName: string; type: string; isVerified: boolean; createdAt: string };
+type Vendor = { id: string; businessName: string; type: string; isVerified: boolean; verificationStatus?: string; createdAt: string };
 type PendingService = {
     id: number;
     name: string;
@@ -359,7 +359,9 @@ function AdminDashboard() {
         }
     };
 
-    const pendingVendorsList = vendors.filter((v) => !v.isVerified);
+    // Awaiting a decision only: rejected and suspended vendors are not "pending".
+    const pendingVendorsList = vendors.filter((v) =>
+        !v.isVerified && (!v.verificationStatus || v.verificationStatus === "UNVERIFIED" || v.verificationStatus === "PENDING"));
     const displayedVendors = vendorFilter === "pending" ? pendingVendorsList : vendors;
 
     if (isLoading) {

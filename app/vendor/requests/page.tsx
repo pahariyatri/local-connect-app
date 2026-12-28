@@ -5,11 +5,13 @@ import { useCallback, useEffect, useState } from "react";
 import Loading from "@/app/components/atoms/Loading";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { REQUEST_CATEGORY_LABEL, answerServiceRequest, getVendorOpenRequests } from "@/services/serviceRequestService";
+import { REGIONS } from "@/services/partnershipService";
 import { toApiUiError } from "@/utils/apiErrors";
 import { formatDate } from "@/utils/vendorStage";
 
 /**
- * Traveler requests in the vendor's own service cities. The vendor sees what
+ * Traveler requests in the vendor's own service cities (for a travel agency,
+ * also every place in the regions it works in). The vendor sees what
  * is needed, never who asked. "I can serve this" only tells the Pahari Yatri
  * team, which then connects the two through a normal listing and booking.
  */
@@ -17,6 +19,7 @@ export default function VendorRequestsPage() {
   const { vendorId, resolving } = useMyVendorId();
   const [rows, setRows] = useState<any[]>([]);
   const [cities, setCities] = useState<string[]>([]);
+  const [regions, setRegions] = useState<string[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
@@ -27,6 +30,7 @@ export default function VendorRequestsPage() {
       const out = await getVendorOpenRequests();
       setRows(out.data);
       setCities(out.cities);
+      setRegions(out.regions);
       setState("ready");
     } catch (err) {
       setError(toApiUiError(err, "Could not load requests.").message);
@@ -49,6 +53,12 @@ export default function VendorRequestsPage() {
     }
   };
 
+  const areaLabel = [
+    ...regions.map((r) => REGIONS.find((x) => x.id === r)?.label ?? r),
+    ...cities.map((c) => c.replace(/\b\w/g, (m) => m.toUpperCase())),
+  ].join(", ");
+  const hasArea = cities.length > 0 || regions.length > 0;
+
   if (resolving) return <Loading />;
   if (!vendorId) {
     return (
@@ -64,7 +74,7 @@ export default function VendorRequestsPage() {
       <header className="mb-6">
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">Requests near you</h1>
         <p className="text-sm text-slate-600 mt-1">
-          Travelers asked for these in {cities.length ? cities.map((c) => c.replace(/\b\w/g, (m) => m.toUpperCase())).join(", ") : "your area"}.
+          Travelers asked for these in {areaLabel || "your area"}.
           Tell us if you can help. We never share the traveler&apos;s details here.
         </p>
       </header>
@@ -72,15 +82,20 @@ export default function VendorRequestsPage() {
       {error && <p role="alert" className="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>}
       {state === "loading" && <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="h-28 rounded-2xl bg-white border border-slate-100 animate-pulse" />)}</div>}
 
-      {state === "ready" && cities.length === 0 && (
-        <div className="text-center py-14 bg-white rounded-3xl border border-dashed border-slate-300">
-          <p className="text-base font-bold text-slate-900">Add a service with an address first</p>
-          <p className="text-sm text-slate-600 mt-1 mb-5">We match requests to the towns where your services are.</p>
-          <Link href="/vendor/services" className="inline-flex min-h-[44px] items-center px-5 rounded-xl bg-emerald-700 text-white text-sm font-semibold">My services</Link>
+      {state === "ready" && !hasArea && (
+        <div data-testid="requests-no-area" className="text-center py-14 px-4 bg-white rounded-3xl border border-dashed border-slate-300">
+          <p className="text-base font-bold text-slate-900">Tell us where you work</p>
+          <p className="text-sm text-slate-600 mt-1 mb-5">
+            We match requests to the towns of your services. Travel agents: choose the regions you sell in your business profile.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Link href="/vendor/services" className="inline-flex min-h-[44px] items-center px-5 rounded-xl bg-emerald-700 text-white text-sm font-semibold">My services</Link>
+            <Link href="/profile/vendor" className="inline-flex min-h-[44px] items-center px-5 rounded-xl border border-slate-300 text-slate-800 text-sm font-semibold">Business profile</Link>
+          </div>
         </div>
       )}
 
-      {state === "ready" && cities.length > 0 && rows.length === 0 && (
+      {state === "ready" && hasArea && rows.length === 0 && (
         <div className="text-center py-14 bg-white rounded-3xl border border-dashed border-slate-300">
           <p className="text-base font-bold text-slate-900">No open requests right now</p>
           <p className="text-sm text-slate-600 mt-1">New ones appear here as travelers ask.</p>
