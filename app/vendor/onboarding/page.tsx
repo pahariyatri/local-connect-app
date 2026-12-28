@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toNationalDigits } from "@/utils/validation";
 import { toApiUiError } from "@/utils/apiErrors";
 import { createVendorApplication, getMyVendor } from "@/services/vendorService";
+import { REGIONS } from "@/services/partnershipService";
 import { requestOtp } from "@/services/authService";
 import { uploadMedia, deleteMedia, validateImage, type UploadedMedia } from "@/services/mediaService";
 import { useTouchedFields } from "@/hooks/useTouchedFields";
@@ -45,16 +46,17 @@ function Icon({ name, className = "" }: { name: IconName; className?: string }) 
 
 // ─── Real, backend-supported data only ──────────────────────────────────────
 // Vendor.types is a Postgres enum (backend/src/feature/vendor/enums/vendor-type.ts):
-// hotel | restaurant | transport | adventure. Not a fetched list, but not
+// hotel | restaurant | transport | adventure | agency. Not a fetched list, but not
 // invented either — this is the actual enum, mirrored 1:1.
 
-type VendorType = "hotel" | "restaurant" | "transport" | "adventure";
+type VendorType = "hotel" | "restaurant" | "transport" | "adventure" | "agency";
 
 const CATEGORY_OPTIONS: { id: VendorType; label: string; icon: IconName; hint: string; color: "indigo" | "emerald" | "blue" | "amber" }[] = [
   { id: "hotel", label: "Stay", icon: "home", hint: "Mention room types, amenities and check-in details.", color: "indigo" },
   { id: "adventure", label: "Activities", icon: "mountain", hint: "Mention activity types, duration and group size.", color: "emerald" },
   { id: "transport", label: "Transport", icon: "car", hint: "Mention vehicle types, capacity and the routes you cover.", color: "blue" },
   { id: "restaurant", label: "Food", icon: "utensils", hint: "Mention cuisine, meal types and seating capacity.", color: "amber" },
+  { id: "agency", label: "I sell trips", icon: "user", hint: "Mention the trips you sell, where your travelers come from and group sizes.", color: "emerald" },
 ];
 
 // Matches app/[]/builder/components/ServiceInterestSelector.tsx's palette exactly.
@@ -141,6 +143,8 @@ export default function VendorOnboardingPage() {
 
   // Step 2 — category
   const [types, setTypes] = useState<VendorType[]>([]);
+  const [regions, setRegions] = useState<string[]>([]);
+  const [website, setWebsite] = useState("");
 
   // Step 3 — description
   const [description, setDescription] = useState("");
@@ -291,6 +295,8 @@ export default function VendorOnboardingPage() {
         businessName: businessName.trim(),
         description: description.trim(),
         types,
+        ...(regions.length ? { regions } : {}),
+        ...(types.includes("agency") && /^https?:\/\/\S+$/i.test(website.trim()) ? { agencyProfile: { website: website.trim() } } : {}),
         contactFirstName: contactFirstName.trim(),
         ...(contactLastName.trim() ? { contactLastName: contactLastName.trim() } : {}),
         ...(email.trim() ? { contactEmail: email.trim() } : {}),
@@ -318,7 +324,7 @@ export default function VendorOnboardingPage() {
       isSubmittingRef.current = false;
       setSubmitting(false);
     }
-  }, [documents, businessName, description, types, contactFirstName, contactLastName, email, payoutMethod, upiId, accountHolderName, accountNumber, ifsc, router]);
+  }, [documents, businessName, description, types, regions, website, contactFirstName, contactLastName, email, payoutMethod, upiId, accountHolderName, accountNumber, ifsc, router]);
 
   // ─── Step content ──────────────────────────────────────────────────────
   // The step number + title live in the progress indicator (below), so each
@@ -416,6 +422,24 @@ export default function VendorOnboardingPage() {
               })}
             </div>
             <div className="mt-3"><FieldError message={touched.types ? errors.types : undefined} /></div>
+            <p className="text-xs sm:text-sm text-slate-400 font-medium mt-6 mb-3">Where do you work? (optional)</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Regions">
+              {REGIONS.map((r) => {
+                const on = regions.includes(r.id);
+                return (
+                  <button key={r.id} type="button" aria-pressed={on}
+                    onClick={() => setRegions((cur) => (on ? cur.filter((x) => x !== r.id) : [...cur, r.id]))}
+                    className={`min-h-[40px] px-4 rounded-full text-sm font-semibold border ${on ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-700 border-slate-300"}`}>
+                    {r.label}
+                  </button>
+                );
+              })}
+            </div>
+            {types.includes("agency") && (
+              <div className="mt-6">
+                <Input label="Your website (optional)" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://" />
+              </div>
+            )}
           </div>
         );
       case 3: {
