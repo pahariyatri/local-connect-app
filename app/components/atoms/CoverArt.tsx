@@ -8,6 +8,15 @@
  * the owner uploads a real photo (callers render it only when there is none).
  */
 
+/** The API sends this shared placeholder when a listing has no photo. */
+const API_PLACEHOLDER = "/images/destination-placeholder.jpg";
+
+/** A real owner photo URL, or null when there is none (empty or the shared placeholder). */
+export function realPhoto(src?: string | null): string | null {
+  if (!src || src.endsWith(API_PLACEHOLDER)) return null;
+  return src;
+}
+
 type Tone = { from: string; to: string; ridge: string };
 
 const TONES: Record<string, Tone> = {

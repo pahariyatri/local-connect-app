@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import LocalImage from "../../../../components/atoms/Image";
-import CoverArt from "../../../../components/atoms/CoverArt";
+import CoverArt, { realPhoto } from "../../../../components/atoms/CoverArt";
 import StarRating from "../../../../components/atoms/StarRating";
 import TopNavigation from "../../../../components/organisms/TopNavigation";
 import VerifiedBadge from "../../../../components/atoms/VerifiedBadge";
@@ -138,7 +138,7 @@ export default function ServiceDetailsPage() {
         </Link>
 
         <div className="mt-3 aspect-[16/9] overflow-hidden rounded-2xl bg-slate-100 sm:aspect-[2/1]">
-          {service.thumbnail ? (
+          {realPhoto(service.thumbnail) ? (
             <LocalImage
               src={service.thumbnail}
               alt={service.name}

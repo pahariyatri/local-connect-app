@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import LocalImage from "../../components/atoms/Image";
+import { realPhoto } from "../../components/atoms/CoverArt";
 import { useNotification } from "@/contexts/NotificationContext";
 import { useAuth } from "@/contexts/AuthContext";
 import TopNavigation from "../../components/organisms/TopNavigation";
@@ -129,7 +130,7 @@ export default function VendorProfilePage() {
                         unit: servicePriceUnit(s.pricing)?.long ?? "per service",
                         capacity: s.capacity ?? 2,
                         category: s.category,
-                        image: s.thumbnail || "",
+                        image: realPhoto(s.thumbnail) || "",
                         city: s.location?.city,
                         inclusions: s.inclusions,
                         cancellationPolicy: s.cancellationPolicy,
