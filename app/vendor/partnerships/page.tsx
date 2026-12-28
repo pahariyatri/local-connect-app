@@ -11,7 +11,6 @@ import {
   getMyPartnerships,
   regionLabel,
   respondPartnership,
-  sharePartnerRates,
 } from "@/services/partnershipService";
 import { toApiUiError } from "@/utils/apiErrors";
 import { formatDate } from "@/utils/vendorStage";
@@ -19,7 +18,8 @@ import { formatDate } from "@/utils/vendorStage";
 /**
  * My network: partner requests received and sent, and active partners.
  * Agents (vendors that sell trips) and suppliers (stays, cabs, guides) use the
- * same screen. Each side decides for itself whether the other sees its B2B rates.
+ * same screen. B2B rate sharing exists in the API but stays hidden until there is
+ * a real rate card to show: a "rates shared" label with nothing behind it misleads.
  */
 export default function PartnershipsPage() {
   const { vendorId, resolving } = useMyVendorId();
@@ -27,6 +27,7 @@ export default function PartnershipsPage() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
+  const [confirmEnd, setConfirmEnd] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setState("loading");
@@ -47,6 +48,7 @@ export default function PartnershipsPage() {
     try {
       const out = await fn();
       setRows((r) => r.map((x) => (x.id === id ? out : x)));
+      setConfirmEnd(null);
     } catch (err) {
       setError(toApiUiError(err, "Could not save that.").message);
     } finally {
@@ -85,7 +87,7 @@ export default function PartnershipsPage() {
       {p.note && <p className="text-sm text-slate-700 mt-2 bg-slate-50 rounded-xl p-2.5">&ldquo;{p.note}&rdquo;</p>}
       {p.status === "Active" && (
         <p className="text-xs text-slate-600 mt-2">
-          Partner since {formatDate(p.startDate || p.createdAt)} · {p.theyShareRates ? "They share their B2B rates with you" : "Their B2B rates are not shared yet"}
+          Partner since {formatDate(p.startDate || p.createdAt)}
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>
@@ -99,7 +101,7 @@ export default function PartnershipsPage() {
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">My network</h1>
-          <p className="text-sm text-slate-600 mt-1">Verified local businesses and travel agents you work with. Keep requests and rates here, in one place.</p>
+          <p className="text-sm text-slate-600 mt-1">Verified local businesses and travel agents you work with. Keep requests and partners here, in one place.</p>
         </div>
         <Link href="/vendor/partnerships/add" data-testid="find-partners-link"
           className="inline-flex min-h-[44px] items-center px-5 rounded-xl bg-emerald-700 text-white text-sm font-semibold">
@@ -137,13 +139,18 @@ export default function PartnershipsPage() {
           <h2 className="text-sm font-bold text-slate-900 mb-3">Partners ({active.length})</h2>
           <ul className="space-y-3">
             {active.map((p) => card(p, <>
-              <label className="inline-flex min-h-[44px] items-center gap-2 text-sm text-slate-800 cursor-pointer">
-                <input type="checkbox" className="h-5 w-5 accent-emerald-700" checked={p.iShareRates} disabled={busy === p.id}
-                  onChange={(e) => act(p.id, () => sharePartnerRates(p.id, e.target.checked))} data-testid="partnership-share-rates" />
-                Share my B2B rates with them
-              </label>
-              <button type="button" disabled={busy === p.id} onClick={() => act(p.id, () => endPartnership(p.id))}
-                className={`${btn} text-slate-600 underline`}>End</button>
+              {confirmEnd === p.id ? (
+                <div role="group" aria-label="Confirm ending this partnership" className="flex flex-wrap items-center gap-2" data-testid="partnership-end-confirm">
+                  <span className="text-sm text-slate-800">End this partnership? You can send a new request later.</span>
+                  <button type="button" disabled={busy === p.id} onClick={() => act(p.id, () => endPartnership(p.id))} data-testid="partnership-end-yes"
+                    className={`${btn} bg-red-700 text-white`}>Yes, end</button>
+                  <button type="button" disabled={busy === p.id} onClick={() => setConfirmEnd(null)} data-testid="partnership-end-keep"
+                    className={`${btn} border border-slate-300 text-slate-700`}>Keep partner</button>
+                </div>
+              ) : (
+                <button type="button" disabled={busy === p.id} onClick={() => setConfirmEnd(p.id)} data-testid="partnership-end"
+                  className={`${btn} text-slate-600 underline`}>End</button>
+              )}
             </>))}
           </ul>
         </section>
