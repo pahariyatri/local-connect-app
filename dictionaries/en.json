@@ -4,7 +4,7 @@
       "badge": "Pahari Yatri Network",
       "hero": {
         "title": "Discover Himachal <span class=\"text-emerald-400\">like a local.</span>",
-        "subtitle": "Search real stays, rides, and guides from verified Himachal locals, direct and with no agency markup.",
+        "subtitle": "Search stays, rides, and guides listed by verified Parvati Valley locals.",
         "search_placeholder": "Where are you going?",
         "search_cta": "Search",
         "plan_cta": "Or build a whole trip"
@@ -89,7 +89,7 @@
       "join": {
         "badge": "Are you a local?",
         "title": "Grow Your Income.<br /><span class=\"text-emerald-50\">Join the Network.</span>",
-        "subtitle": "List your service — free to join. Get discovered by thousands of travellers looking for real, local experiences.",
+        "subtitle": "List your service — free to join. Get found by travellers and agents looking for real, local experiences.",
         "cta_join": "Join Free",
         "cta_learn": "Learn More",
         "note": "Free listing · Cancel anytime"
@@ -201,7 +201,7 @@
           },
           {
             "q": "When do I pay?",
-            "a": "Payment becomes available after your local partner accepts the booking. Pay the reservation amount online, then the remaining balance directly to the partner on arrival. Check the amounts and terms on your booking before paying."
+            "a": "You pay a small reservation fee online when you send your booking request. If the local partner declines, the fee is refunded. The service amount itself is paid directly to the partner on arrival. Both amounts are shown before you pay."
           },
           {
             "q": "Where should I start?",
@@ -259,7 +259,7 @@
       },
       "partner_cta": {
         "title": "Are you a Local Expert?",
-        "subtitle": "Join 500+ legends and grow your business",
+        "subtitle": "Join verified local hosts and grow your business",
         "cta": "Enroll Now"
       }
     },
@@ -390,7 +390,7 @@
       },
       "guest_assists": {
         "title": "Guest Assists",
-        "subtitle": "Coordinate your upcoming mountain legendary experiences.",
+        "subtitle": "Answer new requests and see every booking for your services.",
         "stats": {
           "total_rev": "Total Rev.",
           "active": "Active"
@@ -511,7 +511,7 @@
       },
       "step2": {
         "title": "When are we <span class=\"text-amber-500\">departing</span>?",
-        "subtitle": "Checking real-time availability for you."
+        "subtitle": "Showing services listed for your route."
       },
       "step5": {
         "title": "Build your <span class=\"text-emerald-600\">Yatra plan</span>",
@@ -607,7 +607,7 @@
         "subtitle": "Built by locals, trusted by you.",
         "verified": "100% Verified Vendors",
         "support": "24/7 On-Trip Support",
-        "price": "Best Price Guarantee"
+        "price": "Prices set by local hosts"
       },
       "step_of": "Step {current} of {total}"
     },
@@ -673,7 +673,7 @@
     },
     "bookings": {
       "title": "Your Bookings",
-      "subtitle": "Tracking {count} epic experiences",
+      "subtitle": "{count} bookings in total",
       "booking_id": "Booking ID",
       "dates_label": "Journey Dates",
       "paid_label": "Total Paid",
@@ -760,7 +760,7 @@
         },
         {
           "title": "03. Booking & Payments",
-          "text": "All bookings are subject to vendor availability. Price synchronization happens in real-time."
+          "text": "All bookings are subject to vendor availability. Your host confirms each request."
         },
         {
           "title": "04. Safety & Conduct",

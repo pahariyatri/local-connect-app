@@ -6,7 +6,9 @@ import Typography from "@/app/components/atoms/Typography";
 import LocalImage from "@/app/components/atoms/Image";
 import Button from "@/app/components/atoms/Button";
 import { fetchCurrentUser } from "@/services/userService";
-import { getMyVendor } from "@/services/vendorService";
+import { getMyVendor, updateVendor } from "@/services/vendorService";
+import { REGIONS } from "@/services/partnershipService";
+import { toApiUiError } from "@/utils/apiErrors";
 import { useAuth } from "@/contexts/AuthContext";
 import { User } from "@/types/userTypes";
 
@@ -36,6 +38,7 @@ interface VendorRecord {
     id: string;
     businessName: string;
     types: string[];
+    regions?: string[];
     isVerified: boolean;
     verificationStatus: string;
     trustScore: number | null;
@@ -64,6 +67,9 @@ export default function VendorProfilePage() {
     const [user, setUser] = useState<User | null>(null);
     const [vendor, setVendor] = useState<VendorRecord | null>(null);
     const [loading, setLoading] = useState(true);
+    const [regions, setRegions] = useState<string[]>([]);
+    const [regionState, setRegionState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+    const [regionError, setRegionError] = useState<string | null>(null);
 
     useEffect(() => {
         Promise.all([
@@ -82,8 +88,30 @@ export default function VendorProfilePage() {
                 return;
             }
             setVendor(vendorData);
+            setRegions(vendorData.regions ?? []);
         }).finally(() => setLoading(false));
     }, [router]);
+
+    const toggleRegion = (id: string) => {
+        setRegionState("idle");
+        setRegions((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+    };
+
+    const saveRegions = async () => {
+        if (!vendor) return;
+        setRegionState("saving");
+        setRegionError(null);
+        try {
+            const out = await updateVendor(vendor.id, { regions });
+            const saved: string[] = out?.regions ?? regions;
+            setRegions(saved);
+            setVendor({ ...vendor, regions: saved });
+            setRegionState("saved");
+        } catch (err) {
+            setRegionError(toApiUiError(err, "Could not save your regions.").message);
+            setRegionState("error");
+        }
+    };
 
     const handleLogout = () => {
         authLogout();
@@ -142,6 +170,31 @@ export default function VendorProfilePage() {
                         <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-1">Acceptance Rate</p>
                     </div>
                 </div>
+
+                {/* Regions served — used by Find partners (My network) region filter */}
+                <section className="rounded-[2rem] border border-slate-100 p-5" data-testid="vendor-regions">
+                    <h2 className="font-black text-sm text-slate-900">Regions you serve</h2>
+                    <p className="text-xs text-slate-500 mt-1 mb-4">Partners filter by region when they look for verified businesses. We filled this from your signup and listings; change it if it&apos;s wrong.</p>
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Regions you serve">
+                        {REGIONS.map((r) => {
+                            const on = regions.includes(r.id);
+                            return (
+                                <button key={r.id} type="button" aria-pressed={on} onClick={() => toggleRegion(r.id)}
+                                    className={`min-h-[44px] px-4 rounded-full text-sm font-semibold border ${on ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-700 border-slate-300"}`}>
+                                    {r.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <div className="mt-4 flex items-center gap-3">
+                        <button type="button" onClick={saveRegions} disabled={regionState === "saving"} data-testid="vendor-regions-save"
+                            className="min-h-[44px] px-5 rounded-xl bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50">
+                            {regionState === "saving" ? "Saving…" : "Save regions"}
+                        </button>
+                        {regionState === "saved" && <span role="status" className="text-sm text-emerald-700">Saved</span>}
+                    </div>
+                    {regionError && <p role="alert" className="mt-3 text-sm text-red-700">{regionError}</p>}
+                </section>
 
                 {/* Vendor Quick Actions */}
                 <section className="animate-in fade-in slide-in-from-bottom-3 duration-700 delay-200 space-y-4">

@@ -1,17 +1,18 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, Suspense } from "react";
+import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Typography from "../../components/atoms/Typography";
 import Button from "../../components/atoms/Button";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
 import Loading from "@/app/components/atoms/Loading";
-import { getVendorBookings, getVendorItems, respondToBookingItem } from "@/services/bookingService";
-import { getMyVendor } from "@/services/vendorService";
+import { getVendorBookings, getVendorItems, respondToBookingItem, updateBookingItemFulfilment } from "@/services/bookingService";
+import { useMyVendorId } from "@/hooks/useMyVendorId";
+import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, VendorStage, formatInr, stageOf } from "@/utils/vendorStage";
 import { toApiUiError } from "@/utils/apiErrors";
 
-type FilterKey = "requests" | "all" | "pending" | "confirmed" | "completed" | "cancelled";
+type FilterKey = "requests" | "all" | Exclude<VendorStage, "needs_response">;
 type ViewMode = "list" | "calendar";
 
 const MONTH_NAMES = [
@@ -19,27 +20,10 @@ const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December"
 ];
 
-// Backend BookingStatus (backend/src/feature/booking/entities/booking.entity.ts)
-// collapsed into the four buckets the existing UI/translations already use.
-const STATUS_TO_FILTER: Record<string, FilterKey> = {
-  CREATED: "pending",
-  PAYMENT_PENDING: "pending",
-  CONFIRMED: "confirmed",
-  VENDOR_ACCEPTED: "confirmed",
-  COMPLETED: "completed",
-  CANCELLED: "cancelled",
-  REFUNDED: "cancelled",
-  ABANDONED: "cancelled",
-};
-
-const STATUS_BADGE: Record<FilterKey, string> = {
-  requests: "bg-orange-100 text-orange-700",
-  all: "bg-slate-100 text-slate-700",
-  pending: "bg-amber-100 text-amber-700",
-  confirmed: "bg-emerald-500 text-white",
-  completed: "bg-slate-100 text-slate-400",
-  cancelled: "bg-red-100 text-red-700",
-};
+// Bookings are bucketed by the backend's vendor-facing stage (utils/vendorStage),
+// not the raw BookingStatus: payment-first bookings turn CONFIRMED before the
+// vendor answers, which used to leave "Pending" empty while requests waited.
+const LIST_FILTERS: Array<"all" | Exclude<VendorStage, "needs_response">> = ["all", "awaiting_payment", "confirmed", "completed", "cancelled"];
 
 function PackageIcon({ className = "" }: { className?: string }) {
   return (
@@ -82,33 +66,13 @@ function ManageBookingsPageContent() {
   const [calendarDate, setCalendarDate] = useState<Date>(new Date());
   const [selectedDay, setSelectedDay] = useState<number>(new Date().getDate());
 
-  // Lazy initializer (not an effect) — localStorage only exists client-side,
-  // but this page is behind auth and always client-rendered in practice.
-  const [vendorId, setVendorId] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    try { return window.localStorage.getItem("vendorId"); } catch { return null; }
-  });
+  const { vendorId, resolving: resolvingVendor } = useMyVendorId();
 
-  const [resolvingVendor, setResolvingVendor] = useState(() => {
-    if (typeof window === "undefined") return true;
-    try { return !window.localStorage.getItem("vendorId"); } catch { return true; }
-  });
-
-  useEffect(() => {
-    if (vendorId) return;
-    let cancelled = false;
-    getMyVendor()
-      .then((vendor) => {
-        if (cancelled || !vendor?.id) return;
-        setVendorId(vendor.id);
-        try { window.localStorage.setItem("vendorId", vendor.id); } catch { /* non-fatal */ }
-      })
-      .catch(() => { /* handled by empty state */ })
-      .finally(() => { if (!cancelled) setResolvingVendor(false); });
-    return () => { cancelled = true; };
-  }, [vendorId]);
-
-  const [filter, setFilter] = useState<FilterKey>("all");
+  const [filter, setFilterState] = useState<FilterKey>("all");
+  // Open on "Requests" when something waits for this vendor's answer, until the
+  // vendor picks a tab themselves.
+  const userPickedFilter = useRef(false);
+  const setFilter = (f: FilterKey) => { userPickedFilter.current = true; setFilterState(f); };
   const [bookings, setBookings] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [state, setState] = useState<"idle" | "loading" | "error" | "ready">("idle");
@@ -134,14 +98,25 @@ function ManageBookingsPageContent() {
   const [pendingItems, setPendingItems] = useState<any[]>([]);
   const [itemsState, setItemsState] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [respondingId, setRespondingId] = useState<number | null>(null);
+  const [respondError, setRespondError] = useState<string | null>(null);
+  // Accepted + paid items the vendor still has to deliver (owner-driver flow).
+  const [toDeliver, setToDeliver] = useState<any[]>([]);
+  const [pickupDrafts, setPickupDrafts] = useState<Record<number, string>>({});
+  const [fulfilBusy, setFulfilBusy] = useState<number | null>(null);
+  const [fulfilMsg, setFulfilMsg] = useState<Record<number, string>>({});
 
   const loadItems = useCallback(async () => {
     if (!vendorId) return;
     setItemsState("loading");
     try {
-      const items = await getVendorItems(vendorId, "PENDING");
+      const [items, accepted] = await Promise.all([
+        getVendorItems(vendorId, "PENDING"),
+        getVendorItems(vendorId, "ACCEPTED").catch(() => [] as any[]),
+      ]);
       setPendingItems(items);
+      setToDeliver(accepted.filter((i: any) => ["CONFIRMED", "TRAVEL_IN_PROGRESS"].includes(i.booking?.status) && !i.completedAt));
       setItemsState("ready");
+      if (!userPickedFilter.current && items.length > 0) setFilterState("requests");
     } catch {
       setItemsState("error");
     }
@@ -152,12 +127,32 @@ function ManageBookingsPageContent() {
   const handleRespond = async (itemId: number, decision: "accept" | "reject") => {
     setRespondingId(itemId);
     try {
+      setRespondError(null);
       await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
       setPendingItems((prev) => prev.filter((i) => i.id !== itemId));
-    } catch {
-      // Retryable
+      loadItems();
+    } catch (err: any) {
+      setRespondError(err?.message || "Could not save your response. Please try again.");
     } finally {
       setRespondingId(null);
+    }
+  };
+
+  const saveFulfilment = async (item: any, body: { pickupDetails?: string; completed?: boolean }) => {
+    setFulfilBusy(item.id);
+    setFulfilMsg((m) => ({ ...m, [item.id]: "" }));
+    try {
+      const out = await updateBookingItemFulfilment(item.id, body);
+      if (out.completedAt) {
+        setToDeliver((prev) => prev.filter((i) => i.id !== item.id));
+      } else {
+        setToDeliver((prev) => prev.map((i) => (i.id === item.id ? { ...i, pickupDetails: out.pickupDetails } : i)));
+        setFulfilMsg((m) => ({ ...m, [item.id]: "Saved — the traveler sees it in their booking and notifications." }));
+      }
+    } catch (err: any) {
+      setFulfilMsg((m) => ({ ...m, [item.id]: err?.message || "Could not save. Please try again." }));
+    } finally {
+      setFulfilBusy(null);
     }
   };
 
@@ -166,13 +161,14 @@ function ManageBookingsPageContent() {
   const res = dict.page.vendor_onboarding.guest_assists;
   const bookingRes = dict.page.vendor_dashboard.bookings;
 
-  const filterCounts: Record<FilterKey, number> = { requests: pendingItems.length, all: bookings.length, pending: 0, confirmed: 0, completed: 0, cancelled: 0 };
-  bookings.forEach((b) => { filterCounts[STATUS_TO_FILTER[b.status] || "pending"]++; });
+  const filterCounts: Record<FilterKey, number> = { requests: pendingItems.length, all: bookings.length, awaiting_payment: 0, confirmed: 0, completed: 0, cancelled: 0 };
+  bookings.forEach((b) => { const st = stageOf(b); if (st !== "needs_response") filterCounts[st]++; });
 
-  const filtered = filter === "all" ? bookings : bookings.filter((b) => STATUS_TO_FILTER[b.status] === filter);
+  const filtered = filter === "all" ? bookings : bookings.filter((b) => stageOf(b) === filter);
+  // Only money the vendor has actually secured: confirmed (fee paid + accepted) or delivered.
   const totalRevenue = bookings
-    .filter((b) => STATUS_TO_FILTER[b.status] !== "cancelled")
-    .reduce((sum, b) => sum + Number(b.totalAmount || 0), 0);
+    .filter((b) => ["confirmed", "completed"].includes(stageOf(b)))
+    .reduce((sum, b) => sum + Number(b.vendorAmount ?? b.totalAmount ?? 0), 0);
 
   if (resolvingVendor) return <Loading />;
 
@@ -258,9 +254,9 @@ function ManageBookingsPageContent() {
                 filter === "requests" ? "bg-slate-900 text-white" : "bg-amber-50 text-amber-700 border border-amber-100 hover:bg-amber-100"
               }`}
             >
-              Requests <span className="ml-1 opacity-70">({filterCounts.requests})</span>
+              Requests <span className="ml-1 opacity-70">({itemsState === "ready" ? filterCounts.requests : "…"})</span>
             </button>
-            {(["all", "pending", "confirmed", "completed", "cancelled"] as FilterKey[]).map((key) => (
+            {LIST_FILTERS.map((key) => (
               <button
                 key={key}
                 onClick={() => setFilter(key)}
@@ -268,7 +264,7 @@ function ManageBookingsPageContent() {
                   filter === key ? "bg-slate-900 text-white" : "bg-white text-slate-500 border border-slate-100 hover:bg-slate-50"
                 }`}
               >
-                {bookingRes.filters[key]} <span className="ml-1 opacity-60">({filterCounts[key]})</span>
+                {key === "all" ? bookingRes.filters.all : VENDOR_STAGE_CHIP[key]} <span className="ml-1 opacity-60">({filterCounts[key]})</span>
               </button>
             ))}
           </div>
@@ -288,6 +284,9 @@ function ManageBookingsPageContent() {
                   <Button onClick={loadItems} variant="outline" className="h-11 px-6 rounded-xl text-xs font-bold">Try again</Button>
                 </div>
               )}
+              {respondError && (
+                <p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-2xl p-3" role="alert">{respondError}</p>
+              )}
               {itemsState === "ready" && pendingItems.length === 0 && (
                 <div className="text-center py-16 bg-slate-50 rounded-3xl border border-dashed border-slate-200">
                   <Typography variant="h3" className="text-lg font-bold text-slate-900 mb-1">
@@ -300,26 +299,35 @@ function ManageBookingsPageContent() {
                 const guestName = [item.booking?.user?.firstName, item.booking?.user?.lastName].filter(Boolean).join(" ") || "Guest";
                 const busy = respondingId === item.id;
                 return (
-                  <div key={item.id} className="premium-card p-5 bg-white">
-                    <p className="text-xs font-semibold text-emerald-600 mb-1">Day {item.day} · {item.category}</p>
+                  <div key={item.id} className="premium-card p-5 bg-white" data-testid="vendor-request" data-booking-id={item.booking?.id}>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <p className="text-xs font-semibold text-emerald-600">Booking #{item.booking?.id} · Day {item.day} · {item.category}</p>
+                      {/* Payment-first: CONFIRMED means the reservation fee is paid. */}
+                      <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${item.booking?.status === "CONFIRMED" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                        {item.booking?.status === "CONFIRMED" ? "Fee paid" : "Awaiting payment"}
+                      </span>
+                    </div>
                     <h3 className="text-base font-bold text-slate-900">{item.service?.name || "Service"}</h3>
                     <p className="text-xs text-slate-400 font-medium mt-1">
                       {guestName} · {item.booking?.guestCount} guest{item.booking?.guestCount === 1 ? "" : "s"} · {item.booking?.travelDate ? new Date(item.booking.travelDate).toLocaleDateString() : "—"}
                     </p>
                     <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-50">
-                      <span className="text-lg font-bold text-emerald-600">₹{Number(item.vendorPrice || 0).toLocaleString()}</span>
+                      <div className="flex flex-col">
+                        <span className="text-lg font-bold text-emerald-600">{formatInr(item.subtotal ?? item.vendorPrice)}</span>
+                        <Link href={`/vendor/bookings/${item.booking?.id}`} className="text-xs font-semibold text-slate-600 underline underline-offset-2">View details</Link>
+                      </div>
                       <div className="flex gap-2">
                         <button
                           onClick={() => handleRespond(item.id, "reject")}
                           disabled={busy}
-                          className="h-10 px-4 rounded-xl bg-slate-50 text-slate-500 text-xs font-semibold disabled:opacity-50"
+                          className="min-h-[44px] px-4 rounded-xl bg-slate-50 text-slate-600 text-xs font-semibold disabled:opacity-50"
                         >
                           Decline
                         </button>
                         <button
                           onClick={() => handleRespond(item.id, "accept")}
                           disabled={busy}
-                          className="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+                          className="min-h-[44px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
                         >
                           {busy ? "..." : "Accept"}
                         </button>
@@ -328,6 +336,57 @@ function ManageBookingsPageContent() {
                   </div>
                 );
               })}
+
+              {itemsState === "ready" && toDeliver.length > 0 && (
+                <section aria-label="Confirmed bookings to deliver" className="pt-6 space-y-4" data-testid="vendor-to-deliver">
+                  <h2 className="text-sm font-black text-slate-900">Confirmed — to deliver</h2>
+                  {toDeliver.map((item) => {
+                    const busy = fulfilBusy === item.id;
+                    const draft = pickupDrafts[item.id] ?? item.pickupDetails ?? "";
+                    return (
+                      <div key={item.id} className="premium-card p-5 bg-white space-y-3">
+                        <div>
+                          <p className="text-xs font-semibold text-emerald-600">Booking #{item.booking?.id} · Day {item.day} · {item.category}</p>
+                          <h3 className="text-base font-bold text-slate-900">{item.service?.name || "Service"}</h3>
+                          <p className="text-xs text-slate-400 mt-1">
+                            {item.booking?.guestCount} guest{item.booking?.guestCount === 1 ? "" : "s"} · {item.booking?.travelDate ? new Date(item.booking.travelDate).toLocaleDateString("en-IN") : "—"} · paid
+                          </p>
+                        </div>
+                        <label className="block">
+                          <span className="text-xs font-bold text-slate-700">Pickup / meeting point and time</span>
+                          <textarea
+                            value={draft}
+                            maxLength={500}
+                            rows={2}
+                            onChange={(e) => setPickupDrafts((d) => ({ ...d, [item.id]: e.target.value }))}
+                            placeholder="e.g. Kasol bus stand, 8:00 AM"
+                            className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm"
+                          />
+                        </label>
+                        {fulfilMsg[item.id] && <p className="text-xs text-slate-600" role="status">{fulfilMsg[item.id]}</p>}
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={busy || draft.trim().length < 3 || draft.trim() === (item.pickupDetails ?? "")}
+                            onClick={() => saveFulfilment(item, { pickupDetails: draft.trim() })}
+                            className="min-h-[44px] px-4 rounded-xl border border-slate-200 text-sm font-semibold disabled:opacity-50"
+                          >
+                            Send pickup details
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => saveFulfilment(item, { completed: true })}
+                            className="min-h-[44px] px-4 rounded-xl bg-slate-900 text-white text-sm font-semibold disabled:opacity-50"
+                          >
+                            {busy ? "Saving…" : "Mark completed"}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
             </div>
           )}
 
@@ -348,7 +407,7 @@ function ManageBookingsPageContent() {
           {filter !== "requests" && state === "ready" && (
             <div className="space-y-6">
               {filtered.map((booking, idx) => {
-                const filterKey = STATUS_TO_FILTER[booking.status] || "pending";
+                const stage = stageOf(booking);
                 const customerName = [booking.user?.firstName, booking.user?.lastName].filter(Boolean).join(" ") || "Guest";
                 return (
                   <div
@@ -366,8 +425,8 @@ function ManageBookingsPageContent() {
                           <h3 className="text-base font-bold text-slate-900 leading-tight truncate">{booking.directService?.name || booking.package?.name || "Trip request"}</h3>
                         </div>
                       </div>
-                      <span className={`px-3 py-1 rounded-full text-[10px] font-semibold shrink-0 ${STATUS_BADGE[filterKey]}`}>
-                        {bookingRes.filters[filterKey]}
+                      <span className={`px-3 py-1 rounded-full text-[10px] font-semibold shrink-0 ${VENDOR_STAGE_BADGE[stage]}`}>
+                        {VENDOR_STAGE_CHIP[stage]}
                       </span>
                     </div>
 
@@ -386,13 +445,17 @@ function ManageBookingsPageContent() {
                       </div>
                       <div className="text-right">
                         <p className="text-xs font-medium text-slate-400 mb-0.5">{res.card.earnings}</p>
-                        <p className="text-base font-bold text-emerald-600">₹{Number(booking.totalAmount || 0).toLocaleString()}</p>
+                        <p className="text-base font-bold text-emerald-600">{formatInr(booking.vendorAmount ?? booking.totalAmount)}</p>
                       </div>
                     </div>
 
-                    <Button variant="ghost" className="w-full h-11 rounded-xl bg-slate-50 hover:bg-white hover:border-emerald-100 text-slate-900 font-semibold text-sm border border-slate-100 transition-all">
+                    <Link
+                      href={`/vendor/bookings/${booking.id}`}
+                      data-testid="vendor-booking-details-link"
+                      className="flex items-center justify-center w-full min-h-[44px] rounded-xl bg-slate-50 hover:bg-white hover:border-emerald-200 text-slate-900 font-semibold text-sm border border-slate-200 transition-all"
+                    >
                       {res.card.details}
-                    </Button>
+                    </Link>
                   </div>
                 );
               })}
@@ -403,7 +466,7 @@ function ManageBookingsPageContent() {
                     {bookingRes.not_found}
                   </Typography>
                   <p className="text-slate-400 text-sm font-medium">
-                    {filter === "all" ? bookingRes.empty_state : bookingRes.empty_filter.replace("{filter}", bookingRes.filters[filter])}
+                    {filter === "all" ? bookingRes.empty_state : bookingRes.empty_filter.replace("{filter}", VENDOR_STAGE_CHIP[filter])}
                   </p>
                 </div>
               )}
@@ -491,23 +554,23 @@ function ManageBookingsPageContent() {
             {selectedDayBookings.length > 0 ? (
               <div className="space-y-4 pt-2">
                 {selectedDayBookings.map((booking) => {
-                  const filterKey = STATUS_TO_FILTER[booking.status] || "pending";
+                  const stage = stageOf(booking);
                   const guestName = [booking.user?.firstName, booking.user?.lastName].filter(Boolean).join(" ") || "Guest";
                   return (
-                    <div key={booking.id} className="p-5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                    <Link href={`/vendor/bookings/${booking.id}`} key={booking.id} className="p-5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between hover:border-emerald-200">
                       <div>
-                        <span className={`px-2.5 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest ${STATUS_BADGE[filterKey]}`}>
-                          {bookingRes.filters[filterKey]}
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${VENDOR_STAGE_BADGE[stage]}`}>
+                          {VENDOR_STAGE_CHIP[stage]}
                         </span>
-                        <h4 className="font-black text-slate-900 text-sm mt-1">{booking.package?.name || `Booking #${booking.id}`}</h4>
+                        <h4 className="font-black text-slate-900 text-sm mt-1">{booking.directService?.name || booking.package?.name || `Booking #${booking.id}`}</h4>
                         <p className="text-xs text-slate-400 font-medium">
                           {guestName} · {booking.guestCount} guest{booking.guestCount === 1 ? "" : "s"}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-black text-emerald-600">₹{Number(booking.totalAmount || 0).toLocaleString()}</p>
+                        <p className="text-sm font-black text-emerald-600">{formatInr(booking.vendorAmount ?? booking.totalAmount)}</p>
                       </div>
-                    </div>
+                    </Link>
                   );
                 })}
               </div>

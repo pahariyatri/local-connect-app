@@ -5,12 +5,15 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Icon, type IconName } from "../components/atoms/Icon";
 import LocalImage from "../components/atoms/Image";
+import CoverArt, { realPhoto } from "../components/atoms/CoverArt";
 import PublicFooter from "../components/organisms/PublicFooter";
 import { searchDiscoveryServices, type DiscoveryService } from "@/services/searchService";
 import { sessionTracker } from "@/services/sessionService";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
 import english from "@/dictionaries/en.json";
+import { exploreToRequestCategory, REQUEST_CATEGORY_LABEL } from "@/services/serviceRequestService";
 import styles from "./explore.module.css";
+import { servicePriceUnit } from "@/utils/price";
 
 type Category = { id: string; label: string; icon: IconName };
 const CATEGORY_ALIASES: Record<string, string> = { accommodation: "stay", stays: "stay", hotel: "stay", transportation: "transport", adventures: "trek", adventure: "trek", food: "restaurant", "food & beverage": "restaurant" };
@@ -48,6 +51,22 @@ function ExplorePageContent() {
   const title = activeCategory === "transport" ? copy.transport_title : activeCategory === "stay" ? copy.stay_title : activeCategory === "trek" ? copy.guide_title : copy.title;
   const subtitle = activeCategory === "transport" ? copy.transport_subtitle : copy.subtitle;
   const hasFilters = Boolean(query) || activeCategory !== "all";
+  // "Request this service" opens the guided /request journey (same layout as
+  // the trip builder), pre-filled from what the traveler searched.
+  const requestCategory = exploreToRequestCategory(activeCategory);
+  const requestPlace = (searchParams.get("location") || searchParams.get("q") || "").trim();
+  const openRequest = (source: "explore_empty" | "explore_footer") => {
+    const p = new URLSearchParams({ category: requestCategory, source });
+    if (requestPlace) p.set("place", requestPlace);
+    if (query.trim()) p.set("q", query.trim());
+    router.push(`/request?${p}`);
+  };
+  // Old links (?request=open) from the previous popup version.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (searchParams.get("request") === "open") openRequest("explore_empty"); }, []);
+  const requestCta = requestCategory === "other"
+    ? (requestPlace ? `Request a service in ${requestPlace}` : "Request a service")
+    : `Request ${REQUEST_CATEGORY_LABEL[requestCategory].toLowerCase()}${requestPlace ? ` in ${requestPlace}` : ""}`;
 
   const updateUrl = useCallback((updates: Record<string, string | null>, replace = false) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -94,7 +113,8 @@ function ExplorePageContent() {
     const p = service.pricing;
     if (!Number.isFinite(p.unitPrice) || !p.currency) return copy.view_pricing;
     const amount = `${p.currency === "INR" ? "₹" : `${p.currency} `}${p.unitPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-    return `${amount}${p.priceUnit ? ` / ${p.priceUnit === "night" ? copy.night : copy.service}` : ""}`;
+    const unit = servicePriceUnit(p);
+    return `${amount}${unit ? ` / ${unit.short}` : ""}`;
   };
 
   return <div className={styles.page}>
@@ -108,10 +128,24 @@ function ExplorePageContent() {
           <div className={styles.searchField}><Icon name="search" className="w-5 h-5" /><label className="sr-only" htmlFor="explore-search">{copy.search_label}</label><input id="explore-search" type="search" placeholder={copy.search_placeholder} value={draft} onChange={e => changeQuery(e.target.value)} />{draft && <button type="button" aria-label={copy.clear_search} onClick={() => { if (debounceRef.current) clearTimeout(debounceRef.current); setDraft(""); updateUrl({ q: null, location: null, page: null }); }}><Icon name="close" className="w-4 h-4" /></button>}</div>
           <button className={styles.searchButton} type="submit"><span>{copy.search}</span><Icon name="arrow-right" className="w-4 h-4" /></button>
         </form>
+        {/* Category switch in place — keeps the search text, resets to page 1. */}
+        <nav aria-label={copy.filters} className={styles.chips} data-testid="explore-category-chips">
+          {categories.map(c => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={activeCategory === c.id}
+              className={`${styles.chip} ${activeCategory === c.id ? styles.chipActive : ""}`}
+              onClick={() => updateUrl({ category: c.id === "all" ? null : c.id, page: null })}
+            >
+              <Icon name={c.icon} className="w-4 h-4" />{c.label}
+            </button>
+          ))}
+        </nav>
       </section>
       <section className={styles.results} aria-label={copy.results} aria-busy={isLoading}>
         <div className={styles.resultsHeading}><div><h2>{categoryLabel}</h2><p role="status" aria-live="polite">{isLoading ? copy.searching : error ? copy.try_again_short : `${total} ${total === 1 ? copy.result : copy.results_label}${query ? ` · ${query}` : ""}`}</p></div>{hasFilters && <button type="button" className={styles.reset} onClick={reset}><Icon name="close" className="w-3.5 h-3.5" />{copy.reset}</button>}</div>
-        {isLoading ? <div className={styles.grid} data-testid="explore-results-grid" aria-hidden="true">{Array.from({length:6},(_,i)=><div key={i} className={styles.skeleton}><div /><span /><span /></div>)}</div> : error ? <div className={styles.empty} data-testid="explore-error-state"><span className={styles.stateIcon}><Icon name="alert-circle" className="w-6 h-6" /></span><h3>{copy.error_title}</h3><p>{copy.error_subtitle}</p><button type="button" className={styles.primary} onClick={() => setRetry(n=>n+1)}>{copy.retry}<Icon name="arrow-right" className="w-4 h-4" /></button></div> : services.length === 0 ? <div className={styles.empty} data-testid="explore-zero-result"><span className={styles.stateIcon}><Icon name={activeCategory === "transport" ? "car" : "search"} className="w-6 h-6" /></span><h3>{copy.empty_title}</h3><p>{copy.empty_subtitle}</p>{hasFilters && <button type="button" className={styles.primary} onClick={reset}>{copy.clear_filters}<Icon name="arrow-right" className="w-4 h-4" /></button>}</div> : <><div className={styles.grid} data-testid="explore-results-grid">{services.map(service => <Link key={service.id} href={`/vendor/${service.vendor.id}`} className={styles.card} data-testid="explore-result-card"><div className={styles.cardImage}>{service.thumbnail ? <LocalImage src={service.thumbnail} alt="" className={styles.photo} /> : <Icon name={activeCategory === "transport" ? "car" : "compass"} className="w-12 h-12" />}<span className={styles.categoryBadge}>{cleanLabel(service.category)}</span>{service.vendor.verified && <span className={styles.verified} aria-label={copy.verified}><Icon name="check-circle" className="w-4 h-4" /></span>}</div><div className={styles.cardBody}><p className={styles.vendorName}>{service.vendor.publicName}</p><h3>{service.name}</h3><p className={styles.location} data-testid="explore-result-location"><Icon name="map-pin" className="w-3.5 h-3.5" />{service.location.city}</p><div className={styles.cardBottom}><strong>{price(service)}</strong><Icon name="arrow-right" className="w-4 h-4" /></div></div></Link>)}</div>{totalPages>1 && <nav aria-label={copy.pagination} className={styles.pagination}><button type="button" disabled={page<=1} onClick={()=>updateUrl({page:String(page-1)})}><Icon name="arrow-left" className="w-4 h-4" />{copy.previous}</button><span>{page} / {totalPages}</span><button type="button" disabled={page>=totalPages} onClick={()=>updateUrl({page:String(page+1)})}>{copy.next}<Icon name="arrow-right" className="w-4 h-4" /></button></nav>}</>}
+        {isLoading ? <div className={styles.grid} data-testid="explore-results-grid" aria-hidden="true">{Array.from({length:6},(_,i)=><div key={i} className={styles.skeleton}><div /><span /><span /></div>)}</div> : error ? <div className={styles.empty} data-testid="explore-error-state"><span className={styles.stateIcon}><Icon name="alert-circle" className="w-6 h-6" /></span><h3>{copy.error_title}</h3><p>{copy.error_subtitle}</p><button type="button" className={styles.primary} onClick={() => setRetry(n=>n+1)}>{copy.retry}<Icon name="arrow-right" className="w-4 h-4" /></button></div> : services.length === 0 ? <div className={styles.empty} data-testid="explore-zero-result"><span className={styles.stateIcon}><Icon name={activeCategory === "transport" ? "car" : "search"} className="w-6 h-6" /></span><h3>{requestPlace ? `No verified ${requestCategory === "other" ? "services" : REQUEST_CATEGORY_LABEL[requestCategory].toLowerCase()} in ${requestPlace} yet` : copy.empty_title}</h3><p>Tell us what you need and our team will check with local providers. No payment now.</p><div className="flex flex-col sm:flex-row gap-2 justify-center"><button type="button" className={styles.primary} onClick={() => openRequest("explore_empty")} data-testid="explore-request-cta">{requestCta}<Icon name="arrow-right" className="w-4 h-4" /></button>{hasFilters && <button type="button" onClick={reset} className="min-h-[44px] px-4 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700">{copy.clear_filters}</button>}</div></div> : <><div className={styles.grid} data-testid="explore-results-grid">{services.map(service => <Link key={service.id} href={`/vendor/${service.vendor.id}/service/${service.id}`} className={styles.card} data-testid="explore-result-card"><div className={styles.cardImage}>{realPhoto(service.thumbnail) ? <LocalImage src={service.thumbnail} alt="" className={styles.photo} /> : <CoverArt variant="compact" name={service.vendor.publicName} category={service.category} className="absolute inset-0" />}<span className={styles.categoryBadge}>{cleanLabel(service.category)}</span>{service.vendor.verified && <span className={styles.verified} aria-label={copy.verified}><Icon name="check-circle" className="w-4 h-4" /></span>}</div><div className={styles.cardBody}><p className={styles.vendorName}>{service.vendor.publicName}</p><h3>{service.name}</h3><p className={styles.location} data-testid="explore-result-location"><Icon name="map-pin" className="w-3.5 h-3.5" />{service.location.city}</p><div className={styles.cardBottom}><strong>{price(service)}</strong><Icon name="arrow-right" className="w-4 h-4" /></div></div></Link>)}</div><div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4" data-testid="explore-request-footer"><p className="text-sm text-slate-700">Didn't find what you need here?</p><button type="button" onClick={() => openRequest("explore_footer")} className="min-h-[44px] px-4 rounded-xl border border-emerald-600 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">Request it</button></div>{totalPages>1 && <nav aria-label={copy.pagination} className={styles.pagination}><button type="button" disabled={page<=1} onClick={()=>updateUrl({page:String(page-1)})}><Icon name="arrow-left" className="w-4 h-4" />{copy.previous}</button><span>{page} / {totalPages}</span><button type="button" disabled={page>=totalPages} onClick={()=>updateUrl({page:String(page+1)})}>{copy.next}<Icon name="arrow-right" className="w-4 h-4" /></button></nav>}</>}
       </section>
       <aside className={styles.plannerBanner}><div><span className={styles.bannerIcon}><Icon name="compass" className="w-6 h-6" /></span><h2>{copy.banner_title}</h2></div><Link id="explore-plan-cta" href={`/builder`}>{copy.plan_trip}<Icon name="arrow-right" className="w-4 h-4" /></Link></aside>
     </main>

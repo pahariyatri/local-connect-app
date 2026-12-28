@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toNationalDigits } from "@/utils/validation";
 import { toApiUiError } from "@/utils/apiErrors";
 import { createVendorApplication, getMyVendor } from "@/services/vendorService";
+import { REGIONS } from "@/services/partnershipService";
 import { requestOtp } from "@/services/authService";
 import { uploadMedia, deleteMedia, validateImage, type UploadedMedia } from "@/services/mediaService";
 import { useTouchedFields } from "@/hooks/useTouchedFields";
@@ -45,16 +46,17 @@ function Icon({ name, className = "" }: { name: IconName; className?: string }) 
 
 // ─── Real, backend-supported data only ──────────────────────────────────────
 // Vendor.types is a Postgres enum (backend/src/feature/vendor/enums/vendor-type.ts):
-// hotel | restaurant | transport | adventure. Not a fetched list, but not
+// hotel | restaurant | transport | adventure | agency. Not a fetched list, but not
 // invented either — this is the actual enum, mirrored 1:1.
 
-type VendorType = "hotel" | "restaurant" | "transport" | "adventure";
+type VendorType = "hotel" | "restaurant" | "transport" | "adventure" | "agency";
 
 const CATEGORY_OPTIONS: { id: VendorType; label: string; icon: IconName; hint: string; color: "indigo" | "emerald" | "blue" | "amber" }[] = [
   { id: "hotel", label: "Stay", icon: "home", hint: "Mention room types, amenities and check-in details.", color: "indigo" },
   { id: "adventure", label: "Activities", icon: "mountain", hint: "Mention activity types, duration and group size.", color: "emerald" },
   { id: "transport", label: "Transport", icon: "car", hint: "Mention vehicle types, capacity and the routes you cover.", color: "blue" },
   { id: "restaurant", label: "Food", icon: "utensils", hint: "Mention cuisine, meal types and seating capacity.", color: "amber" },
+  { id: "agency", label: "I sell trips", icon: "user", hint: "Mention the trips you sell, where your travelers come from and group sizes.", color: "emerald" },
 ];
 
 // Matches app/[]/builder/components/ServiceInterestSelector.tsx's palette exactly.
@@ -136,11 +138,21 @@ export default function VendorOnboardingPage() {
   // Step 1 — basic info
   const [contactFirstName, setContactFirstName] = useState("");
   const [contactLastName, setContactLastName] = useState("");
+  // The login flow (/auth/name) already asked for the name — prefill it instead of asking twice.
+  useEffect(() => {
+    const full = (user?.name || "").trim();
+    if (!full || full === "User") return;
+    const [first, ...rest] = full.split(/\s+/);
+    setContactFirstName((cur) => cur || first);
+    setContactLastName((cur) => cur || rest.join(" "));
+  }, [user?.name]);
   const [businessName, setBusinessName] = useState("");
   const [email, setEmail] = useState(user?.email || "");
 
   // Step 2 — category
   const [types, setTypes] = useState<VendorType[]>([]);
+  const [regions, setRegions] = useState<string[]>([]);
+  const [website, setWebsite] = useState("");
 
   // Step 3 — description
   const [description, setDescription] = useState("");
@@ -193,13 +205,15 @@ export default function VendorOnboardingPage() {
     }
   };
 
+  const agencyOnly = types.length > 0 && types.every((t) => t === "agency");
   const errors = {
     contactFirstName: contactFirstName.trim().length < 1 ? "First name is required." : undefined,
     businessName: businessName.trim().length < 1 ? "Business name is required." : undefined,
     email: email.trim().length > 0 && !EMAIL_RE.test(email) ? "Enter a valid email address." : undefined,
     types: types.length === 0 ? "Select at least one category." : undefined,
     description: description.trim().length < 10 ? "Add a few more words (at least 10 characters)." : undefined,
-    payoutMethod: !payoutMethod ? "Choose how you'd like to get paid." : undefined,
+    // Agents who only sell trips pay vendors rather than receive payouts, so payout details stay optional for them.
+    payoutMethod: !payoutMethod && !agencyOnly ? "Choose how you'd like to get paid." : undefined,
     upiId: payoutMethod === "upi" && upiId.trim().length < 3 ? "Enter a valid UPI ID." : undefined,
     accountHolderName: payoutMethod === "bank" && accountHolderName.trim().length < 1 ? "Account holder name is required." : undefined,
     accountNumber: payoutMethod === "bank" && accountNumber.trim().length < 6 ? "Enter a valid account number." : undefined,
@@ -213,6 +227,7 @@ export default function VendorOnboardingPage() {
       case 3: return !errors.description;
       case 4:
         if (errors.payoutMethod) return false;
+        if (!payoutMethod) return true;
         return payoutMethod === "upi" ? !errors.upiId : !errors.accountHolderName && !errors.accountNumber && !errors.ifsc;
       case 5: return true;
       default: return false;
@@ -291,6 +306,8 @@ export default function VendorOnboardingPage() {
         businessName: businessName.trim(),
         description: description.trim(),
         types,
+        ...(regions.length ? { regions } : {}),
+        ...(types.includes("agency") && /^https?:\/\/\S+$/i.test(website.trim()) ? { agencyProfile: { website: website.trim() } } : {}),
         contactFirstName: contactFirstName.trim(),
         ...(contactLastName.trim() ? { contactLastName: contactLastName.trim() } : {}),
         ...(email.trim() ? { contactEmail: email.trim() } : {}),
@@ -318,7 +335,7 @@ export default function VendorOnboardingPage() {
       isSubmittingRef.current = false;
       setSubmitting(false);
     }
-  }, [documents, businessName, description, types, contactFirstName, contactLastName, email, payoutMethod, upiId, accountHolderName, accountNumber, ifsc, router]);
+  }, [documents, businessName, description, types, regions, website, contactFirstName, contactLastName, email, payoutMethod, upiId, accountHolderName, accountNumber, ifsc, router]);
 
   // ─── Step content ──────────────────────────────────────────────────────
   // The step number + title live in the progress indicator (below), so each
@@ -416,6 +433,24 @@ export default function VendorOnboardingPage() {
               })}
             </div>
             <div className="mt-3"><FieldError message={touched.types ? errors.types : undefined} /></div>
+            <p className="text-xs sm:text-sm text-slate-400 font-medium mt-6 mb-3">Where do you work? (optional)</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Regions">
+              {REGIONS.map((r) => {
+                const on = regions.includes(r.id);
+                return (
+                  <button key={r.id} type="button" aria-pressed={on}
+                    onClick={() => setRegions((cur) => (on ? cur.filter((x) => x !== r.id) : [...cur, r.id]))}
+                    className={`min-h-[40px] px-4 rounded-full text-sm font-semibold border ${on ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-700 border-slate-300"}`}>
+                    {r.label}
+                  </button>
+                );
+              })}
+            </div>
+            {types.includes("agency") && (
+              <div className="mt-6">
+                <Input label="Your website (optional)" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://" />
+              </div>
+            )}
           </div>
         );
       case 3: {
@@ -451,7 +486,7 @@ export default function VendorOnboardingPage() {
       case 4:
         return (
           <div key={step} className="animate-fade-in">
-            <p className="text-xs sm:text-sm text-slate-400 font-medium mb-4">Optional — you can add these later too.</p>
+            <p className="text-xs sm:text-sm text-slate-400 font-medium mb-4">Documents are optional here — they help us verify you faster.</p>
             <input
               ref={fileInputRef}
               type="file"
@@ -498,7 +533,7 @@ export default function VendorOnboardingPage() {
             )}
 
             <div className="mt-8 pt-6 border-t border-slate-100">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2 mb-3">How should we pay you?</p>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2 mb-3">How should we pay you? {agencyOnly ? "(optional for agencies)" : "(required)"}</p>
               <div className="grid grid-cols-2 gap-3 mb-4">
                 {(["upi", "bank"] as PayoutMethod[]).map((m) => (
                   <button

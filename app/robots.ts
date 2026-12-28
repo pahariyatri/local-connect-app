@@ -29,7 +29,9 @@ export default function robots(): MetadataRoute.Robots {
                 '/profile',
                 '/admin',
                 '/bookings',
+                '/request',  // also covers /requests
                 '/checkout',
+                '/claim/',
                 // NOTE: /vendor/onboarding is intentionally NOT disallowed
                 // — it's the public "Become a Partner" signup page (linked
                 // from the footer), the main organic-search entry point for
@@ -42,6 +44,7 @@ export default function robots(): MetadataRoute.Robots {
                 '/vendor/partnerships',
                 '/vendor/services',
                 '/vendor/bookings',
+                '/vendor/requests',
                 // Internal engineering docs (architecture, state management,
                 // component conventions) served on the public frontend for
                 // the team, not traveler-facing content.

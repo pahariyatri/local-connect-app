@@ -199,6 +199,8 @@ export const createVendorApplication = async (application: {
   contactFirstName: string;
   contactLastName?: string;
   contactEmail?: string;
+  regions?: string[];
+  agencyProfile?: Record<string, string>;
   documents?: Record<string, string>;
   payoutDetails?: Record<string, string>;
 }) => {

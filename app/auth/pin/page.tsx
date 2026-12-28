@@ -1,8 +1,10 @@
 'use client';
 
+import { rememberAuthPhone, recallAuthPhone } from '@/lib/authPhone';
 import { useState, useRef, useEffect, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams, useParams } from 'next/navigation';
-import { loginWithPin, setupPin, signupWithPin, resetPin, forgotPinRequest, checkPhoneExists } from '@/services/authService';
+import { loginWithPin, setupPin, signupWithPin, resetPin, forgotPinRequest, checkPhoneExists, requestOtp } from '@/services/authService';
+import { AUTH_MODE } from '@/utils/constants';
 import { ApiClientError } from '@/lib/apiClient';
 import { toAuthUiError } from '@/utils/authErrors';
 import { fetchCurrentUser } from '@/services/userService';
@@ -19,6 +21,11 @@ import { getTravelerDictionary, format } from '@/lib/travelerDictionary';
  * that decides login vs. signup. The URL's `mode` param is a hint for the
  * initial render only; it is corrected via router.replace() once resolved,
  * never trusted for the actual submit behavior.
+ *
+ * AUTH_MODE='otp' (production default): /auth/phone/check is disabled on the
+ * backend (AUTH_DIRECT_PIN_SIGNUP=false), so it is never called. A phone
+ * without a ticket can only mean PIN login; new accounts arrive here with an
+ * OTP-issued setup ticket (mode=signup&ticket=…).
  */
 type FlowState =
   | 'CHECKING_PHONE'
@@ -114,7 +121,7 @@ function PinPageContent() {
   const t = getTravelerDictionary().auth;
 
   const rawMode = searchParams.get('mode');
-  const phoneNumber = searchParams.get('phone') || '';
+  const [phoneNumber] = useState(() => recallAuthPhone(searchParams.get('phone')));
   const ticket = searchParams.get('ticket') || '';
   const redirectTo = searchParams.get('redirectTo');
   const redirectSuffix = redirectTo ? `&redirectTo=${encodeURIComponent(redirectTo)}` : '';
@@ -124,7 +131,8 @@ function PinPageContent() {
   const [flow, setFlow] = useState<FlowState>(() => {
     if (isTicketReset) return 'RESET_PIN';
     if (isTicketSignup) return 'NEW_USER_PIN';
-    return 'CHECKING_PHONE'; // phone/check decides login vs. signup — always
+    if (AUTH_MODE === 'otp') return 'EXISTING_USER_PIN';
+    return 'CHECKING_PHONE'; // pin mode: phone/check decides login vs. signup
   });
   const [newPinStep, setNewPinStep] = useState<1 | 2>(1);
   const [pin, setPinDigits] = useState<string[]>(empty());
@@ -139,7 +147,10 @@ function PinPageContent() {
     setNewPinStep(1);
   };
 
-  const goToDestination = () => router.replace(safeRedirect(redirectTo));
+  // With no explicit destination, an Admin lands on their dashboard rather than
+  // the traveler home page. An explicit redirectTo (e.g. from middleware) wins.
+  const destinationFor = (role?: string) =>
+    role === 'Admin' && (!redirectTo || safeRedirect(redirectTo) === '/') ? '/admin/dashboard' : safeRedirect(redirectTo);
 
   /** findOrCreateVerifiedUser's placeholder sentinel — never a real traveler's actual name. */
   const needsName = (firstName?: string, lastName?: string) => firstName === 'User' && !lastName;
@@ -166,9 +177,10 @@ function PinPageContent() {
     // New account (or a legacy one that never went through this) still carries
     // the placeholder name — collect a real one before this session ever sees
     // the app, instead of letting "User" reach any screen or notification.
+    const destination = destinationFor(profile.role);
     const goNext = needsName(profile.firstName, profile.lastName)
-      ? () => router.replace(`/auth/name?redirectTo=${encodeURIComponent(safeRedirect(redirectTo))}`)
-      : goToDestination;
+      ? () => router.replace(`/auth/name?redirectTo=${encodeURIComponent(destination)}`)
+      : () => router.replace(destination);
     setTimeout(goNext, 700);
   };
 
@@ -182,6 +194,13 @@ function PinPageContent() {
   // ── Phone-check: the single source of truth for login vs. signup ────────
   useEffect(() => {
     if (isTicketReset || isTicketSignup) return;
+    if (AUTH_MODE === 'otp') {
+      // Never trust a stale mode=signup hint without a ticket: in OTP mode it is login.
+      if (rawMode !== 'login' && phoneNumber) {
+        { rememberAuthPhone(phoneNumber); router.replace(`/auth/pin?mode=login${redirectSuffix}`); }
+      }
+      return;
+    }
     if (!phoneNumber) return;
     let cancelled = false;
     (async () => {
@@ -191,7 +210,7 @@ function PinPageContent() {
         const resolvedMode = exists ? 'login' : 'signup';
         setFlow(exists ? 'EXISTING_USER_PIN' : 'NEW_USER_PIN');
         if (rawMode !== resolvedMode) {
-          router.replace(`/auth/pin?mode=${resolvedMode}&phone=${phoneNumber}${redirectSuffix}`);
+          { rememberAuthPhone(phoneNumber); router.replace(`/auth/pin?mode=${resolvedMode}${redirectSuffix}`); }
         }
       } catch (err) {
         if (!cancelled) failWith(err, 'ERROR');
@@ -270,7 +289,7 @@ function PinPageContent() {
         setError(t.errors.AUTH_USER_EXISTS);
         submitLockRef.current = false;
         if (rawMode !== 'login') {
-          router.replace(`/auth/pin?mode=login&phone=${phoneNumber}${redirectSuffix}`);
+          { rememberAuthPhone(phoneNumber); router.replace(`/auth/pin?mode=login${redirectSuffix}`); }
         }
         return;
       }
@@ -301,9 +320,22 @@ function PinPageContent() {
     setError(null);
     try {
       const challenge = await forgotPinRequest(phoneNumber);
-      router.push(
-        `/auth/verify-otp?purpose=forgot&phone=${phoneNumber}&challengeId=${encodeURIComponent(challenge.challengeId)}&resendAfter=${challenge.resendAfterSeconds}${redirectSuffix}`,
-      );
+      { rememberAuthPhone(phoneNumber); router.push(`/auth/verify-otp?purpose=forgot&challengeId=${encodeURIComponent(challenge.challengeId)}&resendAfter=${challenge.resendAfterSeconds}${redirectSuffix}`); }
+    } catch (err) {
+      const ui = toAuthUiError(err, t.errors);
+      setError(ui.message);
+      submitLockRef.current = false;
+    }
+  };
+
+  /** OTP mode: no account for this number yet → verify the phone, then set a PIN. */
+  const handleStartSignup = async () => {
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
+    setError(null);
+    try {
+      const challenge = await requestOtp(phoneNumber);
+      { rememberAuthPhone(phoneNumber); router.push(`/auth/verify-otp?purpose=registration&challengeId=${encodeURIComponent(challenge.challengeId)}&resendAfter=${challenge.resendAfterSeconds}${redirectSuffix}`); }
     } catch (err) {
       const ui = toAuthUiError(err, t.errors);
       setError(ui.message);
@@ -477,6 +509,20 @@ function PinPageContent() {
                 className="text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors disabled:opacity-50"
               >
                 {t.pinLogin.forgotPinPrefix} <span className="text-emerald-700 underline underline-offset-2">{t.pinLogin.forgotPinLink}</span>
+              </button>
+            </div>
+          )}
+
+          {flow === 'EXISTING_USER_PIN' && AUTH_MODE === 'otp' && (
+            <div className="text-center">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleStartSignup}
+                data-testid="pin-create-account"
+                className="text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors disabled:opacity-50"
+              >
+                {t.pinLogin.noAccountPrefix} <span className="text-emerald-700 underline underline-offset-2">{t.pinLogin.noAccountLink}</span>
               </button>
             </div>
           )}

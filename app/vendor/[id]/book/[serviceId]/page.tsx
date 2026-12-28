@@ -12,6 +12,7 @@ import { createDirectBooking } from "@/services/bookingService";
 import { getServiceQuote, ServiceQuote } from "@/services/catalogService";
 import { ApiClientError } from "@/lib/apiClient";
 import { toLocalDateString } from "@/lib/travelDate";
+import { servicePriceUnit } from "@/utils/price";
 
 interface BookingService {
   id: string;
@@ -99,7 +100,7 @@ function BookServicePageContent() {
           name: match.name,
           description: match.shortDescription || match.description,
           price: match.pricing.unitPrice,
-          unit: match.pricing.priceUnit ? `per ${match.pricing.priceUnit}` : "per service",
+          unit: servicePriceUnit(match.pricing)?.long ?? "per service",
           capacity: match.capacity ?? 2,
           category: match.category,
           image: match.thumbnail,
@@ -223,7 +224,12 @@ function BookServicePageContent() {
   };
 
   const handleSignIn = () => {
-    router.push(`/auth/login?redirectTo=${encodeURIComponent(currentUrlWithSelections())}`);
+    const here = currentUrlWithSelections();
+    // Write the selections into THIS history entry too, so pressing Back on
+    // the login screen returns to the chosen dates instead of a blank form.
+    // (Next.js >= 14.1 keeps its router in sync with native replaceState.)
+    window.history.replaceState(window.history.state, "", here);
+    router.push(`/auth/login?redirectTo=${encodeURIComponent(here)}`);
   };
 
   const handleSubmit = async () => {
@@ -293,7 +299,7 @@ function BookServicePageContent() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-32">
+    <div className="min-h-screen bg-slate-50 pb-48">
       <TopNavigation title="Request to Book" />
 
       <main className="max-w-lg mx-auto px-4 pt-20 sm:pt-24 space-y-4">
@@ -457,6 +463,19 @@ function BookServicePageContent() {
             </span>
           )}
         </div>
+        {quote && typeof quote.reservationFeeAmount === "number" && (
+          <div className="p-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 text-sm space-y-1" data-testid="fee-breakdown">
+            <div className="flex justify-between font-semibold text-slate-800">
+              <span>Pay now (reservation fee)</span>
+              <span>₹{quote.reservationFeeAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+            </div>
+            <div className="flex justify-between text-slate-600">
+              <span>Pay the host on arrival</span>
+              <span>₹{quote.totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+            </div>
+            <p className="text-[11px] text-slate-500 pt-1">The reservation fee is a platform fee on top of the service amount. If the host declines your request, it is refunded.</p>
+          </div>
+        )}
       </main>
 
       {/* Sticky Submit — offset above the mobile bottom nav (fixed bottom-0,

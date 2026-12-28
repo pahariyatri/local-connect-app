@@ -43,7 +43,7 @@ export function generateMetadata(): Metadata {
   // third, different pitch.
   const title = `${BRAND_CONFIG.tagline} | ${BRAND_CONFIG.fullProductName}`;
   const description =
-    'Search real homestays, 4x4 drivers, and local guides across Himachal Pradesh — verified locals, direct and with no agency markup. Or build a full multi-stop route with stays and transit in one place.';
+    'Search real homestays, 4x4 drivers, and local guides in the Parvati Valley, listed by verified locals. Or build a full multi-stop route with stays and transit in one place.';
 
   return {
     // Absolute base for OG/Twitter/canonical URL resolution (production frontend).
@@ -83,6 +83,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         className={`${poppins.variable} ${geistMono.variable} antialiased`}
         suppressHydrationWarning
       >
+        {process.env.NEXT_PUBLIC_APP_ENV === 'staging' && (
+          <div
+            role="note"
+            data-testid="staging-banner"
+            // Not sticky: the site header is sticky at top:0 too, and a sticky banner
+            // covered it (and its account button) once the page scrolled.
+            style={{ position: 'relative', zIndex: 60, background: '#b45309', color: '#fff', textAlign: 'center', fontSize: 12, fontWeight: 600, padding: '4px 8px' }}
+          >
+            STAGING — test data only. No real bookings or payments.
+          </div>
+        )}
         {/* GTM — loads only when NEXT_PUBLIC_GTM_ID is set. GTM owns GA4 pageviews
             once a Configuration tag exists in the container; app code only ever
             pushes named events to window.dataLayer via lib/analytics.ts, never a

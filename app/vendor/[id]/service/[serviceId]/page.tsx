@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import LocalImage from "../../../../components/atoms/Image";
+import CoverArt, { realPhoto } from "../../../../components/atoms/CoverArt";
 import StarRating from "../../../../components/atoms/StarRating";
 import TopNavigation from "../../../../components/organisms/TopNavigation";
 import VerifiedBadge from "../../../../components/atoms/VerifiedBadge";
@@ -15,6 +16,7 @@ import {
 import { ApiClientError } from "@/lib/apiClient";
 import { sessionTracker } from "@/services/sessionService";
 import { addRecentView } from "@/lib/recentlyViewed";
+import { servicePriceUnit } from "@/utils/price";
 
 export default function ServiceDetailsPage() {
   const { id: vendorId, serviceId } = useParams<{
@@ -120,7 +122,7 @@ export default function ServiceDetailsPage() {
         maximumFractionDigits: 2,
       }).format(service.pricing.unitPrice)
     : "Price on request";
-  const priceUnit = service.pricing.priceUnit === "night" ? "per night" : "per service";
+  const priceUnit = servicePriceUnit(service.pricing)?.long ?? "per service";
 
   return (
     <div className="min-h-screen bg-white pb-10">
@@ -136,12 +138,16 @@ export default function ServiceDetailsPage() {
         </Link>
 
         <div className="mt-3 aspect-[16/9] overflow-hidden rounded-2xl bg-slate-100 sm:aspect-[2/1]">
-          <LocalImage
-            src={service.thumbnail}
-            alt={service.name}
-            className="h-full w-full object-cover"
-            loading="eager"
-          />
+          {realPhoto(service.thumbnail) ? (
+            <LocalImage
+              src={service.thumbnail}
+              alt={service.name}
+              className="h-full w-full object-cover"
+              loading="eager"
+            />
+          ) : (
+            <CoverArt name={service.vendor.publicName} place={service.location?.city} category={service.category} />
+          )}
         </div>
 
         <section className="pt-5">

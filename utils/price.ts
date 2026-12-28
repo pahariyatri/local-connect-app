@@ -21,15 +21,23 @@ export function formatINRWithSymbol(amount: number | string | null | undefined):
     return formatted === "—" ? formatted : `₹${formatted}`;
 }
 
+const UNIT_LABELS: Record<string, { short: string; long: string }> = {
+    PER_ROOM_NIGHT: { short: "night", long: "per room per night" },
+    PER_PERSON_NIGHT: { short: "person / night", long: "per person per night" },
+    PER_VEHICLE_TRIP: { short: "trip", long: "per vehicle per trip" },
+    PER_PERSON_ACTIVITY: { short: "person", long: "per person" },
+};
+
 /**
- * Human label for a price unit as reported by the backend
- * (`pricing.priceUnit`, derived from the service's category tree).
- *
- * Only the Accommodation subtree is genuinely a nightly rate. Nothing else in
- * the schema carries a unit, so non-stay services deliberately render NO unit
- * rather than an invented one — a single-day rafting run priced "PER NIGHT"
- * was the defect (PY-036).
+ * Exact unit for a service's price, from the service's own `pricingUnit`
+ * (set by the vendor). Falls back to the category-derived `priceUnit`
+ * (older API responses). `FIXED` and unknown units show no unit.
  */
-export function priceUnitLabel(unit: string | null | undefined): string | null {
-    return unit === "night" ? "per night" : null;
+export function servicePriceUnit(
+    pricing: { pricingUnit?: string | null; priceUnit?: string | null } | null | undefined,
+): { short: string; long: string } | null {
+    const exact = pricing?.pricingUnit ? UNIT_LABELS[pricing.pricingUnit] : undefined;
+    if (exact) return exact;
+    if (pricing?.pricingUnit === "FIXED") return null;
+    return pricing?.priceUnit === "night" ? { short: "night", long: "per night" } : null;
 }

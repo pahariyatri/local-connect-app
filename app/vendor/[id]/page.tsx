@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import LocalImage from "../../components/atoms/Image";
+import { realPhoto } from "../../components/atoms/CoverArt";
 import { useNotification } from "@/contexts/NotificationContext";
 import { useAuth } from "@/contexts/AuthContext";
 import TopNavigation from "../../components/organisms/TopNavigation";
@@ -20,15 +21,7 @@ import FeedbackReviewModal, { ReviewItem } from "../../components/molecules/Feed
 import { trackPartnerProfileView } from "@/lib/analytics";
 import { sessionTracker } from "@/services/sessionService";
 import { addRecentView } from "@/lib/recentlyViewed";
-
-const CATEGORY_IMAGES: Record<string, string> = {
-    "Homestays": "https://images.unsplash.com/photo-1587061949409-02df41d5e562?q=80&w=1200",
-    "Adventures": "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?q=80&w=1200",
-    "Transport": "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?q=80&w=1200",
-    "Food": "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?q=80&w=1200",
-    "Guides": "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=1200",
-    "Wellness": "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=1200"
-};
+import { servicePriceUnit } from "@/utils/price";
 
 const VENDOR_TYPE_TO_CATEGORY: Record<string, string> = {
     "hotel": "Homestays",
@@ -59,25 +52,6 @@ export interface DetailedService {
     termsAndConditions?: string;
     prices?: any[];
 }
-
-// Purely decorative fallback image when a service has no real photo — a
-// generic category picture, not a claim about what's included. Real
-// category comes from the API (s.category); no keyword-guessing here.
-// (Previously this was `getServiceClassification()`, which ALSO invented
-// inclusions/cancellation-policy/price per category regardless of what the
-// real service actually was — see AUDIT-007. Removed entirely: the
-// vendorId-filtered discovery API call below already returns real
-// inclusions, cancellationPolicy, and pricing for every service.)
-const categoryFallbackImage = (category: string): string => {
-    const key = /adventure|trek|guide|raft/i.test(category)
-        ? "Adventures"
-        : /transport|taxi|cab/i.test(category)
-        ? "Transport"
-        : /food|meal|dining/i.test(category)
-        ? "Food"
-        : "Homestays";
-    return CATEGORY_IMAGES[key];
-};
 
 export default function VendorProfilePage() {
     const params = useParams<{ id: string }>();
@@ -153,10 +127,10 @@ export default function VendorProfilePage() {
                         description: s.shortDescription || s.description,
                         price: s.pricing.unitPrice,
                         currency: s.pricing.currency || "INR",
-                        unit: s.pricing.priceUnit ? `per ${s.pricing.priceUnit}` : "per service",
+                        unit: servicePriceUnit(s.pricing)?.long ?? "per service",
                         capacity: s.capacity ?? 2,
                         category: s.category,
-                        image: s.thumbnail || categoryFallbackImage(s.category),
+                        image: realPhoto(s.thumbnail) || "",
                         city: s.location?.city,
                         inclusions: s.inclusions,
                         cancellationPolicy: s.cancellationPolicy,
@@ -179,7 +153,8 @@ export default function VendorProfilePage() {
                 setProfile({
                     id: response.id,
                     name: cleanName,
-                    image: servicesList[0]?.image || CATEGORY_IMAGES[category] || CATEGORY_IMAGES["Homestays"],
+                    // No stock photo: a picture of another property would read as this one.
+                    image: servicesList[0]?.image || "",
                     rating: response.trustScore ?? null,
                     isVerified: !!response.isVerified,
                     currency: "INR",
@@ -292,11 +267,13 @@ export default function VendorProfilePage() {
 
             {/* ── HERO BANNER ────────────────────────────────────────── */}
             <div className="w-full relative overflow-hidden bg-slate-950 pt-20 sm:pt-24 pb-8 sm:pb-12 px-4 sm:px-8">
-                <LocalImage
-                    src={profile.image}
-                    alt={profile.name}
-                    className="absolute inset-0 w-full h-full object-cover opacity-40"
-                />
+                {profile.image && (
+                    <LocalImage
+                        src={profile.image}
+                        alt={profile.name}
+                        className="absolute inset-0 w-full h-full object-cover opacity-40"
+                    />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-slate-950/30" />
 
                 <div className="max-w-3xl mx-auto relative z-10 space-y-4">

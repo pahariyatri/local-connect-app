@@ -17,7 +17,7 @@ import { usePathname } from "next/navigation";
 // own `pt-20`/`pt-24`); stacking this wrapper's `pt-10` on top of that left
 // a ~40px gap of this wrapper's bg-slate-50 above the hero, with nothing
 // dark behind the profile page's transparent fixed nav for that gap.
-const KNOWN_VENDOR_SUBROUTES = ["dashboard", "bookings", "calendar", "contracts", "onboarding", "partnerships", "payouts", "services"];
+const KNOWN_VENDOR_SUBROUTES = ["dashboard", "bookings", "requests", "calendar", "contracts", "onboarding", "partnerships", "payouts", "services"];
 
 export default function VendorLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();

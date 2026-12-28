@@ -1,90 +1,172 @@
 "use client";
 
-import React, { useState } from "react";
-import Typography from "../../components/atoms/Typography";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import Loading from "@/app/components/atoms/Loading";
+import { useMyVendorId } from "@/hooks/useMyVendorId";
+import {
+  Partnership,
+  TYPE_LABEL,
+  endPartnership,
+  getMyPartnerships,
+  regionLabel,
+  respondPartnership,
+} from "@/services/partnershipService";
+import { toApiUiError } from "@/utils/apiErrors";
+import { formatDate } from "@/utils/vendorStage";
 
-const MOCK_PARTNERS = [
-  { id: 1, name: "Eco Stay Resorts", location: "Manali", type: "Stay", status: "Connected", icon: "🏨" },
-  { id: 2, name: "Extreme Peaks", location: "Kasol", type: "Adventure", status: "Discoverable", icon: "🏔️" },
-  { id: 3, name: "Valley Cabs", location: "Kullu", type: "Taxi", status: "Pending", icon: "🚗" },
-];
-
+/**
+ * My network: partner requests received and sent, and active partners.
+ * Agents (vendors that sell trips) and suppliers (stays, cabs, guides) use the
+ * same screen. B2B rate sharing exists in the API but stays hidden until there is
+ * a real rate card to show: a "rates shared" label with nothing behind it misleads.
+ */
 export default function PartnershipsPage() {
-    const [search, setSearch] = useState("");
+  const { vendorId, resolving } = useMyVendorId();
+  const [rows, setRows] = useState<Partnership[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
+  const [confirmEnd, setConfirmEnd] = useState<number | null>(null);
 
-    const filtered = MOCK_PARTNERS.filter(p => 
-        p.name.toLowerCase().includes(search.toLowerCase()) || 
-        p.location.toLowerCase().includes(search.toLowerCase())
-    );
+  const load = useCallback(async () => {
+    setState("loading");
+    try {
+      setRows(await getMyPartnerships());
+      setState("ready");
+    } catch (err) {
+      setError(toApiUiError(err, "Could not load your network.").message);
+      setState("error");
+    }
+  }, []);
 
+  useEffect(() => { if (vendorId) load(); }, [vendorId, load]);
+
+  const act = async (id: number, fn: () => Promise<Partnership>) => {
+    setBusy(id);
+    setError(null);
+    try {
+      const out = await fn();
+      setRows((r) => r.map((x) => (x.id === id ? out : x)));
+      setConfirmEnd(null);
+    } catch (err) {
+      setError(toApiUiError(err, "Could not save that.").message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (resolving) return <Loading />;
+  if (!vendorId) {
     return (
-        <div className="max-w-md mx-auto">
-            <header className="mb-6 sm:mb-8 animate-in fade-in slide-in-from-bottom-5 duration-700">
-                <Typography variant="h1" className="text-4xl font-black text-slate-900 leading-tight">
-                    Vendor <span className="text-emerald-500">Circle.</span>
-                </Typography>
-                <p className="text-slate-400 font-bold text-[10px] uppercase tracking-[0.2em] mt-2">Connect with local legends</p>
-            </header>
-
-            {/* Premium Promo Card */}
-            <div className="relative mb-10 overflow-hidden rounded-[3rem] bg-slate-900 p-10 shadow-2xl shadow-slate-200 animate-in zoom-in-95 duration-1000 delay-100 group">
-                <div className="relative z-10">
-                    <p className="text-[10px] font-black text-emerald-400 uppercase tracking-[0.4em] mb-4 text-center">Protocol Reward</p>
-                    <h2 className="text-2xl font-black text-white text-center leading-tight italic tracking-tighter">Scale Better. Save 15% on Joint Packages.</h2>
-                </div>
-                <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/20 to-transparent"></div>
-                <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-emerald-500/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
-            </div>
-
-            {/* Minimal Search Engine */}
-            <div className="mb-10 p-1.5 bg-white rounded-[2rem] border border-slate-100 shadow-sm flex items-center animate-in fade-in slide-in-from-bottom-5 duration-700 delay-200">
-                <div className="pl-6 text-slate-300">🔍</div>
-                <input 
-                    type="text" 
-                    placeholder="FIND PARTNERS..." 
-                    className="w-full h-14 bg-transparent outline-none px-4 text-base font-black text-slate-900 placeholder:text-slate-300 uppercase tracking-widest"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                />
-            </div>
-
-            {/* Partnerships Feed */}
-            <div className="space-y-4">
-                {filtered.map((partner, idx) => (
-                    <div 
-                        key={partner.id} 
-                        className="p-6 rounded-[2.5rem] bg-white border border-slate-100 flex items-center justify-between group hover:border-emerald-100 transition-all duration-500 hover:shadow-xl hover:shadow-slate-100 animate-in fade-in slide-in-from-bottom-3 fill-mode-forwards"
-                        style={{ animationDelay: `${idx * 100 + 300}ms` }}
-                    >
-                        <div className="flex gap-5 items-center">
-                            <div className="w-16 h-16 rounded-[1.5rem] bg-slate-50 flex items-center justify-center text-3xl group-hover:bg-emerald-50 transition-all duration-500 group-hover:rotate-6 text-slate-900">
-                                {partner.icon}
-                            </div>
-                            <div>
-                                <h4 className="font-black text-slate-900 tracking-tighter uppercase text-sm leading-tight italic group-hover:text-emerald-500 transition-colors">{partner.name}</h4>
-                                <p className="text-[9px] font-black text-slate-300 uppercase tracking-widest mt-1.5">{partner.location} • {partner.type}</p>
-                            </div>
-                        </div>
-                        <div className={`px-4 py-1.5 rounded-full text-[8px] font-black uppercase tracking-widest shadow-sm transition-all duration-500 group-hover:scale-105 ${
-                            partner.status === "Connected" ? "bg-emerald-500 text-white" : 
-                            partner.status === "Pending" ? "bg-emerald-500 text-white animate-pulse" : 
-                            "bg-slate-50 text-slate-400 group-hover:bg-slate-900 group-hover:text-white"
-                        }`}>
-                            {partner.status}
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            {filtered.length === 0 && (
-                <div className="py-20 text-center opacity-30">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.5em]">No legends found in this range</p>
-                </div>
-            )}
-            
-            <div className="mt-10 sm:mt-12 text-center pb-8 opacity-20">
-                <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.5em]">Network Mesh v.1.2</p>
-            </div>
-        </div>
+      <div className="max-w-md mx-auto text-center py-20 px-4">
+        <h1 className="text-xl font-bold text-slate-900 mb-2">No business profile yet</h1>
+        <Link href="/vendor/onboarding" className="text-sm font-semibold text-emerald-700 underline">Start onboarding</Link>
+      </div>
     );
+  }
+
+  const received = rows.filter((r) => r.direction === "received" && r.status === "Pending");
+  const active = rows.filter((r) => r.status === "Active");
+  const sent = rows.filter((r) => r.direction === "sent" && r.status === "Pending");
+
+  const card = (p: Partnership, actions: React.ReactNode) => (
+    <li key={p.id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm" data-testid="partnership-row">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-base font-bold text-slate-900 truncate">{p.partner.businessName}</h3>
+          <p className="text-xs text-slate-600 mt-0.5">
+            {p.partner.types.map((t) => TYPE_LABEL[t] || t).join(" · ")}
+            {p.partner.regions.length ? ` · ${p.partner.regions.map(regionLabel).join(", ")}` : ""}
+          </p>
+        </div>
+        <span className={`shrink-0 text-[11px] font-semibold rounded-full px-2.5 py-1 ${p.status === "Active" ? "bg-emerald-100 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
+          {p.status === "Active" ? "Partner" : p.direction === "sent" ? "Waiting" : "New request"}
+        </span>
+      </div>
+      {p.note && <p className="text-sm text-slate-700 mt-2 bg-slate-50 rounded-xl p-2.5">&ldquo;{p.note}&rdquo;</p>}
+      {p.status === "Active" && (
+        <p className="text-xs text-slate-600 mt-2">
+          Partner since {formatDate(p.startDate || p.createdAt)}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>
+    </li>
+  );
+
+  const btn = "min-h-[44px] px-4 rounded-xl text-sm font-semibold disabled:opacity-50";
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-16" data-testid="vendor-network">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">My network</h1>
+          <p className="text-sm text-slate-600 mt-1">Verified local businesses and travel agents you work with. Keep requests and partners here, in one place.</p>
+        </div>
+        <Link href="/vendor/partnerships/add" data-testid="find-partners-link"
+          className="inline-flex min-h-[44px] items-center px-5 rounded-xl bg-emerald-700 text-white text-sm font-semibold">
+          Find partners
+        </Link>
+      </header>
+
+      {error && <p role="alert" className="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>}
+      {state === "loading" && <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="h-24 rounded-2xl bg-white border border-slate-100 animate-pulse" />)}</div>}
+
+      {state === "ready" && rows.filter((r) => r.status !== "Terminated").length === 0 && (
+        <div className="text-center py-14 bg-white rounded-3xl border border-dashed border-slate-300">
+          <p className="text-base font-bold text-slate-900">No partners yet</p>
+          <p className="text-sm text-slate-600 mt-1 mb-5">Find verified stays, cabs, guides and agents by region and send a request.</p>
+          <Link href="/vendor/partnerships/add" className="inline-flex min-h-[44px] items-center px-5 rounded-xl bg-emerald-700 text-white text-sm font-semibold">Find partners</Link>
+        </div>
+      )}
+
+      {received.length > 0 && (
+        <section className="mb-8">
+          <h2 className="text-sm font-bold text-slate-900 mb-3">Requests for you ({received.length})</h2>
+          <ul className="space-y-3">
+            {received.map((p) => card(p, <>
+              <button type="button" disabled={busy === p.id} onClick={() => act(p.id, () => respondPartnership(p.id, true))} data-testid="partnership-accept"
+                className={`${btn} bg-emerald-700 text-white`}>Accept</button>
+              <button type="button" disabled={busy === p.id} onClick={() => act(p.id, () => respondPartnership(p.id, false))}
+                className={`${btn} border border-slate-300 text-slate-700`}>Decline</button>
+            </>))}
+          </ul>
+        </section>
+      )}
+
+      {active.length > 0 && (
+        <section className="mb-8">
+          <h2 className="text-sm font-bold text-slate-900 mb-3">Partners ({active.length})</h2>
+          <ul className="space-y-3">
+            {active.map((p) => card(p, <>
+              {confirmEnd === p.id ? (
+                <div role="group" aria-label="Confirm ending this partnership" className="flex flex-wrap items-center gap-2" data-testid="partnership-end-confirm">
+                  <span className="text-sm text-slate-800">End this partnership? You can send a new request later.</span>
+                  <button type="button" disabled={busy === p.id} onClick={() => act(p.id, () => endPartnership(p.id))} data-testid="partnership-end-yes"
+                    className={`${btn} bg-red-700 text-white`}>Yes, end</button>
+                  <button type="button" disabled={busy === p.id} onClick={() => setConfirmEnd(null)} data-testid="partnership-end-keep"
+                    className={`${btn} border border-slate-300 text-slate-700`}>Keep partner</button>
+                </div>
+              ) : (
+                <button type="button" disabled={busy === p.id} onClick={() => setConfirmEnd(p.id)} data-testid="partnership-end"
+                  className={`${btn} text-slate-600 underline`}>End</button>
+              )}
+            </>))}
+          </ul>
+        </section>
+      )}
+
+      {sent.length > 0 && (
+        <section className="mb-8">
+          <h2 className="text-sm font-bold text-slate-900 mb-3">Sent, waiting for an answer ({sent.length})</h2>
+          <ul className="space-y-3">
+            {sent.map((p) => card(p, (
+              <button type="button" disabled={busy === p.id} onClick={() => act(p.id, () => endPartnership(p.id))}
+                className={`${btn} border border-slate-300 text-slate-700`}>Cancel request</button>
+            )))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
 }

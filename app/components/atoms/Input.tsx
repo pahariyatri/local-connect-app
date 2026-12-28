@@ -44,7 +44,7 @@ export default function Input({
       {label && (
         <label
           htmlFor={name}
-          className="block text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2 mb-2"
+          className="block text-xs font-semibold text-slate-700 pl-1 mb-1.5"
         >
           {label}
         </label>
@@ -62,15 +62,15 @@ export default function Input({
         inputMode={inputMode}
         aria-invalid={!!error}
         aria-describedby={errorId || hintId}
-        className={`w-full border-2 rounded-2xl px-5 py-4 text-slate-900 bg-slate-50/50 focus:outline-none focus:bg-white transition-all placeholder-slate-300 font-medium ${
-          error ? "border-red-300 focus:border-red-400" : "border-slate-100/50 focus:border-slate-900"
+        className={`w-full border rounded-2xl px-4 py-3.5 text-slate-900 bg-white shadow-sm focus:outline-none focus:ring-2 transition-all placeholder-slate-400 font-medium ${
+          error ? "border-red-400 focus:border-red-500 focus:ring-red-100" : "border-slate-300 hover:border-slate-400 focus:border-emerald-600 focus:ring-emerald-100"
         } ${className}`}
         {...rest}
       />
       {error ? (
-        <p id={errorId} role="alert" className="text-xs text-red-500 mt-1.5 pl-2">{error}</p>
+        <p id={errorId} role="alert" className="text-xs text-red-600 mt-1.5 pl-1">{error}</p>
       ) : hint ? (
-        <p id={hintId} className="text-xs text-slate-400 mt-1.5 pl-2">{hint}</p>
+        <p id={hintId} className="text-xs text-slate-500 mt-1.5 pl-1">{hint}</p>
       ) : null}
     </div>
   );

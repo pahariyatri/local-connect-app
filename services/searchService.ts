@@ -57,6 +57,8 @@ export interface DiscoveryService {
          * an invented one (PY-036).
          */
         priceUnit?: 'night' | 'service';
+        /** The service's own unit: PER_ROOM_NIGHT, PER_PERSON_NIGHT, PER_VEHICLE_TRIP, PER_PERSON_ACTIVITY or FIXED. */
+        pricingUnit?: string | null;
     };
 }
 

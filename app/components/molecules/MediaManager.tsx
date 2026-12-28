@@ -177,7 +177,7 @@ export default function MediaManager({
       {label && <p className="text-sm font-medium text-slate-700 mb-2">{label}</p>}
 
       {value.length === 0 && uploads.length === 0 && (
-        <p className="text-xs text-slate-400 mb-3">No photos yet — the first one you add becomes the cover photo.</p>
+        <p className="text-sm text-slate-600 mb-3">No photos yet. The first photo you add becomes the cover travelers see first.</p>
       )}
 
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
@@ -191,7 +191,7 @@ export default function MediaManager({
               <img src={item.url} alt={`Photo ${idx + 1}`} className="h-full w-full object-cover" />
 
               {isCover && (
-                <span className="absolute top-1 left-1 bg-emerald-500 text-white text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-md shadow-sm">
+                <span className="absolute top-1.5 left-1.5 bg-emerald-600 text-white text-[10px] font-bold uppercase px-2 py-0.5 rounded-md shadow-sm">
                   Cover
                 </span>
               )}
@@ -227,19 +227,19 @@ export default function MediaManager({
                     type="button"
                     onClick={() => setConfirmingRemove(idx)}
                     aria-label={`Remove photo ${idx + 1}`}
-                    className="absolute top-1 right-1 h-6 w-6 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                    className="absolute top-1.5 right-1.5 h-9 w-9 rounded-full bg-black/65 text-white flex items-center justify-center [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus:opacity-100 transition-opacity"
                   >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
                   </button>
 
-                  <div className="absolute bottom-1 inset-x-1 flex items-center justify-between gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                  <div className="absolute bottom-1.5 inset-x-1.5 flex items-center justify-between gap-1 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                     <div className="flex gap-0.5">
                       <button
                         type="button"
                         onClick={() => moveItem(idx, -1)}
                         disabled={idx === 0}
                         aria-label="Move earlier"
-                        className="h-6 w-6 rounded-md bg-black/60 text-white text-xs flex items-center justify-center disabled:opacity-30"
+                        className="h-8 w-8 rounded-lg bg-black/65 text-white text-sm flex items-center justify-center disabled:opacity-30"
                       >
                         ←
                       </button>
@@ -248,7 +248,7 @@ export default function MediaManager({
                         onClick={() => moveItem(idx, 1)}
                         disabled={idx === value.length - 1}
                         aria-label="Move later"
-                        className="h-6 w-6 rounded-md bg-black/60 text-white text-xs flex items-center justify-center disabled:opacity-30"
+                        className="h-8 w-8 rounded-lg bg-black/65 text-white text-sm flex items-center justify-center disabled:opacity-30"
                       >
                         →
                       </button>
@@ -257,7 +257,7 @@ export default function MediaManager({
                       <button
                         type="button"
                         onClick={() => setCover(idx)}
-                        className="px-1.5 h-6 rounded-md bg-black/60 text-white text-[9px] font-bold uppercase"
+                        className="px-2 h-8 rounded-lg bg-black/65 text-white text-[10px] font-bold uppercase"
                       >
                         Set cover
                       </button>
@@ -293,7 +293,7 @@ export default function MediaManager({
             onDragLeave={() => setIsDraggingOver(false)}
             onDrop={handleDrop}
             className={`aspect-square rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 transition-colors ${
-              isDraggingOver ? "border-emerald-500 bg-emerald-50 text-emerald-600" : "border-slate-300 text-slate-400"
+              isDraggingOver ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-slate-300 bg-slate-50 text-slate-600 hover:border-emerald-400"
             }`}
           >
             <button
@@ -303,9 +303,10 @@ export default function MediaManager({
               className="flex flex-col items-center justify-center gap-1 h-full w-full hover:text-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 transition-colors"
             >
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-center px-1">
-                Add or drop photos
+              <span className="text-xs font-semibold text-center px-1">
+                Add photos
               </span>
+              <span className="text-[10px] text-slate-500">{remaining} left</span>
             </button>
           </div>
         )}
@@ -322,7 +323,8 @@ export default function MediaManager({
         tabIndex={-1}
       />
 
-      {error && <p className="mt-2 text-xs font-medium text-red-500">{error}</p>}
+      {error && <p className="mt-2 text-xs font-medium text-red-600" role="alert">{error}</p>}
+      <p className="mt-3 text-xs text-slate-500">JPG, PNG or WebP{minWidth && minHeight ? ` · at least ${minWidth}×${minHeight}px` : ""} · up to {max} photos. Use the arrows to reorder; “Set cover” picks the main photo.</p>
     </div>
   );
 }

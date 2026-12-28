@@ -140,6 +140,15 @@ export const getVendorBookings = async (
   };
 };
 
+/**
+ * One booking as the owning vendor sees it (own items, traveler name; phone only
+ * once paid + accepted). See `GET /api/v1/booking/vendor/:vendorId/bookings/:bookingId`.
+ */
+export const getVendorBookingDetail = async (vendorId: string, bookingId: string | number): Promise<any> => {
+  const raw = await api.get(`/booking/vendor/${vendorId}/bookings/${bookingId}`, { skipCache: true });
+  return (raw as any)?.data ?? raw;
+};
+
 // ─── Vendor confirmation workflow ──────────────────────────────────────
 
 /** A vendor's booking-item request inbox. See `GET /api/v1/booking/vendor/:vendorId/items`. */
@@ -158,6 +167,15 @@ export const respondToBookingItem = async (itemId: number, decision: 'accept' | 
 };
 
 /** Traveler swaps a rejected item for a different service. See `PATCH /api/v1/booking/:id/items/:itemId/replace`. */
+/** Vendor (owner-driver): share pickup details and/or mark an accepted, paid item completed. */
+export const updateBookingItemFulfilment = async (
+  itemId: number,
+  body: { pickupDetails?: string; completed?: boolean },
+): Promise<{ id: number; pickupDetails: string | null; completedAt: string | null; bookingStatus: string }> => {
+  const raw = await api.patch(`/booking/items/${itemId}/fulfilment`, body);
+  return ((raw as any)?.data ?? raw) as any;
+};
+
 export const replaceBookingItem = async (bookingId: number, itemId: number, serviceId: number) => {
   const raw = await api.patch(`/booking/${bookingId}/items/${itemId}/replace`, { serviceId });
   api.invalidateCache('/booking');
