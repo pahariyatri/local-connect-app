@@ -197,13 +197,15 @@ export default function VendorOnboardingPage() {
     }
   };
 
+  const agencyOnly = types.length > 0 && types.every((t) => t === "agency");
   const errors = {
     contactFirstName: contactFirstName.trim().length < 1 ? "First name is required." : undefined,
     businessName: businessName.trim().length < 1 ? "Business name is required." : undefined,
     email: email.trim().length > 0 && !EMAIL_RE.test(email) ? "Enter a valid email address." : undefined,
     types: types.length === 0 ? "Select at least one category." : undefined,
     description: description.trim().length < 10 ? "Add a few more words (at least 10 characters)." : undefined,
-    payoutMethod: !payoutMethod ? "Choose how you'd like to get paid." : undefined,
+    // Agents who only sell trips pay vendors rather than receive payouts, so payout details stay optional for them.
+    payoutMethod: !payoutMethod && !agencyOnly ? "Choose how you'd like to get paid." : undefined,
     upiId: payoutMethod === "upi" && upiId.trim().length < 3 ? "Enter a valid UPI ID." : undefined,
     accountHolderName: payoutMethod === "bank" && accountHolderName.trim().length < 1 ? "Account holder name is required." : undefined,
     accountNumber: payoutMethod === "bank" && accountNumber.trim().length < 6 ? "Enter a valid account number." : undefined,
@@ -217,6 +219,7 @@ export default function VendorOnboardingPage() {
       case 3: return !errors.description;
       case 4:
         if (errors.payoutMethod) return false;
+        if (!payoutMethod) return true;
         return payoutMethod === "upi" ? !errors.upiId : !errors.accountHolderName && !errors.accountNumber && !errors.ifsc;
       case 5: return true;
       default: return false;

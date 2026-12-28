@@ -155,6 +155,15 @@ export default function VendorDashboardOverview({ dict }: VendorDashboardOvervie
         <span className="text-sm font-semibold text-emerald-800 shrink-0">Open →</span>
       </Link>
 
+      <Link href="/vendor/partnerships" data-testid="dashboard-network-link"
+        className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-slate-200 bg-white hover:border-slate-300">
+        <div>
+          <p className="text-sm font-bold text-slate-900">My network</p>
+          <p className="text-xs text-slate-600">Agents and local partners you work with. Find and add verified partners.</p>
+        </div>
+        <span className="text-sm font-semibold text-emerald-800 shrink-0">Open →</span>
+      </Link>
+
       {/* Recent activity — real bookings, most recent first */}
       <div className="space-y-3">
         <div className="flex justify-between items-center px-1">
