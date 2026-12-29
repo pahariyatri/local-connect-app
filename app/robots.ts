@@ -18,6 +18,10 @@ import type { MetadataRoute } from 'next'
 // }
 
 export default function robots(): MetadataRoute.Robots {
+    // Staging is never indexed (it lists preview profiles of vendors still in talks).
+    if (process.env.NEXT_PUBLIC_APP_ENV === 'staging') {
+        return { rules: { userAgent: '*', disallow: ['/'] } }
+    }
     return {
         rules: {
             userAgent: '*',

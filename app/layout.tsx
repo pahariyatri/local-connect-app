@@ -48,6 +48,9 @@ export function generateMetadata(): Metadata {
   return {
     // Absolute base for OG/Twitter/canonical URL resolution (production frontend).
     metadataBase: new URL(SITE_URL),
+    // Staging shows preview listings of vendors still in talks (founder, 2026-12-29):
+    // keep the whole staging site out of search indexes.
+    ...(process.env.NEXT_PUBLIC_APP_ENV === 'staging' ? { robots: { index: false, follow: false } } : {}),
     title,
     description,
     openGraph: {
