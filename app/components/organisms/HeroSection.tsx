@@ -11,6 +11,8 @@ import type { SelectedLocation } from "@/contexts/TripPlannerContext";
 
 // Matches the debounce used by the Trip Builder's origin typeahead
 // (DestinationSelector.tsx) — same backend endpoint, same convention.
+/** Most-searched places we serve, one tap to search (no typing on a phone). */
+const QUICK_PICKS = ["Kasol", "Tosh", "Kalga", "Kheerganga", "Kasauli"];
 const SEARCH_DEBOUNCE_MS = 250;
 
 export default function HeroSection({
@@ -85,14 +87,6 @@ export default function HeroSection({
         <p className={styles.eyebrow}><span />{copy.hero_eyebrow}</p>
         <h1 id="hero-title">{copy.hero_title}<br /><span>{copy.hero_accent}</span></h1>
         <p className={styles.subtitle}>{copy.hero_subtitle}</p>
-        <div className={styles.actions}>
-          <Link className={styles.bookAction} href={`/explore`}>
-            Explore <Icon name="arrow-right" className="w-4 h-4" />
-          </Link>
-          <Link className={styles.planAction} href={`/builder`} onClick={onPlan}>
-            Plan a trip <Icon name="compass" className="w-4 h-4" />
-          </Link>
-        </div>
         <div className={styles.searchWrap}>
           <form
             role="search"
@@ -191,6 +185,21 @@ export default function HeroSection({
               )}
             </div>
           )}
+          <div className={styles.quickPicks} aria-label="Popular places">
+            {QUICK_PICKS.map((place) => (
+              <button key={place} type="button" onClick={() => { setQuery(place); submitSearch(place); }}>
+                {place}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className={styles.actions}>
+          <Link className={styles.planAction} href={`/explore`}>
+            Browse all <Icon name="arrow-right" className="w-4 h-4" />
+          </Link>
+          <Link className={styles.planAction} href={`/builder`} onClick={onPlan}>
+            Plan a trip <Icon name="compass" className="w-4 h-4" />
+          </Link>
         </div>
         <a className={styles.scrollLink} href="#find-your-stay">Browse stays, rides & guides <span aria-hidden="true">↓</span></a>
       </div>

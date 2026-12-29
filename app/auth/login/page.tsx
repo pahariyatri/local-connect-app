@@ -147,15 +147,19 @@ function LoginPageContent() {
 
                 {AUTH_MODE === "otp" && (
                     <div className="pt-1 text-center" data-testid="otp-signup">
-                        <p className="text-xs sm:text-sm text-slate-500 font-medium mb-2">{t.newUserPrompt}</p>
-                        <Button
-                            onClick={startOtpSignup}
-                            disabled={!phoneValid || otpBusy}
-                            isLoading={otpBusy}
-                            className="w-full h-13 sm:h-14 rounded-2xl text-xs sm:text-sm font-black uppercase tracking-[0.15em] bg-white border-2 border-slate-900 text-slate-900 hover:bg-slate-50 transition-all flex items-center justify-center gap-2 disabled:opacity-40 active:scale-[0.98]"
-                        >
-                            {t.createAccountButton}
-                        </Button>
+                        {/* Secondary action as a text link, so "Sign in" stays the one obvious button. */}
+                        <p className="text-sm text-slate-500 font-medium">
+                            {t.newUserPrompt}{" "}
+                            <button
+                                type="button"
+                                onClick={startOtpSignup}
+                                disabled={!phoneValid || otpBusy}
+                                aria-busy={otpBusy}
+                                className="inline-flex items-center min-h-11 px-1 font-bold text-emerald-700 underline underline-offset-4 decoration-2 hover:text-emerald-800 disabled:text-slate-400 disabled:no-underline disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded"
+                            >
+                                {otpBusy ? "…" : t.createAccountButton}
+                            </button>
+                        </p>
                         {otpError && (
                             <p role="alert" className="text-xs text-red-600 font-semibold mt-2">{otpError}</p>
                         )}

@@ -333,3 +333,18 @@
   .hero *, .hero *::before { transition: none !important; }
   .sceneCard:hover { transform: none; }
 }
+
+/* Search is the one thing to do on this screen: stronger frame, solid CTA. */
+.searchWrap { margin-bottom: 18px; }
+.search { border: 2px solid rgba(24, 112, 88, 0.35); background: #fff; box-shadow: 0 22px 44px -28px rgba(12, 34, 27, 0.45); }
+.quickPicks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.quickPicks button { min-height: 36px; padding: 6px 14px; border-radius: 999px; border: 1px solid #cfe3db; background: #fff; color: hsl(var(--brand)); font-size: 13px; font-weight: 600; transition: background .2s, border-color .2s; }
+.quickPicks button:hover { background: #edf5f1; border-color: #94d1c2; }
+.quickPicks button:focus-visible { outline: 3px solid hsl(var(--brand)); outline-offset: 2px; }
+.actions { margin: 8px 0 20px; }
+@media (max-width: 640px) {
+  .search { border-width: 2px; padding: 14px; }
+  .search button { background: hsl(var(--brand)); color: #fff; min-height: 48px; font-weight: 700; }
+  .quickPicks { gap: 6px; }
+  .quickPicks button { font-size: 12.5px; padding: 6px 12px; }
+}

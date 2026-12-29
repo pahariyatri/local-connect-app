@@ -11,8 +11,8 @@ import { searchDiscoveryServices } from "@/services/searchService";
 import { createDirectBooking } from "@/services/bookingService";
 import { getServiceQuote, ServiceQuote } from "@/services/catalogService";
 import { ApiClientError } from "@/lib/apiClient";
-import { toLocalDateString } from "@/lib/travelDate";
 import { servicePriceUnit } from "@/utils/price";
+import StayCalendar, { formatShort } from "../../../../components/molecules/StayCalendar";
 
 interface BookingService {
   id: string;
@@ -58,8 +58,9 @@ function BookServicePageContent() {
   // real page, not a modal that disappears on navigation.
   const [travelDate, setTravelDate] = useState(() => searchParams.get("date") || "");
   const [endDate, setEndDate] = useState(() => searchParams.get("endDate") || "");
-  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-  const [calendarMonth, setCalendarMonth] = useState(new Date());
+  // Open straight away when no date is chosen yet: picking dates is the
+  // first thing to do on this screen.
+  const [isCalendarOpen, setIsCalendarOpen] = useState(() => !searchParams.get("date"));
   const [guestCount, setGuestCount] = useState(() => {
     const g = Number(searchParams.get("guests"));
     return g > 0 ? g : 1;
@@ -150,66 +151,6 @@ function BookServicePageContent() {
     return Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
   })();
   const isNightlyService = service?.unit.toLowerCase().includes("night") ?? false;
-
-  const handleDateClick = (dateStr: string) => {
-    if (!isNightlyService) {
-      setTravelDate(dateStr);
-      setEndDate("");
-      setIsCalendarOpen(false);
-      return;
-    }
-    if (!travelDate || (travelDate && endDate)) {
-      setTravelDate(dateStr);
-      setEndDate("");
-      return;
-    }
-    if (dateStr < travelDate) {
-      setEndDate(travelDate);
-      setTravelDate(dateStr);
-    } else {
-      setEndDate(dateStr);
-    }
-    setIsCalendarOpen(false);
-  };
-
-  const renderCalendarDays = () => {
-    const year = calendarMonth.getFullYear();
-    const month = calendarMonth.getMonth();
-    const totalDays = new Date(year, month + 1, 0).getDate();
-    const startOffset = new Date(year, month, 1).getDay();
-    const todayStr = toLocalDateString(new Date());
-
-    const cells = [];
-    for (let i = 0; i < startOffset; i++) {
-      cells.push(<div key={`empty-${i}`} className="h-9 sm:h-10 w-full" />);
-    }
-    for (let d = 1; d <= totalDays; d++) {
-      const dateStr = toLocalDateString(new Date(year, month, d));
-      const isPast = dateStr < todayStr;
-      const isSelected = dateStr === travelDate || dateStr === endDate;
-      const isBetween = !!travelDate && !!endDate && dateStr > travelDate && dateStr < endDate;
-      cells.push(
-        <button
-          key={d}
-          type="button"
-          disabled={isPast}
-          onClick={() => handleDateClick(dateStr)}
-          className={`h-11 w-full relative flex items-center justify-center rounded-lg sm:rounded-xl text-xs font-bold transition-all ${
-            isPast ? "text-slate-200 cursor-not-allowed" :
-            isSelected ? "bg-slate-900 text-white shadow-lg scale-105 z-10" :
-            isBetween ? "bg-emerald-50 text-emerald-600 rounded-none" :
-            "text-slate-600 hover:bg-slate-100"
-          }`}
-        >
-          {d}
-          {dateStr === todayStr && !isSelected && (
-            <div className="absolute bottom-1 w-1 h-1 bg-emerald-500 rounded-full" />
-          )}
-        </button>
-      );
-    }
-    return cells;
-  };
 
   // Same selections carried along so signing in resumes exactly where the
   // traveler left off, via the URL instead of a sessionStorage side-channel.
@@ -319,72 +260,63 @@ function BookServicePageContent() {
 
         {/* Date Selection */}
         <div className="space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            {isNightlyService ? "Your dates" : "Travel date"}
+          </p>
           <button
             type="button"
             onClick={() => setIsCalendarOpen((o) => !o)}
-              aria-label={isNightlyService ? "Choose check-in and check-out dates" : "Choose travel date"}
-              aria-expanded={isCalendarOpen}
-            className={`w-full flex items-center justify-between h-11 px-3.5 rounded-2xl border text-left transition-all bg-white ${
-              isCalendarOpen ? "border-slate-900" : "border-slate-200 hover:border-slate-300"
+            aria-label={isNightlyService ? "Choose check-in and check-out dates" : "Choose travel date"}
+            aria-expanded={isCalendarOpen}
+            data-testid="date-trigger"
+            className={`w-full rounded-2xl border-2 bg-white text-left transition-colors ${
+              isCalendarOpen ? "border-emerald-600" : travelDate ? "border-slate-300 hover:border-slate-400" : "border-emerald-500/70 hover:border-emerald-600"
             }`}
           >
-            <div className="flex items-center gap-1.5 min-w-0 text-xs font-bold text-slate-800">
-              {isNightlyService ? (
-                <>
-                  <span className={travelDate ? "" : "text-slate-400"}>
-                    {travelDate ? new Date(travelDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "Check-in"}
-                  </span>
-                  <span className="text-slate-300">→</span>
-                  <span className={endDate ? "" : "text-slate-400"}>
-                    {endDate ? new Date(endDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "Check-out"}
-                  </span>
-                </>
-              ) : (
-                <span className={travelDate ? "" : "text-slate-400"}>
-                  {travelDate ? new Date(travelDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Choose a date"}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {nights > 0 && (
-                <span className="text-[10px] font-black text-emerald-600">
-                  {nights} {nights === 1 ? "Night" : "Nights"}
-                </span>
-              )}
-              <span className={`text-[10px] transition-transform ${isCalendarOpen ? "rotate-180" : ""}`}>▾</span>
+            {isNightlyService ? (
+              <div className="grid grid-cols-2 divide-x divide-slate-200">
+                <div className={`px-4 py-3 rounded-tl-2xl ${isCalendarOpen && (!travelDate || endDate) ? "bg-emerald-50" : ""}`}>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Check-in</p>
+                  <p className={`text-sm font-bold ${travelDate ? "text-slate-900" : "text-slate-400"}`}>
+                    {travelDate ? formatShort(travelDate) : "Add date"}
+                  </p>
+                </div>
+                <div className={`px-4 py-3 rounded-tr-2xl ${isCalendarOpen && travelDate && !endDate ? "bg-emerald-50" : ""}`}>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Check-out</p>
+                  <p className={`text-sm font-bold ${endDate ? "text-slate-900" : "text-slate-400"}`}>
+                    {endDate ? formatShort(endDate) : "Add date"}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Date</p>
+                <p className={`text-sm font-bold ${travelDate ? "text-slate-900" : "text-slate-400"}`}>
+                  {travelDate ? formatShort(travelDate) : "Add date"}
+                </p>
+              </div>
+            )}
+            <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2 text-xs">
+              <span className="font-semibold text-emerald-700">
+                {nights > 0 ? `${nights} ${nights === 1 ? "night" : "nights"}` : isCalendarOpen ? "Picking dates…" : "Tap to open calendar"}
+              </span>
+              <span aria-hidden="true" className={`text-slate-500 transition-transform ${isCalendarOpen ? "rotate-180" : ""}`}>▾</span>
             </div>
           </button>
 
           {isCalendarOpen && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 animate-in fade-in duration-200">
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="font-black text-slate-900 text-[10px] sm:text-xs tracking-widest uppercase">
-                  {calendarMonth.toLocaleString("default", { month: "long", year: "numeric" })}
-                </h4>
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
-                    className="w-11 h-11 rounded-xl bg-white flex items-center justify-center text-sm border border-slate-200 hover:bg-slate-100 transition-all active:scale-95"
-                    aria-label="Previous month"
-                  >←</button>
-                  <button
-                    type="button"
-                    onClick={() => setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
-                    className="w-11 h-11 rounded-xl bg-white flex items-center justify-center text-sm border border-slate-200 hover:bg-slate-100 transition-all active:scale-95"
-                    aria-label="Next month"
-                  >→</button>
-                </div>
-              </div>
-              <div className="grid grid-cols-7 text-center mb-1">
-                {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
-                  <div key={`${d}-${i}`} className="text-[9px] font-black text-slate-300">{d}</div>
-                ))}
-              </div>
-              <div className="grid grid-cols-7 gap-y-1 select-none">
-                {renderCalendarDays()}
-              </div>
-            </div>
+            <StayCalendar
+              mode={isNightlyService ? "range" : "single"}
+              start={travelDate}
+              end={endDate}
+              onChange={(s, e) => {
+                setTravelDate(s);
+                setEndDate(e);
+              }}
+              autoClose={!isNightlyService}
+              showFields={false}
+              onDone={() => setIsCalendarOpen(false)}
+            />
           )}
         </div>
 

@@ -27,6 +27,7 @@ export default function ServiceDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [photoIdx, setPhotoIdx] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -123,6 +124,11 @@ export default function ServiceDetailsPage() {
       }).format(service.pricing.unitPrice)
     : "Price on request";
   const priceUnit = servicePriceUnit(service.pricing)?.long ?? "per service";
+  // Every real owner photo, cover first, no duplicates or placeholders.
+  const photos = Array.from(
+    new Set([service.thumbnail, ...(service.images || [])].map((x) => realPhoto(x)).filter((x): x is string => !!x)),
+  );
+  const isStay = /stay|homestay|hotel|room|lodge|cabin|hostel|accommodation/i.test(`${service.category} ${service.pricing?.pricingLabel ?? ""}`);
 
   return (
     <div className="min-h-screen bg-white pb-10">
@@ -138,9 +144,9 @@ export default function ServiceDetailsPage() {
         </Link>
 
         <div className="mt-3 aspect-[16/9] overflow-hidden rounded-2xl bg-slate-100 sm:aspect-[2/1]">
-          {realPhoto(service.thumbnail) ? (
+          {photos.length > 0 ? (
             <LocalImage
-              src={service.thumbnail}
+              src={photos[Math.min(photoIdx, photos.length - 1)]}
               alt={service.name}
               className="h-full w-full object-cover"
               loading="eager"
@@ -149,7 +155,22 @@ export default function ServiceDetailsPage() {
             <CoverArt name={service.vendor.publicName} place={service.location?.city} category={service.category} />
           )}
         </div>
-
+        {photos.length > 1 && (
+          <div className="mt-2 flex gap-2 overflow-x-auto pb-1" aria-label="More photos">
+            {photos.map((src, i) => (
+              <button
+                key={src + i}
+                type="button"
+                onClick={() => setPhotoIdx(i)}
+                aria-label={`Photo ${i + 1} of ${photos.length}`}
+                aria-pressed={i === photoIdx}
+                className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 ${i === photoIdx ? "border-emerald-600" : "border-transparent opacity-80 hover:opacity-100"}`}
+              >
+                <LocalImage src={src} alt="" className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        )}
         <section className="pt-5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span className="text-xs font-semibold text-emerald-800">
@@ -190,22 +211,69 @@ export default function ServiceDetailsPage() {
             )}
           </div>
 
-          {service.description && (
+          {(service.shortDescription || service.description) && (
             <section className="pt-5">
-              <h2 className="text-sm font-semibold text-slate-900">About this service</h2>
+              <h2 className="text-sm font-semibold text-slate-900">About this {isStay ? "stay" : "service"}</h2>
               <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">
-                {service.shortDescription || service.description}
+                {service.description || service.shortDescription}
               </p>
             </section>
           )}
-
-          <Link
-            id="service-details-book-cta"
-            href={`/vendor/${vendorId}/book/${service.id}`}
-            className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 sm:w-auto sm:min-w-56"
-          >
-            Choose dates
-          </Link>
+          {((service.inclusions?.length ?? 0) > 0 || (service.exclusions?.length ?? 0) > 0) && (
+            <section className="grid gap-4 pt-5 sm:grid-cols-2">
+              {(service.inclusions?.length ?? 0) > 0 && (
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">Included</h2>
+                  <ul className="mt-2 space-y-1.5 text-sm text-slate-600">
+                    {service.inclusions.map((x) => (
+                      <li key={x} className="flex gap-2"><span aria-hidden="true" className="text-emerald-600">✓</span>{x}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {(service.exclusions?.length ?? 0) > 0 && (
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">Not included</h2>
+                  <ul className="mt-2 space-y-1.5 text-sm text-slate-600">
+                    {service.exclusions.map((x) => (
+                      <li key={x} className="flex gap-2"><span aria-hidden="true" className="text-slate-400">–</span>{x}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
+          {(service.cancellationPolicy || service.termsAndConditions) && (
+            <section className="pt-5">
+              <h2 className="text-sm font-semibold text-slate-900">Cancellation and house rules</h2>
+              {service.cancellationPolicy && (
+                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">{service.cancellationPolicy}</p>
+              )}
+              {service.termsAndConditions && (
+                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">{service.termsAndConditions}</p>
+              )}
+            </section>
+          )}
+          <section className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4" aria-labelledby="how-booking-works">
+            <h2 id="how-booking-works" className="text-sm font-semibold text-slate-900">How booking works</h2>
+            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-slate-600">
+              <li>Choose your {isStay ? "check-in and check-out dates" : "date"} and number of guests.</li>
+              <li>Pay a small reservation fee to send the request.</li>
+              <li>{service.vendor.publicName} confirms. If they decline, the reservation fee is refunded in full.</li>
+            </ol>
+            <p className="mt-2 text-xs text-slate-500">
+              <Link href="/terms-conditions" className="font-semibold text-emerald-700 underline underline-offset-2">Terms &amp; refunds</Link>
+            </p>
+          </section>
+          <div className="sticky bottom-0 -mx-4 mt-6 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+            <Link
+              id="service-details-book-cta"
+              href={`/vendor/${vendorId}/book/${service.id}`}
+              className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 sm:w-auto sm:min-w-56"
+            >
+              {isStay ? "Choose check-in & check-out" : "Choose a date"}
+            </Link>
+          </div>
         </section>
       </main>
     </div>

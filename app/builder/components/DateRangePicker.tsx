@@ -6,6 +6,7 @@ import React from "react";
 // keeping it module-private here is exactly how the results share-URL builder
 // ended up reintroducing the UTC day-shift after this was fixed once.
 import { toLocalDateString } from "@/lib/travelDate";
+import StayCalendar from "../../components/molecules/StayCalendar";
 
 interface DateRangePickerProps {
   startDate: string | null;
@@ -71,80 +72,8 @@ export default function DateRangePicker({
   dict
 }: DateRangePickerProps & { dict: any }) {
 
-  const [currentMonth, setCurrentMonth] = React.useState(new Date());
-  
   const presets = DATE_PRESETS(dict);
   const p = dict?.page?.common?.date_picker || {};
-
-  const daysInMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-  const firstDayOfMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth(), 1).getDay();
-
-  const handleDateClick = (day: number) => {
-    const clickedDate = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day);
-    const dateStr = toLocalDateString(clickedDate);
-
-    if (!startDate || (startDate && endDate)) {
-      onDateChange(dateStr, "");
-    } else {
-      if (dateStr < startDate) {
-        onDateChange(dateStr, startDate);
-      } else {
-        onDateChange(startDate, dateStr);
-      }
-      setIsModalOpen(false);
-    }
-  };
-
-  const isBetween = (day: number) => {
-    if (!startDate || !endDate) return false;
-    const date = toLocalDateString(new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day));
-    return date > startDate && date < endDate;
-  };
-
-  const isSelected = (day: number) => {
-    const date = toLocalDateString(new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day));
-    return date === startDate || date === endDate;
-  };
-
-  const renderCalendar = () => {
-    const days = [];
-    const totalDays = daysInMonth(currentMonth);
-    const startOffset = firstDayOfMonth(currentMonth);
-    const monthYear = currentMonth.toLocaleString('default', { month: 'long', year: 'numeric' });
-
-    for (let i = 0; i < startOffset; i++) {
-        days.push(<div key={`empty-${i}`} className="h-12 w-full" />);
-    }
-
-    const todayStr = toLocalDateString(new Date());
-
-    for (let d = 1; d <= totalDays; d++) {
-      const dateStr = toLocalDateString(new Date(currentMonth.getFullYear(), currentMonth.getMonth(), d));
-      const selected = isSelected(d);
-      const between = isBetween(d);
-      const isPast = dateStr < todayStr;
-
-      days.push(
-        <button
-          key={d}
-          disabled={isPast}
-          onClick={() => handleDateClick(d)}
-          className={`h-12 w-full relative flex items-center justify-center rounded-xl text-sm font-bold transition-all ${
-            isPast ? "text-slate-200 cursor-not-allowed" :
-            selected ? "bg-slate-900 text-white z-10 shadow-lg scale-110" :
-            between ? "bg-emerald-50 text-emerald-600 rounded-none first:rounded-l-xl last:rounded-r-xl" :
-            "text-slate-600 hover:bg-slate-50"
-          }`}
-        >
-          {d}
-          {dateStr === todayStr && !selected && (
-              <div className="absolute bottom-1.5 w-1 h-1 bg-emerald-500 rounded-full" />
-          )}
-        </button>
-      );
-    }
-    return { days, monthYear };
-  };
 
   const getDaysDifference = () => {
     if (!startDate || !endDate) return 0;
@@ -156,22 +85,7 @@ export default function DateRangePicker({
   };
 
   const [isModalOpen, setIsModalOpen] = React.useState(false);
-  const { days, monthYear } = renderCalendar();
   const nights = getDaysDifference();
-
-  const handleDateSelection = (day: number) => {
-    handleDateClick(day);
-    // If we just selected the end date (or it was already selected and we're starting fresh)
-    // we don't necessarily auto-close unless the user is done. 
-    // Usually better to let them confirm or auto-close when both are set.
-  };
-
-  // Effect to auto-close when range is full (optional UX choice)
-  React.useEffect(() => {
-    if (startDate && endDate && isModalOpen) {
-       // Optional: setTimeout(() => setIsModalOpen(false), 300);
-    }
-  }, [startDate, endDate, isModalOpen]);
 
   return (
     <div className="pt-4 sm:pt-6 space-y-4 sm:space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-700">
@@ -267,32 +181,16 @@ export default function DateRangePicker({
                 onClick={() => setIsModalOpen(false)}
               />
               
-              <div className="relative w-full max-w-[340px] bg-white rounded-[2rem] shadow-[0_24px_80px_rgba(0,0,0,0.12)] border border-slate-100 p-8 animate-in zoom-in-95 duration-500 overflow-hidden">
-                  <div className="space-y-6">
-                      <div className="flex items-center justify-between mb-2">
-                          <h3 className="font-black text-slate-900 text-xs tracking-widest uppercase">{monthYear}</h3>
-                          <div className="flex gap-1.5">
-                              <button 
-                                onClick={() => setCurrentMonth(new Date(currentMonth.setMonth(currentMonth.getMonth() - 1)))}
-                                className="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center text-[10px] border border-slate-100/50"
-                              >←</button>
-                              <button 
-                                onClick={() => setCurrentMonth(new Date(currentMonth.setMonth(currentMonth.getMonth() + 1)))}
-                                className="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center text-[10px] border border-slate-100/50"
-                              >→</button>
-                          </div>
-                      </div>
-
-                      <div className="grid grid-cols-7 text-center mb-1">
-                          {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
-                              <div key={`${d}-${i}`} className="text-[9px] font-black text-slate-200">{d}</div>
-                          ))}
-                      </div>
-
-                      <div className="grid grid-cols-7 gap-y-1 select-none">
-                          {days}
-                      </div>
-                  </div>
+              <div className="relative w-full max-w-[400px] max-h-full overflow-y-auto animate-in zoom-in-95 duration-300">
+                  <StayCalendar
+                    start={startDate || ""}
+                    end={endDate || ""}
+                    onChange={(s, e) => onDateChange(s, e)}
+                    onDone={() => setIsModalOpen(false)}
+                    startLabel={p.arriving || "Arriving"}
+                    endLabel={p.leaving || "Leaving"}
+                    className="shadow-[0_24px_80px_rgba(0,0,0,0.18)]"
+                  />
               </div>
           </div>
       )}

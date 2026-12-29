@@ -9,7 +9,9 @@ import styles from "./landing.module.css";
 import english from "@/dictionaries/en.json";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
 import { getVendors } from "@/services/vendorService";
-import { getLocations } from "@/services/catalogService";
+import { getLocations, getServices } from "@/services/catalogService";
+import { realPhoto } from "./components/atoms/CoverArt";
+import RecentlyViewed from "./components/organisms/RecentlyViewed";
 import PublicFooter from "./components/organisms/PublicFooter";
 import HeroSection from "./components/organisms/HeroSection";
 import { trackAppLandingView, trackPortalCtaClick } from "@/lib/analytics";
@@ -18,27 +20,34 @@ import { addRecentView } from "@/lib/recentlyViewed";
 
 // ─── Vendor mapping ──────────────────────────────────────────────────────────
 
-const DESTINATION_IMAGES: Record<string, string> = {
-  manali:
-    "https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?q=70&w=900",
-  shimla:
-    "https://images.unsplash.com/photo-1626621340754-3f836c0a55c3?q=70&w=900",
-  spiti:
-    "https://images.unsplash.com/photo-1518623001395-125242310d0c?q=70&w=900",
-  dharamshala:
-    "https://images.unsplash.com/photo-1653853572809-ea537274c7f5?q=70&w=900",
-  kasol:
-    "https://images.unsplash.com/photo-1516466723877-e4ec1d736c8a?q=70&w=900",
-  barshaini:
-    "https://images.unsplash.com/photo-1470770903676-69b98201ea1c?q=70&w=900",
-};
-const DEFAULT_DESTINATION_IMAGE =
-  "https://images.unsplash.com/photo-1571401835393-8c5f35328320?q=70&w=900";
+/**
+ * Places we show on the landing, in search-demand order (Kasol is by far the
+ * most searched Parvati name, then the Kheerganga trek, Tosh, Malana and the
+ * Kalga/Pulga/Barshaini cluster; Kasauli is the second beachhead). Places that
+ * already have a live verified stay are moved to the front and wear that
+ * stay's real cover photo; the rest get a branded card, never a stock photo
+ * of somewhere else.
+ */
+const PLACE_PRIORITY = [
+  "kasol",
+  "kheerganga",
+  "tosh",
+  "malana",
+  "kalga",
+  "pulga",
+  "barshaini",
+  "manikaran",
+  "kasauli",
+];
+const MAX_PLACES = 6;
 
 interface DestinationItem {
   name: string;
   slug: string;
-  image: string;
+  /** Real cover of a live stay there, or null (branded card). */
+  image: string | null;
+  /** Live verified listings in this place. */
+  liveCount: number;
 }
 
 interface LocalProviderItem {
@@ -47,6 +56,9 @@ interface LocalProviderItem {
   /** Undefined when the real `types[0]` value doesn't map to a known label — omit the badge, never guess one. */
   category?: string;
   image: string;
+  /** Cover photo of this partner's first live listing, if any. */
+  cover?: string | null;
+  place?: string | null;
   isVerified: boolean;
 }
 
@@ -104,7 +116,22 @@ export default function LandingPage() {
     let cancelled = false;
     (async () => {
       try {
-        const response = await getVendors();
+        const [response, services] = await Promise.all([
+          getVendors(),
+          getServices().catch(() => []),
+        ]);
+        // First live listing per partner: its cover and town make the card
+        // recognisable at a glance (real data only; omitted when missing).
+        const coverByVendor = new Map<string, { cover: string | null; place: string | null }>();
+        for (const svc of Array.isArray(services) ? services : []) {
+          const vid = svc?.vendor?.id;
+          if (!vid || coverByVendor.has(vid)) continue;
+          const addr = Array.isArray(svc.addresses) ? svc.addresses.find((x: any) => x?.isPrimary) ?? svc.addresses[0] : null;
+          coverByVendor.set(vid, {
+            cover: realPhoto(svc.thumbnail || svc.images?.[0]) ,
+            place: addr?.city || null,
+          });
+        }
         // A large-card showcase reads best curated to a few — 3, not the
         // whole directory. Explore is where someone browses all of them.
         if (!cancelled && Array.isArray(response) && response.length > 0) {
@@ -117,7 +144,14 @@ export default function LandingPage() {
             const agencyOnly = types.length > 0 && types.every((t) => t === "agency");
             return v.isVerified && !agencyOnly;
           });
-          setProvidersList(verifiedOnly.slice(0, 3).map(mapBackendVendor));
+          // Partners with a live photo first: a card with a real cover tells
+          // a traveller far more than a name and an initial.
+          const mapped = verifiedOnly.map((v: any) => ({
+            ...mapBackendVendor(v),
+            ...(coverByVendor.get(v.id) ?? {}),
+          }));
+          mapped.sort((x, y) => Number(!!y.cover) - Number(!!x.cover));
+          setProvidersList(mapped.slice(0, 3));
         }
       } catch {
         // Backend unavailable or empty
@@ -135,28 +169,36 @@ export default function LandingPage() {
     let cancelled = false;
     (async () => {
       try {
-        const response = await getLocations();
+        const [response, services] = await Promise.all([
+          getLocations(),
+          getServices().catch(() => []),
+        ]);
         if (!cancelled && Array.isArray(response)) {
-          const realDestinations = response
-            .filter(
-              (loc: any) =>
-                loc.type === "DESTINATION" &&
-                [
-                  "kasol",
-                  "tosh",
-                  "kalga",
-                  "pulga",
-                  "barshaini",
-                  "malana",
-                  "manikaran",
-                ].includes(loc.slug?.toLowerCase()),
+          // Live verified listings per town (public /service only returns
+          // approved listings of verified partners).
+          const live = new Map<string, { count: number; image: string | null }>();
+          for (const svc of Array.isArray(services) ? services : []) {
+            const addr = Array.isArray(svc?.addresses) ? svc.addresses.find((x: any) => x?.isPrimary) ?? svc.addresses[0] : null;
+            const city = String(addr?.city || "").trim().toLowerCase();
+            if (!city) continue;
+            const cur = live.get(city) ?? { count: 0, image: null };
+            cur.count += 1;
+            cur.image = cur.image ?? realPhoto(svc.thumbnail || svc.images?.[0]);
+            live.set(city, cur);
+          }
+          const realDestinations: DestinationItem[] = response
+            .filter((loc: any) => PLACE_PRIORITY.includes(String(loc.slug || "").toLowerCase()))
+            .map((loc: any) => {
+              const slug = String(loc.slug).toLowerCase();
+              const hit = live.get(slug) ?? live.get(String(loc.name || "").toLowerCase());
+              return { name: loc.name, slug, image: hit?.image ?? null, liveCount: hit?.count ?? 0 };
+            })
+            .sort(
+              (x: DestinationItem, y: DestinationItem) =>
+                Number(y.liveCount > 0) - Number(x.liveCount > 0) ||
+                PLACE_PRIORITY.indexOf(x.slug) - PLACE_PRIORITY.indexOf(y.slug),
             )
-            .slice(0, 3)
-            .map((loc: any) => ({
-              name: loc.name,
-              slug: loc.slug,
-              image: DESTINATION_IMAGES[loc.slug] || DEFAULT_DESTINATION_IMAGE,
-            }));
+            .slice(0, MAX_PLACES);
           setDestinations(realDestinations);
         }
       } catch {
@@ -192,6 +234,7 @@ export default function LandingPage() {
             trackPortalCtaClick("hero_plan", builderHref);
           }}
         />
+        <RecentlyViewed className={`${styles.container} pt-8`} />
         <section
           id="find-your-stay"
           className={`${styles.container} ${styles.section}`}
@@ -293,18 +336,31 @@ export default function LandingPage() {
                         type: "destination",
                         id: d.slug,
                         title: d.name,
-                        image: d.image,
+                        image: d.image ?? undefined,
                         href: `${exploreHref}?location=${encodeURIComponent(d.name)}`,
                       });
                     }}
                   >
-                    <LocalImage
-                      src={d.image}
-                      alt=""
-                      className={styles.destinationPhoto}
-                    />
+                    {d.image ? (
+                      <LocalImage
+                        src={d.image}
+                        alt=""
+                        className={styles.destinationPhoto}
+                      />
+                    ) : (
+                      <span className={styles.destinationArt} aria-hidden="true">
+                        <svg viewBox="0 0 400 160" preserveAspectRatio="none">
+                          <path d="M0 160 L0 104 L70 52 L120 92 L190 30 L262 100 L318 62 L400 112 L400 160 Z" />
+                          <path d="M0 160 L0 132 L90 96 L170 128 L250 90 L330 126 L400 104 L400 160 Z" />
+                        </svg>
+                      </span>
+                    )}
                     <span className={styles.destinationLabel}>
-                      <small>{copy.explore_the_area}</small>
+                      <small>
+                        {d.liveCount > 0
+                          ? `${d.liveCount} verified ${d.liveCount === 1 ? "stay" : "stays"}`
+                          : copy.explore_the_area}
+                      </small>
                       <strong>{d.name}</strong>
                     </span>
                     <span
@@ -359,14 +415,14 @@ export default function LandingPage() {
                         key={p.id}
                         className={styles.provider}
                       >
-                        {p.image ? (
+                        {p.cover || p.image ? (
                           <LocalImage
-                            src={p.image}
+                            src={(p.cover || p.image) as string}
                             alt=""
-                            className={styles.avatar}
+                            className={styles.providerCover}
                           />
                         ) : (
-                          <span className={styles.initial} aria-hidden="true">
+                          <span className={`${styles.providerCover} ${styles.initial}`} aria-hidden="true">
                             {p.name.charAt(0)}
                           </span>
                         )}
@@ -375,6 +431,7 @@ export default function LandingPage() {
                           <small>
                             {copy.verified_partner}
                             {p.category ? ` · ${p.category}` : ""}
+                            {p.place ? ` · ${p.place}` : ""}
                           </small>
                         </span>
                         <span aria-hidden="true">↗</span>

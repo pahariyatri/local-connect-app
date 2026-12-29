@@ -4,6 +4,19 @@ import React from "react";
 import LocalImage from "@/app/components/atoms/Image";
 import { useTripPlanner, type SelectedLocation } from "@/contexts/TripPlannerContext";
 import OriginAutocomplete from "@/app/components/molecules/OriginAutocomplete";
+import { realPhoto } from "@/app/components/atoms/CoverArt";
+import { getServices } from "@/services/catalogService";
+
+/** Town on a live listing → the builder card it belongs to. */
+const TOWN_TO_CARD: Record<string, string> = {
+  kasol: "kasol", chalal: "kasol", manikaran: "kasol", jari: "kasol",
+  tosh: "tosh",
+  kalga: "kalga", pulga: "kalga", tulga: "kalga",
+  barshaini: "barshaini",
+  kasauli: "kasauli", dharampur: "kasauli", garkhal: "kasauli",
+  solan: "solan", barog: "solan",
+  shimla: "shimla", kufri: "shimla", mashobra: "shimla",
+};
 
 interface Destination {
   id: string;
@@ -29,7 +42,7 @@ const DESTINATIONS: Destination[] = [
   {
     id: "kasol",
     name: "Kasol",
-    image: "https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?q=80&w=600",
+    image: "",
     tags: "Kasol, Chalal & Manikaran",
   },
   { id: "tosh", name: "Tosh", image: "", tags: "Upper Parvati Valley" },
@@ -50,6 +63,39 @@ export default function DestinationSelector({
 }: DestinationSelectorProps) {
   const b = dict?.page?.builder?.step1 || {};
   const { setSelectedCities, selectedDestinationCities, selectedOriginCity } = useTripPlanner();
+
+  // Real cover + count of live verified stays per card, so each place shows
+  // a photo of a stay you can actually book there (no stock photos).
+  const [live, setLive] = React.useState<Record<string, { count: number; image: string | null }>>({});
+  React.useEffect(() => {
+    let cancelled = false;
+    getServices()
+      .then((services) => {
+        if (cancelled || !Array.isArray(services)) return;
+        const next: Record<string, { count: number; image: string | null }> = {};
+        for (const svc of services) {
+          const addr = Array.isArray(svc?.addresses) ? svc.addresses.find((x: any) => x?.isPrimary) ?? svc.addresses[0] : null;
+          const card = TOWN_TO_CARD[String(addr?.city || "").trim().toLowerCase()];
+          if (!card) continue;
+          const cur = next[card] ?? { count: 0, image: null };
+          cur.count += 1;
+          cur.image = cur.image ?? realPhoto(svc.thumbnail || svc.images?.[0]);
+          next[card] = cur;
+        }
+        setLive(next);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const cards = React.useMemo(
+    () =>
+      DESTINATIONS.map((d) => ({ ...d, image: live[d.id]?.image || d.image, liveCount: live[d.id]?.count ?? 0 }))
+        // Places with something bookable first; launch order otherwise.
+        .sort((a, b) => Number(b.liveCount > 0) - Number(a.liveCount > 0)),
+    [live],
+  );
 
   // Origin is a real India-wide city (outside Himachal, generally) — backed
   // by the external Google Places proxy (OriginAutocomplete), not the
@@ -106,7 +152,7 @@ export default function DestinationSelector({
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          {DESTINATIONS.map((destination) => {
+          {cards.map((destination) => {
             const isSelected = selectedDestinations.includes(destination.id);
             const isDisabled = !isSelected && selectedDestinations.length >= maxSelections;
 
@@ -131,9 +177,14 @@ export default function DestinationSelector({
                   <h4 className="text-white font-black text-lg leading-tight uppercase tracking-tight">
                     {destination.name}
                   </h4>
-                  <p className="text-white/70 text-[10px] font-black uppercase tracking-widest mt-0.5">
+                  <p className="text-white/80 text-[10px] font-black uppercase tracking-widest mt-0.5">
                     {destination.tags}
                   </p>
+                  {destination.liveCount > 0 && (
+                    <span className="mt-2 inline-flex w-fit items-center rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                      {destination.liveCount} verified {destination.liveCount === 1 ? "stay" : "stays"}
+                    </span>
+                  )}
                 </div>
                 {isSelected && (
                   <div className="absolute top-4 right-4 w-10 h-10 bg-emerald-500 rounded-2xl flex items-center justify-center shadow-lg animate-scale-in">
