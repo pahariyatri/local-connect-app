@@ -28,6 +28,7 @@ export default function ServiceDetailsPage() {
   const [notFound, setNotFound] = useState(false);
   const [failed, setFailed] = useState(false);
   const [photoIdx, setPhotoIdx] = useState(0);
+  const [more, setMore] = useState<DiscoveryService[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,6 +50,7 @@ export default function ServiceDetailsPage() {
         }
 
         setService(match);
+        setMore(result.services.filter((item) => String(item.id) !== serviceId));
         sessionTracker.track("service_viewed", {
           entityType: "service",
           entityId: String(match.id),
@@ -100,13 +102,13 @@ export default function ServiceDetailsPage() {
             {notFound ? "This service is no longer available." : "Could not load this service."}
           </h1>
           <p className="mt-2 text-sm text-slate-500">
-            Return to the partner profile to see current listings.
+            See the stays, rides and guides that are live right now.
           </p>
           <Link
-            href={`/vendor/${vendorId}`}
+            href="/explore"
             className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white"
           >
-            Back to partner
+            Browse all listings
           </Link>
         </main>
       </div>
@@ -136,11 +138,11 @@ export default function ServiceDetailsPage() {
 
       <main className="mx-auto max-w-3xl px-4 pb-10 pt-24 sm:px-6 sm:pt-28">
         <Link
-          href={`/vendor/${vendorId}`}
+          href="/explore"
           className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-950"
         >
           <Icon name="arrow-left" className="h-4 w-4" />
-          {service.vendor.publicName}
+          All listings
         </Link>
 
         <div className="mt-3 aspect-[16/9] overflow-hidden rounded-2xl bg-slate-100 sm:aspect-[2/1]">
@@ -185,6 +187,9 @@ export default function ServiceDetailsPage() {
           <h1 className="mt-2 text-2xl font-bold leading-snug text-slate-950 [text-wrap:balance] [overflow-wrap:anywhere] sm:text-3xl">
             {service.name}
           </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            by <span className="font-semibold text-slate-800">{service.vendor.publicName}</span>
+          </p>
 
           {service.location.city && (
             <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-600">
@@ -252,6 +257,39 @@ export default function ServiceDetailsPage() {
               {service.termsAndConditions && (
                 <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">{service.termsAndConditions}</p>
               )}
+            </section>
+          )}
+          {more.length > 0 && (
+            <section className="pt-6" aria-labelledby="more-from-partner">
+              <h2 id="more-from-partner" className="text-sm font-semibold text-slate-900">
+                More from {service.vendor.publicName}
+              </h2>
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                {more.map((m) => (
+                  <li key={m.id}>
+                    <Link
+                      href={`/vendor/${vendorId}/service/${m.id}`}
+                      className="flex items-center gap-3 rounded-2xl border border-slate-200 p-2.5 hover:border-emerald-300"
+                    >
+                      <span className="h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+                        {realPhoto(m.thumbnail) ? (
+                          <LocalImage src={m.thumbnail} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          <CoverArt variant="compact" name={m.vendor.publicName} category={m.category} />
+                        )}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold leading-snug text-slate-900 line-clamp-2">{m.name}</span>
+                        {typeof m.pricing?.unitPrice === "number" && (
+                          <span className="text-xs text-slate-500">
+                            ₹{m.pricing.unitPrice.toLocaleString("en-IN")} {servicePriceUnit(m.pricing)?.short ?? ""}
+                          </span>
+                        )}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
           <section className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4" aria-labelledby="how-booking-works">

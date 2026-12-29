@@ -61,6 +61,7 @@ export default function VendorProfilePage() {
     const { user } = useAuth();
     const [profile, setProfile] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [redirecting, setRedirecting] = useState(false);
     const [loadError, setLoadError] = useState<"not_found" | "error" | null>(null);
     const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
     const [reviews, setReviews] = useState<ReviewItem[]>([]);
@@ -139,6 +140,15 @@ export default function VendorProfilePage() {
                     console.error("Error loading services for vendor:", serviceErr);
                 }
 
+                // Public side has one detail page: the listing. A partner link
+                // opens the partner's first live listing, which also lists the
+                // partner's other listings (founder 2026-12-29).
+                if (servicesList.length > 0) {
+                    setRedirecting(true);
+                    router.replace(`/vendor/${response.id}/service/${servicesList[0].id}`);
+                    return;
+                }
+
                 const vendorType = response.types?.[0] || "";
                 const category = VENDOR_TYPE_TO_CATEGORY[vendorType.toLowerCase()] || "Local Partner";
                 const cleanName = response.businessName.replace(/\s*\(.*?\)\s*/g, "").trim();
@@ -190,7 +200,7 @@ export default function VendorProfilePage() {
         fetchProfile();
     }, [id]);
 
-    if (isLoading) {
+    if (isLoading || redirecting) {
         return (
             <div className="min-h-screen bg-slate-50 pb-32 animate-pulse">
                 <TopNavigation title="Loading Partner..." />

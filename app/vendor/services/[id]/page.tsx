@@ -36,6 +36,12 @@ export default function VendorServiceDetailsPage() {
             try {
                 const data = await getServiceById(id);
                 if (data && data.id) {
+                    // Old second detail page: send travellers to the one
+                    // public listing page instead.
+                    if (data.vendor?.id) {
+                        router.replace(`/vendor/${data.vendor.id}/service/${data.id}`);
+                        return;
+                    }
                     setService(data);
                 } else {
                     setError("Service not found");

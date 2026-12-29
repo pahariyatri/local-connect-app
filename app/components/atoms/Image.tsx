@@ -58,10 +58,12 @@ export default function LocalImage({
     priority = false,
 }: ImageProps) {
     const [failed, setFailed] = useState(false);
+    // Shimmer until the bytes arrive, so slow photos never leave a blank hole.
+    const [loaded, setLoaded] = useState(false);
 
     // A card can be recycled onto a new src (filter change, pagination) — clear
     // the failed flag so a good image after a bad one still renders.
-    useEffect(() => { setFailed(false); }, [src]);
+    useEffect(() => { setFailed(false); setLoaded(false); }, [src]);
 
     if (!src || failed || src === PLACEHOLDER_IMAGE || src.endsWith(PLACEHOLDER_IMAGE)) {
         return <ImageFallback className={className} rounded={rounded} />;
@@ -75,7 +77,10 @@ export default function LocalImage({
             alt={alt}
             width={width}
             height={height}
-            className={`object-cover ${rounded ? "rounded-full" : "rounded-lg"} ${className}`}
+            className={`object-cover ${loaded ? "" : "animate-pulse bg-slate-200"} ${rounded ? "rounded-full" : "rounded-lg"} ${className}`}
+            onLoad={() => setLoaded(true)}
+            // Cached images can finish before hydration attaches onLoad.
+            ref={(el: HTMLImageElement | null) => { if (el?.complete && el.naturalWidth > 0) setLoaded(true); }}
             unoptimized={isExternal}
             loading={priority ? undefined : loading}
             priority={priority}
