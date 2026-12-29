@@ -61,6 +61,8 @@ function ExplorePageContent() {
     if (query.trim()) p.set("q", query.trim());
     router.push(`/request?${p}`);
   };
+  // Warm the request page so "Request it" opens without a wait.
+  useEffect(() => { router.prefetch("/request"); }, [router]);
   // Old links (?request=open) from the previous popup version.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (searchParams.get("request") === "open") openRequest("explore_empty"); }, []);

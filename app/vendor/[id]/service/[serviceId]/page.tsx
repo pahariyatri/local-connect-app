@@ -182,7 +182,7 @@ export default function ServiceDetailsPage() {
             )}
           </div>
 
-          <h1 className="mt-2 text-2xl font-bold leading-tight text-slate-950 sm:text-3xl">
+          <h1 className="mt-2 text-2xl font-bold leading-snug text-slate-950 [text-wrap:balance] [overflow-wrap:anywhere] sm:text-3xl">
             {service.name}
           </h1>
 

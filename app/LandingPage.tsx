@@ -58,6 +58,8 @@ interface LocalProviderItem {
   image: string;
   /** Cover photo of this partner's first live listing, if any. */
   cover?: string | null;
+  /** Detail page of the partner's only live listing; partner page otherwise. */
+  href?: string;
   place?: string | null;
   isVerified: boolean;
 }
@@ -122,7 +124,12 @@ export default function LandingPage() {
         ]);
         // First live listing per partner: its cover and town make the card
         // recognisable at a glance (real data only; omitted when missing).
-        const coverByVendor = new Map<string, { cover: string | null; place: string | null }>();
+        const coverByVendor = new Map<string, { cover: string | null; place: string | null; href?: string }>();
+        const liveCount = new Map<string, number>();
+        for (const svc of Array.isArray(services) ? services : []) {
+          const vid = svc?.vendor?.id;
+          if (vid) liveCount.set(vid, (liveCount.get(vid) ?? 0) + 1);
+        }
         for (const svc of Array.isArray(services) ? services : []) {
           const vid = svc?.vendor?.id;
           if (!vid || coverByVendor.has(vid)) continue;
@@ -130,6 +137,9 @@ export default function LandingPage() {
           coverByVendor.set(vid, {
             cover: realPhoto(svc.thumbnail || svc.images?.[0]) ,
             place: addr?.city || null,
+            // One live listing: open its detail page directly (same page as
+            // Explore), so there is no extra partner screen in between.
+            href: liveCount.get(vid) === 1 ? `/vendor/${vid}/service/${svc.id}` : undefined,
           });
         }
         // A large-card showcase reads best curated to a few — 3, not the
@@ -411,7 +421,7 @@ export default function LandingPage() {
                   ) : providersList.length > 0 ? (
                     providersList.map((p) => (
                       <Link
-                        href={`/vendor/${p.id}`}
+                        href={p.href ?? `/vendor/${p.id}`}
                         key={p.id}
                         className={styles.provider}
                       >

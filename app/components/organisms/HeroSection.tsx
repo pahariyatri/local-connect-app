@@ -193,15 +193,12 @@ export default function HeroSection({
             ))}
           </div>
         </div>
-        <div className={styles.actions}>
-          <Link className={styles.planAction} href={`/explore`}>
-            Browse all <Icon name="arrow-right" className="w-4 h-4" />
+        <p className={styles.planLine}>
+          Several stops or days in mind?{" "}
+          <Link href={`/builder`} onClick={onPlan}>
+            Plan a trip <Icon name="arrow-right" className="w-4 h-4" />
           </Link>
-          <Link className={styles.planAction} href={`/builder`} onClick={onPlan}>
-            Plan a trip <Icon name="compass" className="w-4 h-4" />
-          </Link>
-        </div>
-        <a className={styles.scrollLink} href="#find-your-stay">Browse stays, rides & guides <span aria-hidden="true">↓</span></a>
+        </p>
       </div>
       </div>
     </section>

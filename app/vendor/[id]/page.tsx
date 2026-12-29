@@ -250,10 +250,6 @@ export default function VendorProfilePage() {
     // vendor/[id]/book/[serviceId]/page.tsx. Keeps its own date/guest/quote
     // state and the sign-in-detour resume logic, so this profile page no
     // longer needs any of that.
-    const goToBooking = (service: DetailedService) => {
-        router.push(`/vendor/${id}/book/${service.id}`);
-    };
-
     const handleSharePortfolio = () => {
         if (typeof window !== "undefined") {
             navigator.clipboard.writeText(window.location.href);
@@ -391,20 +387,13 @@ export default function VendorProfilePage() {
                                                     </p>
                                                 </div>
 
-                                                <div className="flex items-center gap-2">
-                                                    <Link
-                                                        href={`/vendor/${id}/service/${service.id}`}
-                                                        className="min-h-11 px-4 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
-                                                    >
-                                                        Details
-                                                    </Link>
-                                                    <button
-                                                        onClick={() => goToBooking(service)}
-                                                        className="min-h-11 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-all shadow-sm active:scale-95"
-                                                    >
-                                                        Choose dates
-                                                    </button>
-                                                </div>
+                                                <Link
+                                                    href={`/vendor/${id}/service/${service.id}`}
+                                                    className="inline-flex min-h-11 items-center gap-1.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors shadow-sm"
+                                                >
+                                                    View & choose dates
+                                                    <Icon name="arrow-right" className="w-3.5 h-3.5" />
+                                                </Link>
                                             </div>
                                         </div>
 

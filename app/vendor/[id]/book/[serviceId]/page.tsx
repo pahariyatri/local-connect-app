@@ -58,9 +58,8 @@ function BookServicePageContent() {
   // real page, not a modal that disappears on navigation.
   const [travelDate, setTravelDate] = useState(() => searchParams.get("date") || "");
   const [endDate, setEndDate] = useState(() => searchParams.get("endDate") || "");
-  // Open straight away when no date is chosen yet: picking dates is the
-  // first thing to do on this screen.
-  const [isCalendarOpen, setIsCalendarOpen] = useState(() => !searchParams.get("date"));
+  // Closed until the traveller taps the date field (founder 2026-12-29).
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [guestCount, setGuestCount] = useState(() => {
     const g = Number(searchParams.get("guests"));
     return g > 0 ? g : 1;

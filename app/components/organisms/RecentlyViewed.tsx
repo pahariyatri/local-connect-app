@@ -35,9 +35,9 @@ export default function RecentlyViewed({ limit = 8, className = "" }: { limit?: 
         </h2>
         <span className="text-xs text-slate-500">On this device</span>
       </div>
-      <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1 [scrollbar-width:thin]">
+      <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-3 sm:overflow-visible sm:mx-0 sm:px-0 lg:grid-cols-4">
         {items.map((v) => (
-          <li key={`${v.type}-${v.id}`} className="snap-start shrink-0 w-[160px] sm:w-[190px]">
+          <li key={`${v.type}-${v.id}`} className="snap-start shrink-0 w-[44%] min-w-[150px] sm:w-auto sm:min-w-0">
             <Link
               href={v.href}
               className="group block rounded-2xl border border-slate-200 bg-white overflow-hidden hover:border-emerald-300 hover:shadow-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"

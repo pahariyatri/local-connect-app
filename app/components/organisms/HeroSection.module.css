@@ -348,3 +348,7 @@
   .quickPicks { gap: 6px; }
   .quickPicks button { font-size: 12.5px; padding: 6px 12px; }
 }
+
+/* "Plan a trip" as one quiet line under the search (Explore = the search). */
+.planLine { margin: 4px 0 0; font-size: 14px; color: rgba(22, 35, 31, 0.7); }
+.planLine a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 700; color: hsl(var(--brand)); text-decoration: underline; text-underline-offset: 4px; }
