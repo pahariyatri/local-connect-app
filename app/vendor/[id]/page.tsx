@@ -374,7 +374,7 @@ export default function VendorProfilePage() {
                                                             {service.category}
                                                         </span>
                                                         <span className="text-[11px] font-medium text-slate-400 flex items-center gap-1">
-                                                            <Icon name="users" className="w-3 h-3" /> Up to {service.capacity} guests
+                                                            <Icon name="users" className="w-3 h-3" /> Up to {service.capacity} {service.capacity === 1 ? "guest" : "guests"}
                                                         </span>
                                                     </div>
                                                     <h3 className="text-base font-bold text-slate-900 leading-tight">

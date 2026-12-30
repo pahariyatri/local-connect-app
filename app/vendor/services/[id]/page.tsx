@@ -178,7 +178,7 @@ export default function VendorServiceDetailsPage() {
 
                         <div className="flex items-center gap-2">
                             <span className="px-3.5 py-1.5 rounded-2xl bg-slate-100 text-slate-700 text-xs font-black">
-                                👥 Up to {service.capacity || 2} Persons
+                                👥 Up to {service.capacity || 2} {(service.capacity || 2) === 1 ? "Person" : "Persons"}
                             </span>
                             <span className="px-3.5 py-1.5 rounded-2xl bg-emerald-50 text-emerald-700 text-xs font-black">
                                 Verified Available

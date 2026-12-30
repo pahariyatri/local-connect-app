@@ -26,8 +26,8 @@ export default function PendingRequestCard({
       <div className="flex items-center justify-between gap-2 mb-1">
         <p className="text-xs font-semibold text-emerald-600">Booking #{item.booking?.id} · Day {item.day} · {item.category}</p>
         {/* Payment-first: CONFIRMED means the reservation fee is paid. */}
-        <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${item.booking?.status === "CONFIRMED" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
-          {item.booking?.status === "CONFIRMED" ? "Fee paid" : "Awaiting payment"}
+        <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${item.booking?.source === "PARTNER" ? "bg-sky-50 text-sky-700" : item.booking?.status === "CONFIRMED" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+          {item.booking?.source === "PARTNER" ? "Partner request" : item.booking?.status === "CONFIRMED" ? "Fee paid" : "Awaiting payment"}
         </span>
       </div>
       <h3 className="text-base font-bold text-slate-900">{item.service?.name || "Service"}</h3>

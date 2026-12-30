@@ -11,6 +11,7 @@ import {
   type RequestStatus,
 } from "@/services/serviceRequestService";
 import { toApiUiError } from "@/utils/apiErrors";
+import { ApiClientError } from "@/lib/apiClient";
 import { formatDate } from "@/utils/vendorStage";
 import { searchDiscoveryServices } from "@/services/searchService";
 import { createManualBooking } from "@/services/adminService";
@@ -122,7 +123,12 @@ function ManualBookingModal({ request, onClose, onCreated }: { request: any; onC
       });
       onCreated(out.bookingId);
     } catch (e) {
-      setErr(toApiUiError(e, "Could not create the booking.").message);
+      // Admin-only surface: the backend's 4xx reason (e.g. "Service is not approved") is what the admin needs.
+      if (e instanceof ApiClientError && e.statusCode >= 400 && e.statusCode < 500 && e.statusCode !== 401 && e.statusCode !== 429) {
+        setErr(e.details?.length ? e.details.join(" · ") : e.message || "Could not create the booking.");
+      } else {
+        setErr(toApiUiError(e, "Could not create the booking.").message);
+      }
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -140,7 +146,15 @@ function ManualBookingModal({ request, onClose, onCreated }: { request: any; onC
         <Input label="Traveller phone" name="mb-phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
         <Input label="Traveller name" name="mb-name" value={name} onChange={(e) => setName(e.target.value)} />
         <div className="grid grid-cols-2 gap-3">
-          <Input label="From" name="mb-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <Input label="From" name="mb-from" type="date" value={from} onChange={(e) => {
+            const v = e.target.value;
+            setFrom(v);
+            if (v && to && to < v) {
+              const d = new Date(`${v}T00:00:00Z`);
+              d.setUTCDate(d.getUTCDate() + 1);
+              setTo(d.toISOString().slice(0, 10));
+            }
+          }} />
           <Input label="To (optional)" name="mb-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           <Input label="Guests" name="mb-guests" type="number" inputMode="numeric" value={guests} onChange={(e) => setGuests(e.target.value)} />
           <Input label="Units (rooms / vehicles)" name="mb-qty" type="number" inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} />

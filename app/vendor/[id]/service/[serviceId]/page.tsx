@@ -211,7 +211,7 @@ export default function ServiceDetailsPage() {
             </div>
             {service.capacity > 0 && (
               <p className="text-sm text-slate-600">
-                Up to {service.capacity} guests
+                Up to {service.capacity} {service.capacity === 1 ? "guest" : "guests"}
               </p>
             )}
           </div>
