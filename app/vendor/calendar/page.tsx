@@ -8,9 +8,8 @@ export default function VendorCalendarRedirect() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace(`/vendor/bookings?view=calendar`);
+    router.replace(`/vendor/today`);
   }, [router]);
 
   return <Loading />;
 }
-

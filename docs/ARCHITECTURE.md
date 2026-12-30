@@ -58,7 +58,7 @@ flowchart TD
     ROOT --> CHK["/checkout"]
     ROOT --> AUTHG["/auth — send-otp · verify-otp · pin · login"]
     ROOT --> PROF["/profile/*"]
-    ROOT --> VEND["/vendor/* — onboarding, services, calendar,<br/>contracts, payouts, dashboard"]
+    ROOT --> VEND["/vendor/* — onboarding, services, calendar,<br/>payouts, dashboard"]
 ```
 
 ## Request lifecycle through apiClient

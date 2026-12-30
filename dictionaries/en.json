@@ -770,7 +770,8 @@
       "footer": "Travel Platform by Pahari Yatri — A Pahari Yatri product."
     },
     "vendor_dashboard": {
-      "welcome": "Welcome back, {name}! 👋",
+      "welcome": "Welcome, {name}! 👋",
+      "welcome_back": "Welcome back, {name}! 👋",
       "subtitle": "Manage your services, track bookings, and grow your business",
       "tabs": {
         "overview": "Overview",

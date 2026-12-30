@@ -41,3 +41,15 @@ export function servicePriceUnit(
     if (pricing?.pricingUnit === "FIXED") return null;
     return pricing?.priceUnit === "night" ? { short: "night", long: "per night" } : null;
 }
+
+/**
+ * What the "guest count" actually counts for this service, so a taxi review
+ * reads "2 seats" and not "2 guests". Singular/plural handled here.
+ */
+export function guestCountLabel(
+    pricing: { pricingUnit?: string | null } | null | undefined,
+    count: number,
+): string {
+    const noun = pricing?.pricingUnit === "PER_VEHICLE_TRIP" ? "seat" : "guest";
+    return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}

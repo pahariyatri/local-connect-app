@@ -32,6 +32,7 @@ function linksFor(role: Role): { href: string; label: string }[] {
   if (/vendor|host|broker/i.test(role)) {
     return [
       { href: '/vendor/dashboard', label: 'Vendor dashboard' },
+      { href: '/vendor/today', label: 'Today' },
       { href: '/vendor/bookings', label: 'Bookings' },
       { href: '/vendor/requests', label: 'Requests near you' },
       { href: '/vendor/partnerships', label: 'My network' },

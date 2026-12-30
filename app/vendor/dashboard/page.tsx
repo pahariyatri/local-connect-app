@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import Typography from "../../components/atoms/Typography";
 import VendorDashboardOverview from "./components/VendorDashboardOverview";
@@ -27,16 +27,18 @@ function DashIcon({ name, className = '' }: { name: DashIconName; className?: st
 export default function VendorDashboardPage() {
   const { dict } = useLocalizationContext();
   const { user } = useAuth();
+  // "Welcome back" only once this vendor actually has services or bookings.
+  const [hasActivity, setHasActivity] = useState(false);
 
   if (!dict) return <div className="min-h-screen bg-slate-50" />;
   const res = dict.page.vendor_dashboard;
   const firstName = user?.name?.split(" ")[0] || "there";
-  const greeting = (res.welcome ?? "Welcome back, {name}! 👋").replace("{name}", firstName);
+  const greeting = (hasActivity ? (res.welcome_back ?? "Welcome back, {name}! 👋") : (res.welcome ?? "Welcome, {name}! 👋")).replace("{name}", firstName);
 
   const managementLinks: { name: string; icon: DashIconName; route: string; desc: string }[] = [
     { name: res.tabs.bookings, icon: "calendar", route: `/vendor/bookings`, desc: "Manage guest bookings" },
     { name: res.tabs.services, icon: "home", route: `/vendor/services`, desc: "Inventory & pricing" },
-    { name: "Calendar", icon: "calendar-days", route: `/vendor/bookings?view=calendar`, desc: "Availability schedule" },
+    { name: "Today", icon: "calendar-days", route: `/vendor/today`, desc: "Requests and availability" },
   ];
 
   return (
@@ -51,7 +53,7 @@ export default function VendorDashboardPage() {
 
         {/* Real-time Insights */}
         <section className="animate-in fade-in slide-in-from-bottom-5 duration-1000 delay-200">
-            <VendorDashboardOverview dict={dict} />
+            <VendorDashboardOverview dict={dict} onLoaded={setHasActivity} />
         </section>
         
     </div>

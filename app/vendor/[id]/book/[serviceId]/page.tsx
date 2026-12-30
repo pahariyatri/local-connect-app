@@ -11,7 +11,7 @@ import { searchDiscoveryServices } from "@/services/searchService";
 import { createDirectBooking } from "@/services/bookingService";
 import { getServiceQuote, ServiceQuote } from "@/services/catalogService";
 import { ApiClientError } from "@/lib/apiClient";
-import { servicePriceUnit } from "@/utils/price";
+import { servicePriceUnit, guestCountLabel } from "@/utils/price";
 import StayCalendar, { formatShort } from "../../../../components/molecules/StayCalendar";
 
 interface BookingService {
@@ -20,6 +20,7 @@ interface BookingService {
   description: string;
   price: number;
   unit: string;
+  pricingUnit?: string | null;
   capacity: number;
   category: string;
   image: string;
@@ -68,6 +69,8 @@ function BookServicePageContent() {
   const [quote, setQuote] = useState<ServiceQuote | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Server's own message for a rejected date (e.g. a day the host has closed). Shown inline, not only as a toast.
+  const [dateError, setDateError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,6 +104,7 @@ function BookServicePageContent() {
           description: match.shortDescription || match.description,
           price: match.pricing.unitPrice,
           unit: servicePriceUnit(match.pricing)?.long ?? "per service",
+          pricingUnit: match.pricing?.pricingUnit ?? null,
           capacity: match.capacity ?? 2,
           category: match.category,
           image: match.thumbnail,
@@ -183,6 +187,7 @@ function BookServicePageContent() {
       return;
     }
     setIsSubmitting(true);
+    setDateError(null);
     try {
       const result = await createDirectBooking({
         serviceId: Number(service.id),
@@ -201,6 +206,7 @@ function BookServicePageContent() {
         router.push(`/auth/login?redirectTo=${encodeURIComponent(currentUrlWithSelections())}`);
         return;
       }
+      if (err instanceof ApiClientError && err.statusCode === 400) setDateError(err.message);
       showNotification(err instanceof ApiClientError ? err.message : "Could not submit your booking request. Please try again.", "error");
     } finally {
       setIsSubmitting(false);
@@ -311,6 +317,7 @@ function BookServicePageContent() {
               onChange={(s, e) => {
                 setTravelDate(s);
                 setEndDate(e);
+                setDateError(null);
               }}
               autoClose={!isNightlyService}
               showFields={false}
@@ -318,6 +325,12 @@ function BookServicePageContent() {
             />
           )}
         </div>
+
+        {dateError && (
+          <p className="text-sm text-red-700 bg-red-50 border border-red-100 rounded-2xl p-3" role="alert" data-testid="booking-date-error">
+            {dateError}
+          </p>
+        )}
 
         {/* Guest Counter */}
         <div className="space-y-1.5">
@@ -390,7 +403,7 @@ function BookServicePageContent() {
             <span className="text-[10px] font-bold text-slate-300 bg-white/10 px-2.5 py-1 rounded-lg">
               {quote.nights > 0 && service.unit.includes("night")
                 ? `₹${quote.unitPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })} × ${quote.nights} night${quote.nights > 1 ? "s" : ""}`
-                : `${quote.guestCount} guest${quote.guestCount > 1 ? "s" : ""}`}
+                : guestCountLabel({ pricingUnit: service.pricingUnit }, quote.guestCount)}
             </span>
           )}
         </div>

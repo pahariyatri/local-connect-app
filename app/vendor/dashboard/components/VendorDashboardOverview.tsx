@@ -11,6 +11,8 @@ import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, formatDate, stageOf } from "@/ut
 
 interface VendorDashboardOverviewProps {
   dict: any;
+  /** Reports whether this vendor has any services or bookings yet (drives the greeting). */
+  onLoaded?: (hasActivity: boolean) => void;
 }
 
 // Inline stroke SVGs — same convention as the rest of the app, no emoji icons.
@@ -33,7 +35,7 @@ function DashIcon({ name, className = "" }: { name: IconName; className?: string
   );
 }
 
-export default function VendorDashboardOverview({ dict }: VendorDashboardOverviewProps) {
+export default function VendorDashboardOverview({ dict, onLoaded }: VendorDashboardOverviewProps) {
   const res = dict.page.vendor_dashboard;
 
   // localStorage is only a fast-path cache written once at onboarding time —
@@ -76,6 +78,7 @@ export default function VendorDashboardOverview({ dict }: VendorDashboardOvervie
       // GET /service/vendor/:id is already owner-scoped server-side and does not
       // load the `vendor` relation, so filtering on s.vendor.id dropped every row.
       setMyServices(Array.isArray(services) ? services : []);
+      onLoaded?.(bookingsResult.total > 0 || (Array.isArray(services) && services.length > 0));
       setState("ready");
     } catch {
       setState("error");
@@ -147,6 +150,15 @@ export default function VendorDashboardOverview({ dict }: VendorDashboardOvervie
             </Link>
         ))}
       </div>
+
+      <Link href="/vendor/today" data-testid="dashboard-today-link"
+        className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-emerald-200 bg-emerald-50 hover:border-emerald-300">
+        <div>
+          <p className="text-sm font-bold text-slate-900">Today</p>
+          <p className="text-xs text-slate-600">Answer booking requests and set how many units you have left.</p>
+        </div>
+        <span className="text-sm font-semibold text-emerald-800 shrink-0">Open →</span>
+      </Link>
 
       <Link href="/vendor/requests" data-testid="dashboard-open-requests-link"
         className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-emerald-200 bg-emerald-50 hover:border-emerald-300">

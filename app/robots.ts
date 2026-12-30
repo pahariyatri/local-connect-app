@@ -44,7 +44,7 @@ export default function robots(): MetadataRoute.Robots {
                 '/vendor/dashboard',
                 '/vendor/payouts',
                 '/vendor/calendar',
-                '/vendor/contracts',
+                '/vendor/today',
                 '/vendor/partnerships',
                 '/vendor/services',
                 '/vendor/bookings',
