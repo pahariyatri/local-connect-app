@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import Loading from "@/app/components/atoms/Loading";
+import { PartnerBooking, RateNotes } from "./PartnerTools";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import {
   Partnership,
@@ -18,8 +19,8 @@ import { formatDate } from "@/utils/vendorStage";
 /**
  * My network: partner requests received and sent, and active partners.
  * Agents (vendors that sell trips) and suppliers (stays, cabs, guides) use the
- * same screen. B2B rate sharing exists in the API but stays hidden until there is
- * a real rate card to show: a "rates shared" label with nothing behind it misleads.
+ * same screen. Rates are plain notes each side writes for the other; nothing is
+ * computed, discounted or shown as a percentage.
  */
 export default function PartnershipsPage() {
   const { vendorId, resolving } = useMyVendorId();
@@ -90,6 +91,7 @@ export default function PartnershipsPage() {
           Partner since {formatDate(p.startDate || p.createdAt)}
         </p>
       )}
+      {p.status === "Active" && <RateNotes p={p} onSaved={(next) => setRows((r) => r.map((x) => (x.id === next.id ? next : x)))} />}
       <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>
     </li>
   );
@@ -139,6 +141,7 @@ export default function PartnershipsPage() {
           <h2 className="text-sm font-bold text-slate-900 mb-3">Partners ({active.length})</h2>
           <ul className="space-y-3">
             {active.map((p) => card(p, <>
+              <PartnerBooking p={p} />
               {confirmEnd === p.id ? (
                 <div role="group" aria-label="Confirm ending this partnership" className="flex flex-wrap items-center gap-2" data-testid="partnership-end-confirm">
                   <span className="text-sm text-slate-800">End this partnership? You can send a new request later.</span>
