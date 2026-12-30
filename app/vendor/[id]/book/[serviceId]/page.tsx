@@ -206,7 +206,7 @@ function BookServicePageContent() {
         router.push(`/auth/login?redirectTo=${encodeURIComponent(currentUrlWithSelections())}`);
         return;
       }
-      if (err instanceof ApiClientError && err.statusCode === 400) setDateError(err.message);
+      if (err instanceof ApiClientError && err.statusCode === 400 && /closed|availability/i.test(err.message)) setDateError(err.message);
       showNotification(err instanceof ApiClientError ? err.message : "Could not submit your booking request. Please try again.", "error");
     } finally {
       setIsSubmitting(false);

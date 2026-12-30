@@ -29,3 +29,18 @@ export const toLocalDateStringSafe = (value: string | Date | null | undefined): 
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? '' : toLocalDateString(date);
 };
+
+/**
+ * Today's date in India (Asia/Kolkata) as YYYY-MM-DD. The API computes
+ * "today" and past-date checks in IST, so vendor-facing date pickers use this
+ * rather than the device's own timezone.
+ */
+export const todayInIST = (): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+/** Add whole days to a YYYY-MM-DD string (pure calendar arithmetic, no timezone). */
+export const addDaysToDateString = (iso: string, days: number): string => {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+};

@@ -9,18 +9,20 @@ import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { useNotification } from "@/contexts/NotificationContext";
 import { getVendorItems, respondToBookingItem } from "@/services/bookingService";
 import { getMyAvailability, setDayAvailability, setServiceInventory, type ServiceDayAvailability } from "@/services/availabilityService";
-import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, formatInr, stageOf } from "@/utils/vendorStage";
-import { toLocalDateString } from "@/lib/travelDate";
+import { addDaysToDateString, todayInIST } from "@/lib/travelDate";
+import PendingRequestCard from "../components/PendingRequestCard";
 
 const DAYS_IN_STRIP = 14;
 const MAX_UNITS = 500;
 
+// The API works in India time, so the strip starts from today in IST.
 function buildStrip(): { iso: string; weekday: string; day: number; month: string }[] {
-  const start = new Date();
+  const today = todayInIST();
   return Array.from({ length: DAYS_IN_STRIP }, (_, i) => {
-    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    const iso = addDaysToDateString(today, i);
+    const d = parseLocal(iso);
     return {
-      iso: toLocalDateString(d),
+      iso,
       weekday: i === 0 ? "Today" : d.toLocaleDateString("en-IN", { weekday: "short" }),
       day: d.getDate(),
       month: d.toLocaleDateString("en-IN", { month: "short" }),
@@ -28,10 +30,10 @@ function buildStrip(): { iso: string; weekday: string; day: number; month: strin
   });
 }
 
-const parseLocal = (iso: string) => {
+function parseLocal(iso: string) {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
-};
+}
 
 export default function VendorTodayPage() {
   const { vendorId, resolving } = useMyVendorId();
@@ -160,45 +162,9 @@ export default function VendorTodayPage() {
             <p className="text-xs text-slate-500 mt-1">No booking requests are waiting for you.</p>
           </div>
         )}
-        {itemsState === "ready" && items.map((item) => {
-          const stage = stageOf(item.booking);
-          const guestName = [item.booking?.user?.firstName, item.booking?.user?.lastName].filter(Boolean).join(" ") || "Guest";
-          const busy = respondingId === item.id;
-          return (
-            <div key={item.id} className="p-4 rounded-2xl bg-white border border-slate-100 shadow-sm" data-testid="today-request" data-booking-id={item.booking?.id}>
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <p className="text-xs font-semibold text-emerald-600 truncate">Booking #{item.booking?.id}</p>
-                <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${VENDOR_STAGE_BADGE[stage]}`}>{VENDOR_STAGE_CHIP[stage]}</span>
-              </div>
-              <h3 className="text-base font-bold text-slate-900 break-words">{item.service?.name || "Service"}</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                {guestName} · {item.booking?.guestCount} guest{item.booking?.guestCount === 1 ? "" : "s"} · {item.booking?.travelDate ? new Date(item.booking.travelDate).toLocaleDateString("en-IN") : "—"}
-              </p>
-              <div className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-slate-50">
-                <div className="min-w-0">
-                  <span className="text-base font-bold text-emerald-600 block">{formatInr(item.subtotal ?? item.vendorPrice)}</span>
-                  <Link href={`/vendor/bookings/${item.booking?.id}`} className="text-xs font-semibold text-slate-600 underline underline-offset-2">View details</Link>
-                </div>
-                <div className="flex gap-2 shrink-0">
-                  <button
-                    onClick={() => respond(item.id, "reject")}
-                    disabled={busy}
-                    className="min-h-[44px] px-4 rounded-xl bg-slate-50 text-slate-600 text-xs font-semibold disabled:opacity-50"
-                  >
-                    Decline
-                  </button>
-                  <button
-                    onClick={() => respond(item.id, "accept")}
-                    disabled={busy}
-                    className="min-h-[44px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
-                  >
-                    {busy ? "..." : "Accept"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })}
+        {itemsState === "ready" && items.map((item) => (
+          <PendingRequestCard key={item.id} item={item} busy={respondingId === item.id} onRespond={respond} />
+        ))}
       </section>
 
       {/* Availability for the chosen day */}
@@ -242,6 +208,7 @@ export default function VendorTodayPage() {
         )}
         {rowsState === "ready" && rows.map((row) => {
           const busy = busyService === row.serviceId;
+          const unitsSet = row.inventory.units !== null;
           const canDec = !busy && row.totalCapacity > row.bookedCapacity && row.totalCapacity > 0;
           const canInc = !busy && row.totalCapacity < MAX_UNITS;
           return (
@@ -257,7 +224,7 @@ export default function VendorTodayPage() {
                   {row.reviewStatus.charAt(0) + row.reviewStatus.slice(1).toLowerCase().replace(/_/g, " ")} review
                 </p>
               )}
-              {row.inventory.units === null ? (
+              {row.inventory.units === null && (
                 <div className="mt-3" data-testid="today-set-units">
                   <label htmlFor={`units-${row.serviceId}`} className="text-sm font-medium text-slate-700 block mb-2">
                     Set how many {row.inventory.label} you have
@@ -283,48 +250,51 @@ export default function VendorTodayPage() {
                     </button>
                   </div>
                 </div>
+              )}
+              {unitsSet ? (
+                <p className="text-sm text-slate-600 mt-1">
+                  <span className="font-bold text-slate-900">{row.remaining}</span> of {row.totalCapacity} {row.inventory.label} left
+                  {row.bookedCapacity > 0 ? ` · ${row.bookedCapacity} booked` : ""}
+                </p>
               ) : (
-                <>
-                  <p className="text-sm text-slate-600 mt-1">
-                    <span className="font-bold text-slate-900">{row.remaining}</span> of {row.totalCapacity} {row.inventory.label} left
-                    {row.bookedCapacity > 0 ? ` · ${row.bookedCapacity} booked` : ""}
-                  </p>
-                  <div className="flex items-center justify-between gap-3 mt-3">
-                    <div className="flex items-center gap-2" role="group" aria-label={`Total ${row.inventory.label} for ${row.serviceName}`}>
-                      <button
-                        type="button"
-                        aria-label="One fewer"
-                        onClick={() => update(row, { totalCapacity: row.totalCapacity - 1 })}
-                        disabled={!canDec}
-                        className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-bold text-lg flex items-center justify-center active:scale-95"
-                      >
-                        −
-                      </button>
-                      <span className="min-w-[2rem] text-center text-base font-bold text-slate-900" data-testid="today-total">{row.totalCapacity}</span>
-                      <button
-                        type="button"
-                        aria-label="One more"
-                        onClick={() => update(row, { totalCapacity: row.totalCapacity + 1 })}
-                        disabled={!canInc}
-                        className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-bold text-lg flex items-center justify-center active:scale-95"
-                      >
-                        +
-                      </button>
-                    </div>
+                <p className="text-sm text-slate-600 mt-1">{row.bookedCapacity} {row.inventory.label} booked</p>
+              )}
+              <div className="flex items-center justify-between gap-3 mt-3">
+                {unitsSet ? (
+                  <div className="flex items-center gap-2" role="group" aria-label={`Total ${row.inventory.label} for ${row.serviceName}`}>
                     <button
                       type="button"
-                      onClick={() => update(row, { isOpen: !row.isOpen })}
-                      disabled={busy}
-                      className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold disabled:opacity-50 ${
-                        row.isOpen ? "bg-slate-50 text-slate-700 border border-slate-200" : "bg-emerald-600 text-white"
-                      }`}
+                      aria-label="One fewer"
+                      onClick={() => update(row, { totalCapacity: row.totalCapacity - 1 })}
+                      disabled={!canDec}
+                      className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-bold text-lg flex items-center justify-center active:scale-95"
                     >
-                      {row.isOpen ? "Close day" : "Reopen day"}
+                      −
+                    </button>
+                    <span className="min-w-[2rem] text-center text-base font-bold text-slate-900" data-testid="today-total">{row.totalCapacity}</span>
+                    <button
+                      type="button"
+                      aria-label="One more"
+                      onClick={() => update(row, { totalCapacity: row.totalCapacity + 1 })}
+                      disabled={!canInc}
+                      className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-bold text-lg flex items-center justify-center active:scale-95"
+                    >
+                      +
                     </button>
                   </div>
-                </>
-              )}
-              {row.inventory.units !== null && row.totalCapacity <= row.bookedCapacity && row.bookedCapacity > 0 && (
+                ) : <span />}
+                <button
+                  type="button"
+                  onClick={() => update(row, { isOpen: !row.isOpen })}
+                  disabled={busy}
+                  className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold disabled:opacity-50 ${
+                    row.isOpen ? "bg-slate-50 text-slate-700 border border-slate-200" : "bg-emerald-600 text-white"
+                  }`}
+                >
+                  {row.isOpen ? "Close day" : "Reopen day"}
+                </button>
+              </div>
+              {unitsSet && row.totalCapacity <= row.bookedCapacity && row.bookedCapacity > 0 && (
                 <p className="text-[11px] text-slate-500 mt-2">You cannot go below what is already booked.</p>
               )}
             </div>
