@@ -15,7 +15,7 @@ export const TYPE_LABEL: Record<string, string> = {
   restaurant: 'Food',
   transport: 'Transport',
   adventure: 'Guide / adventure',
-  agency: 'Sells trips',
+  agency: 'Trips / agent',
 };
 
 export type PartnerVendor = {
@@ -36,6 +36,9 @@ export type Partnership = {
   note: string | null;
   iShareRates: boolean;
   theyShareRates: boolean;
+  myRateNote: string | null;
+  theirRateNote: string | null;
+  rateUpdatedAt: string | null;
   createdAt: string;
   startDate: string | null;
   endDate: string | null;
@@ -69,3 +72,32 @@ export const sharePartnerRates = async (id: number, share: boolean): Promise<Par
 
 export const endPartnership = async (id: number): Promise<Partnership> =>
   unwrap(await api.patch(`/partnership/${id}/end`, {}));
+
+export const setMyRateNote = async (id: number, note: string): Promise<Partnership> =>
+  unwrap(await api.patch(`/partnership/${id}/rate`, { note }));
+
+export type PartnerServiceDay = { date: string; total: number; booked: number; remaining: number; isOpen: boolean };
+export type PartnerServiceAvailability = {
+  serviceId: number;
+  name: string;
+  pricingUnit: string;
+  inventory: { units: number | null; label: string };
+  days: PartnerServiceDay[];
+};
+
+export const getPartnerAvailability = async (id: number, from: string, to: string): Promise<PartnerServiceAvailability[]> => {
+  const out = unwrap(await api.get(`/partnership/${id}/availability?from=${from}&to=${to}`, { skipCache: true }));
+  return Array.isArray(out?.services) ? out.services : [];
+};
+
+export type PartnerBookingRequest = {
+  serviceId: number;
+  travelDate: string;
+  endDate?: string;
+  quantity?: number;
+  guestCount: number;
+  note?: string;
+};
+
+export const sendPartnerBookingRequest = async (id: number, body: PartnerBookingRequest): Promise<{ bookingId: number; status: string }> =>
+  unwrap(await api.post(`/partnership/${id}/booking-request`, body));

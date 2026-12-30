@@ -1,0 +1,180 @@
+"use client";
+
+import { useState } from "react";
+import Modal from "@/app/components/atoms/Modal";
+import Input from "@/app/components/atoms/Input";
+import Textarea from "@/app/components/atoms/Textarea";
+import {
+  Partnership,
+  PartnerServiceAvailability,
+  getPartnerAvailability,
+  sendPartnerBookingRequest,
+  setMyRateNote,
+} from "@/services/partnershipService";
+import { toApiUiError } from "@/utils/apiErrors";
+
+const btn = "min-h-[44px] px-4 rounded-xl text-sm font-semibold disabled:opacity-50";
+const today = () => new Date().toLocaleDateString("en-CA");
+const addDays = (ymd: string, n: number) => {
+  const d = new Date(`${ymd}T00:00:00`);
+  d.setDate(d.getDate() + n);
+  return d.toLocaleDateString("en-CA");
+};
+
+/** Rate notes for one active partner: what I offer them, and what they offer me. Plain text, nothing computed. */
+export function RateNotes({ p, onSaved }: { p: Partnership; onSaved: (next: Partnership) => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(p.myRateNote ?? "");
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const save = async () => {
+    setSaving(true);
+    setErr(null);
+    try {
+      onSaved(await setMyRateNote(p.id, text.trim()));
+      setOpen(false);
+    } catch (e) {
+      setErr(toApiUiError(e, "Could not save your rate.").message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 grid gap-2" data-testid="partner-rates">
+      <div className="bg-slate-50 rounded-xl p-2.5">
+        <p className="text-[11px] font-semibold text-slate-600">Your rate for them</p>
+        <p className="text-sm text-slate-800 break-words">{p.myRateNote || "Not set yet"}</p>
+        <button type="button" onClick={() => { setText(p.myRateNote ?? ""); setErr(null); setOpen(true); }} data-testid="rate-edit"
+          className="min-h-[44px] text-sm font-semibold text-emerald-700 underline">{p.myRateNote ? "Edit" : "Add your rate"}</button>
+      </div>
+      <div className="bg-slate-50 rounded-xl p-2.5">
+        <p className="text-[11px] font-semibold text-slate-600">Their rate for you</p>
+        <p className="text-sm text-slate-800 break-words">{p.theirRateNote || "They have not added a rate yet"}</p>
+      </div>
+      <Modal isOpen={open} onClose={() => setOpen(false)}>
+        <div className="max-h-[80vh] overflow-y-auto">
+          <h2 id="modal-title" className="text-lg font-bold text-slate-900 mb-1">Your rate for {p.partner.businessName}</h2>
+          <p className="text-xs text-slate-600 mb-3">Only you and this partner see it. Write it in your own words.</p>
+          <Textarea name="rate-note" label="Rate note" rows={4} value={text} onChange={(e) => setText(e.target.value.slice(0, 300))}
+            hint={`${text.length}/300`} error={err ?? undefined} placeholder="For example: your own price list for their guests" />
+          <div className="mt-4 flex gap-2 justify-end">
+            <button type="button" onClick={() => setOpen(false)} className={`${btn} border border-slate-300 text-slate-700`}>Cancel</button>
+            <button type="button" disabled={saving} onClick={save} data-testid="rate-save" className={`${btn} bg-emerald-700 text-white`}>{saving ? "Saving..." : "Save"}</button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+/** Partner's availability for a date and guests, plus "Send booking request". No fee is shown: none is charged here. */
+export function PartnerBooking({ p }: { p: Partnership }) {
+  const [open, setOpen] = useState(false);
+  const [date, setDate] = useState(today());
+  const [nights, setNights] = useState("1");
+  const [guests, setGuests] = useState("2");
+  const [note, setNote] = useState("");
+  const [rows, setRows] = useState<PartnerServiceAvailability[] | null>(null);
+  const [pick, setPick] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  const guestN = Math.max(1, parseInt(guests, 10) || 1);
+  const nightN = Math.max(1, parseInt(nights, 10) || 1);
+  const endDate = nightN > 1 ? addDays(date, nightN) : undefined;
+  const lastNight = addDays(date, nightN - 1);
+
+  const check = async () => {
+    setBusy(true);
+    setErr(null);
+    setPick(null);
+    try {
+      setRows(await getPartnerAvailability(p.id, date, lastNight));
+    } catch (e) {
+      setErr(toApiUiError(e, "Could not load their availability.").message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const send = async () => {
+    if (pick == null) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await sendPartnerBookingRequest(p.id, { serviceId: pick, travelDate: date, endDate, guestCount: guestN, note: note.trim() || undefined });
+      setDone(true);
+    } catch (e) {
+      setErr(toApiUiError(e, "Could not send the request.").message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const left = (s: PartnerServiceAvailability) => {
+    const days = s.days;
+    if (!days.length || days.some((d) => !d.isOpen)) return 0;
+    return Math.min(...days.map((d) => d.remaining));
+  };
+
+  return (
+    <>
+      <button type="button" onClick={() => { setOpen(true); setDone(false); setRows(null); setErr(null); }} data-testid="partner-book-open"
+        className={`${btn} bg-emerald-700 text-white`}>Check availability</button>
+      <Modal isOpen={open} onClose={() => setOpen(false)}>
+        <div className="max-h-[80vh] overflow-y-auto" data-testid="partner-book">
+          <h2 id="modal-title" className="text-lg font-bold text-slate-900 mb-3 pr-6">Book with {p.partner.businessName}</h2>
+          {done ? (
+            <div role="status">
+              <p className="text-sm text-slate-800">Request sent. {p.partner.businessName} will accept or decline it. You settle the price between you; nothing is charged here.</p>
+              <button type="button" onClick={() => setOpen(false)} className={`${btn} mt-4 bg-emerald-700 text-white`}>Done</button>
+            </div>
+          ) : (
+            <div className="grid gap-3">
+              <Input name="pb-date" label="Date" type="date" value={date} min={today()} onChange={(e) => { setDate(e.target.value); setRows(null); }} />
+              <div className="grid grid-cols-2 gap-3">
+                <Input name="pb-nights" label="Nights (1 for a day trip)" type="number" inputMode="numeric" value={nights} min={1} onChange={(e) => { setNights(e.target.value); setRows(null); }} />
+                <Input name="pb-guests" label="Guests" type="number" inputMode="numeric" value={guests} min={1} onChange={(e) => setGuests(e.target.value)} />
+              </div>
+              <button type="button" disabled={busy || !date} onClick={check} data-testid="partner-check" className={`${btn} border border-emerald-700 text-emerald-800`}>
+                {busy && rows === null ? "Checking..." : "Show what they have"}
+              </button>
+              {rows && rows.length === 0 && <p className="text-sm text-slate-600">They have no services open for booking right now.</p>}
+              {rows && rows.length > 0 && (
+                <ul className="grid gap-2" aria-label="Their services">
+                  {rows.map((s) => {
+                    const n = left(s);
+                    const ok = n >= 1;
+                    return (
+                      <li key={s.serviceId}>
+                        <label className={`flex items-start gap-3 rounded-xl border p-3 min-h-[44px] ${pick === s.serviceId ? "border-emerald-600 bg-emerald-50" : "border-slate-200"} ${ok ? "" : "opacity-60"}`}>
+                          <input type="radio" name="pb-service" disabled={!ok} checked={pick === s.serviceId} onChange={() => setPick(s.serviceId)} className="mt-1" />
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold text-slate-900 break-words">{s.name}</span>
+                            <span className="block text-xs text-slate-600">{ok ? `${n} ${s.inventory.label || "left"} free for these dates` : "Full or closed on these dates"}</span>
+                          </span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {pick != null && (
+                <>
+                  <Textarea name="pb-note" label="Note for them (optional)" rows={2} value={note} onChange={(e) => setNote(e.target.value.slice(0, 500))} />
+                  <button type="button" disabled={busy} onClick={send} data-testid="partner-send" className={`${btn} bg-emerald-700 text-white`}>
+                    {busy ? "Sending..." : "Send booking request"}
+                  </button>
+                </>
+              )}
+              {err && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{err}</p>}
+            </div>
+          )}
+        </div>
+      </Modal>
+    </>
+  );
+}

@@ -7,6 +7,7 @@ import Button from "@/app/components/atoms/Button";
 import Loading from "@/app/components/atoms/Loading";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { useNotification } from "@/contexts/NotificationContext";
+import { partnerSourceLabel } from "@/utils/partnerBooking";
 import { getVendorItems, respondToBookingItem } from "@/services/bookingService";
 import { getMyAvailability, setDayAvailability, setServiceInventory, type ServiceDayAvailability } from "@/services/availabilityService";
 import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, formatInr, stageOf } from "@/utils/vendorStage";
@@ -172,7 +173,7 @@ export default function VendorTodayPage() {
               </div>
               <h3 className="text-base font-bold text-slate-900 break-words">{item.service?.name || "Service"}</h3>
               <p className="text-xs text-slate-500 mt-1">
-                {guestName} · {item.booking?.guestCount} guest{item.booking?.guestCount === 1 ? "" : "s"} · {item.booking?.travelDate ? new Date(item.booking.travelDate).toLocaleDateString("en-IN") : "—"}
+                {partnerSourceLabel(item.booking) ?? guestName} · {item.booking?.guestCount} guest{item.booking?.guestCount === 1 ? "" : "s"} · {item.booking?.travelDate ? new Date(item.booking.travelDate).toLocaleDateString("en-IN") : "—"}
               </p>
               <div className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-slate-50">
                 <div className="min-w-0">
