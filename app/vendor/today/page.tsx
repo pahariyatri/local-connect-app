@@ -8,7 +8,7 @@ import Loading from "@/app/components/atoms/Loading";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { useNotification } from "@/contexts/NotificationContext";
 import { getVendorItems, respondToBookingItem } from "@/services/bookingService";
-import { getMyAvailability, setDayAvailability, type ServiceDayAvailability } from "@/services/availabilityService";
+import { getMyAvailability, setDayAvailability, setServiceInventory, type ServiceDayAvailability } from "@/services/availabilityService";
 import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, formatInr, stageOf } from "@/utils/vendorStage";
 import { toLocalDateString } from "@/lib/travelDate";
 
@@ -46,6 +46,7 @@ export default function VendorTodayPage() {
   const [rows, setRows] = useState<ServiceDayAvailability[]>([]);
   const [rowsState, setRowsState] = useState<"loading" | "error" | "ready">("loading");
   const [busyService, setBusyService] = useState<number | null>(null);
+  const [unitDrafts, setUnitDrafts] = useState<Record<number, string>>({});
 
   const loadItems = useCallback(async () => {
     if (!vendorId) return;
@@ -92,6 +93,23 @@ export default function VendorTodayPage() {
       setRows((prev) => prev.map((r) => (r.serviceId === row.serviceId ? { ...r, ...day, date: r.date } : r)));
     } catch (err: any) {
       showNotification(err?.message || "Could not update this day. Please try again.", "error");
+    } finally {
+      setBusyService(null);
+    }
+  };
+
+  const saveUnits = async (row: ServiceDayAvailability) => {
+    const n = Number(unitDrafts[row.serviceId]);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_UNITS) {
+      showNotification(`Enter a whole number from 1 to ${MAX_UNITS}`, "error");
+      return;
+    }
+    setBusyService(row.serviceId);
+    try {
+      await setServiceInventory(row.serviceId, n);
+      await loadRows();
+    } catch (err: any) {
+      showNotification(err?.message || "Could not save. Please try again.", "error");
     } finally {
       setBusyService(null);
     }
@@ -234,44 +252,79 @@ export default function VendorTodayPage() {
                   {row.isOpen ? "Open" : "Closed"}
                 </span>
               </div>
-              <p className="text-sm text-slate-600 mt-1">
-                <span className="font-bold text-slate-900">{row.remaining}</span> of {row.totalCapacity} {row.unitLabel} left
-                {row.bookedCapacity > 0 ? ` · ${row.bookedCapacity} booked` : ""}
-              </p>
-              <div className="flex items-center justify-between gap-3 mt-3">
-                <div className="flex items-center gap-2" role="group" aria-label={`Total ${row.unitLabel} for ${row.serviceName}`}>
-                  <button
-                    type="button"
-                    aria-label="One fewer"
-                    onClick={() => update(row, { totalCapacity: row.totalCapacity - 1 })}
-                    disabled={!canDec}
-                    className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-bold text-lg flex items-center justify-center active:scale-95"
-                  >
-                    −
-                  </button>
-                  <span className="min-w-[2rem] text-center text-base font-bold text-slate-900" data-testid="today-total">{row.totalCapacity}</span>
-                  <button
-                    type="button"
-                    aria-label="One more"
-                    onClick={() => update(row, { totalCapacity: row.totalCapacity + 1 })}
-                    disabled={!canInc}
-                    className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-bold text-lg flex items-center justify-center active:scale-95"
-                  >
-                    +
-                  </button>
+              {row.reviewStatus && row.reviewStatus !== "APPROVED" && (
+                <p className="text-xs font-semibold text-amber-700 mt-1" data-testid="today-review-status">
+                  {row.reviewStatus.charAt(0) + row.reviewStatus.slice(1).toLowerCase().replace(/_/g, " ")} review
+                </p>
+              )}
+              {row.inventory.units === null ? (
+                <div className="mt-3" data-testid="today-set-units">
+                  <label htmlFor={`units-${row.serviceId}`} className="text-sm font-medium text-slate-700 block mb-2">
+                    Set how many {row.inventory.label} you have
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id={`units-${row.serviceId}`}
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={MAX_UNITS}
+                      value={unitDrafts[row.serviceId] ?? ""}
+                      onChange={(e) => setUnitDrafts((d) => ({ ...d, [row.serviceId]: e.target.value }))}
+                      className="min-h-[44px] w-24 px-3 rounded-xl border border-slate-200 text-base font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => saveUnits(row)}
+                      disabled={busy || !unitDrafts[row.serviceId]}
+                      className="min-h-[44px] px-5 rounded-xl bg-emerald-600 text-white text-xs font-semibold disabled:opacity-50"
+                    >
+                      {busy ? "..." : "Save"}
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => update(row, { isOpen: !row.isOpen })}
-                  disabled={busy}
-                  className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold disabled:opacity-50 ${
-                    row.isOpen ? "bg-slate-50 text-slate-700 border border-slate-200" : "bg-emerald-600 text-white"
-                  }`}
-                >
-                  {row.isOpen ? "Close day" : "Reopen day"}
-                </button>
-              </div>
-              {row.totalCapacity <= row.bookedCapacity && row.bookedCapacity > 0 && (
+              ) : (
+                <>
+                  <p className="text-sm text-slate-600 mt-1">
+                    <span className="font-bold text-slate-900">{row.remaining}</span> of {row.totalCapacity} {row.inventory.label} left
+                    {row.bookedCapacity > 0 ? ` · ${row.bookedCapacity} booked` : ""}
+                  </p>
+                  <div className="flex items-center justify-between gap-3 mt-3">
+                    <div className="flex items-center gap-2" role="group" aria-label={`Total ${row.inventory.label} for ${row.serviceName}`}>
+                      <button
+                        type="button"
+                        aria-label="One fewer"
+                        onClick={() => update(row, { totalCapacity: row.totalCapacity - 1 })}
+                        disabled={!canDec}
+                        className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-bold text-lg flex items-center justify-center active:scale-95"
+                      >
+                        −
+                      </button>
+                      <span className="min-w-[2rem] text-center text-base font-bold text-slate-900" data-testid="today-total">{row.totalCapacity}</span>
+                      <button
+                        type="button"
+                        aria-label="One more"
+                        onClick={() => update(row, { totalCapacity: row.totalCapacity + 1 })}
+                        disabled={!canInc}
+                        className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-bold text-lg flex items-center justify-center active:scale-95"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => update(row, { isOpen: !row.isOpen })}
+                      disabled={busy}
+                      className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold disabled:opacity-50 ${
+                        row.isOpen ? "bg-slate-50 text-slate-700 border border-slate-200" : "bg-emerald-600 text-white"
+                      }`}
+                    >
+                      {row.isOpen ? "Close day" : "Reopen day"}
+                    </button>
+                  </div>
+                </>
+              )}
+              {row.inventory.units !== null && row.totalCapacity <= row.bookedCapacity && row.bookedCapacity > 0 && (
                 <p className="text-[11px] text-slate-500 mt-2">You cannot go below what is already booked.</p>
               )}
             </div>

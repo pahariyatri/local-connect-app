@@ -28,7 +28,7 @@ export default function VendorDashboardPage() {
   const { dict } = useLocalizationContext();
   const { user } = useAuth();
   // "Welcome back" only once this vendor actually has services or bookings.
-  const [hasActivity, setHasActivity] = useState(false);
+  const [hasActivity, setHasActivity] = useState<boolean | null>(null);
 
   if (!dict) return <div className="min-h-screen bg-slate-50" />;
   const res = dict.page.vendor_dashboard;
@@ -46,7 +46,7 @@ export default function VendorDashboardPage() {
         {/* Hub Header */}
         <header className="mb-6 sm:mb-8 animate-in fade-in slide-in-from-bottom-5 duration-700">
             <Typography variant="h1" className="text-2xl sm:text-3xl font-bold text-slate-900 leading-tight">
-                {greeting}
+                {hasActivity === null ? <span className="invisible">Welcome</span> : greeting}
             </Typography>
             <p className="text-slate-500 text-sm mt-1">Here&apos;s your business summary</p>
         </header>

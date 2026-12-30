@@ -6,19 +6,6 @@ import { api } from "@/lib/apiClient";
  * functions below so a rename on the API side is a one-place change.
  */
 
-export interface ServiceDayAvailability {
-  serviceId: number;
-  serviceName: string;
-  pricingUnit: string | null;
-  date: string;
-  totalCapacity: number;
-  bookedCapacity: number;
-  remaining: number;
-  isOpen: boolean;
-  /** What one unit is called for this service, e.g. "rooms", "seats". */
-  unitLabel: string;
-}
-
 export interface DayAvailability {
   date: string;
   totalCapacity: number;
@@ -28,40 +15,62 @@ export interface DayAvailability {
 }
 
 export interface ServiceInventory {
-  units: number;
+  /** null = the vendor has not said how many units they have yet. */
+  units: number | null;
   label: string;
 }
 
-const unwrap = (raw: any) => raw?.data ?? raw;
-const num = (v: any, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+export interface ServiceDayAvailability extends DayAvailability {
+  serviceId: number;
+  serviceName: string;
+  pricingUnit: string | null;
+  reviewStatus: string;
+  isAvailable: boolean;
+  inventory: ServiceInventory;
+}
 
-const mapDay = (r: any): DayAvailability => ({
-  date: String(r?.date ?? "").slice(0, 10),
-  totalCapacity: num(r?.totalCapacity),
-  bookedCapacity: num(r?.bookedCapacity),
-  remaining: num(r?.remaining, Math.max(0, num(r?.totalCapacity) - num(r?.bookedCapacity))),
-  isOpen: r?.isOpen !== false,
+const unwrap = (raw: any) => raw?.data ?? raw;
+const num = (v: any, d = 0) => (v != null && Number.isFinite(Number(v)) ? Number(v) : d);
+
+// Wire fields: total / booked / remaining / isOpen.
+const mapDay = (r: any, fallbackDate = ""): DayAvailability => {
+  const total = num(r?.total);
+  const booked = num(r?.booked);
+  return {
+    date: String(r?.date ?? fallbackDate).slice(0, 10),
+    totalCapacity: total,
+    bookedCapacity: booked,
+    remaining: num(r?.remaining, Math.max(0, total - booked)),
+    isOpen: r?.isOpen !== false,
+  };
+};
+
+const mapInventory = (r: any): ServiceInventory => ({
+  units: r?.units == null ? null : num(r.units),
+  label: String(r?.label ?? "units"),
 });
 
-const mapMine = (r: any): ServiceDayAvailability => ({
-  ...mapDay(r),
+const mapMine = (r: any, date: string): ServiceDayAvailability => ({
+  ...mapDay(r, date),
   serviceId: num(r?.serviceId),
-  serviceName: String(r?.serviceName ?? "Service"),
+  serviceName: String(r?.name ?? "Service"),
   pricingUnit: r?.pricingUnit ?? null,
-  unitLabel: String(r?.unitLabel ?? "units"),
+  reviewStatus: String(r?.reviewStatus ?? ""),
+  isAvailable: r?.isAvailable !== false,
+  inventory: mapInventory(r?.inventory),
 });
 
 /** Every one of the signed-in vendor's own services, for one date. */
 export const getMyAvailability = async (date: string): Promise<ServiceDayAvailability[]> => {
   const raw = unwrap(await api.get(`/availability/mine?date=${encodeURIComponent(date)}`, { skipCache: true }));
-  return Array.isArray(raw) ? raw.map(mapMine) : [];
+  return Array.isArray(raw?.services) ? raw.services.map((r: any) => mapMine(r, raw.date ?? date)) : [];
 };
 
-/** One service across a date range (inclusive, YYYY-MM-DD). */
+/** One service across a date range (inclusive, YYYY-MM-DD, max 62 days). */
 export const getServiceAvailability = async (serviceId: number | string, from: string, to: string): Promise<DayAvailability[]> => {
   const qs = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
   const raw = unwrap(await api.get(`/service/${serviceId}/availability?${qs}`, { skipCache: true }));
-  return Array.isArray(raw) ? raw.map(mapDay) : [];
+  return Array.isArray(raw?.days) ? raw.days.map((d: any) => mapDay(d)) : [];
 };
 
 /** Set the total units and/or open/closed state for one day. */
@@ -70,11 +79,15 @@ export const setDayAvailability = async (
   date: string,
   body: { totalCapacity?: number; isOpen?: boolean },
 ): Promise<DayAvailability> => {
-  return mapDay(unwrap(await api.put(`/service/${serviceId}/availability/${date}`, body)));
+  return mapDay(unwrap(await api.put(`/service/${serviceId}/availability/${date}`, body)), date);
 };
 
-/** Set the default number of units a service has (used for days with no override). */
-export const setServiceInventory = async (serviceId: number | string, units: number): Promise<ServiceInventory> => {
-  const r = unwrap(await api.put(`/service/${serviceId}/inventory`, { units }));
-  return { units: num(r?.units, units), label: String(r?.label ?? "") };
+/** Set how many units a service has (the default for days without an override). */
+export const setServiceInventory = async (
+  serviceId: number | string,
+  units: number,
+  label?: string,
+): Promise<ServiceInventory> => {
+  const r = unwrap(await api.put(`/service/${serviceId}/inventory`, label ? { units, label } : { units }));
+  return mapInventory(r?.inventory ?? r);
 };

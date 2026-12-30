@@ -64,7 +64,7 @@ export default function VendorDashboardOverview({ dict, onLoaded }: VendorDashbo
           try { window.localStorage.setItem("vendorId", id as string); } catch { /* non-fatal */ }
         }
       }
-      if (!id) { setState("ready"); return; } // genuinely no vendor for this user
+      if (!id) { onLoaded?.(false); setState("ready"); return; } // genuinely no vendor for this user
 
       const [bookingsResult, services] = await Promise.all([
         getVendorBookings(id, { limit: 50 }),
@@ -81,6 +81,7 @@ export default function VendorDashboardOverview({ dict, onLoaded }: VendorDashbo
       onLoaded?.(bookingsResult.total > 0 || (Array.isArray(services) && services.length > 0));
       setState("ready");
     } catch {
+      onLoaded?.(false);
       setState("error");
     }
     // Runs once on mount and again only if a fallback lookup resolves a new
