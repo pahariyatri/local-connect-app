@@ -8,6 +8,7 @@ import { toAuthUiError } from '@/utils/authErrors';
 import Form from '../../components/molecules/Form';
 import Button from '../../components/atoms/Button';
 import AuthShell from '../components/AuthShell';
+import { useAuth } from '@/contexts/AuthContext';
 
 const OTP_LENGTH = 6;
 const DEFAULT_RESEND_COOLDOWN = 45; // backend-enforced; the visible timer is UX only
@@ -18,6 +19,7 @@ const maskPhone = (p: string) => (p.length > 4 ? '•'.repeat(p.length - 4) + p.
 function VerifyOtpPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { user: signedInUser, refreshUser } = useAuth();
 
   const [phone] = useState(() => recallAuthPhone(searchParams.get('phone')));
   const purpose = searchParams.get('purpose') === 'forgot' ? 'forgot' : 'registration';
@@ -74,6 +76,19 @@ function VerifyOtpPageContent() {
         setSuccess('Verified! Create your PIN...');
         router.push(`/auth/pin?mode=signup&ticket=${encodeURIComponent(result.setupTicket)}${redirectSuffix}`);
       } else {
+        // Already signed in (e.g. a vendor verifying their phone from onboarding):
+        // the session exists, so asking for the PIN again is a duplicate step.
+        // Only skip it when the server now reports the phone as verified and the
+        // target is a same-site path; otherwise fall through to PIN login.
+        const safeTarget = redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : null;
+        if (signedInUser && safeTarget) {
+          const refreshed = await refreshUser();
+          if (refreshed?.phoneVerified) {
+            setSuccess('Verified!');
+            router.replace(safeTarget);
+            return;
+          }
+        }
         // Existing account — phone ownership proven, continue with PIN login.
         setSuccess('Verified! Sign in with your PIN...');
         { rememberAuthPhone(phone); router.push(`/auth/pin?mode=login${redirectSuffix}`); }
