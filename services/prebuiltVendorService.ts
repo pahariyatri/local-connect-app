@@ -3,9 +3,14 @@ import { api } from '@/lib/apiClient';
 /** Pre-built vendor profiles + claim links (local-connect-api src/feature/prebuilt-vendor). */
 const unwrap = (raw: any) => (raw && typeof raw === 'object' && 'data' in raw ? raw.data : raw);
 
-export const adminListPrebuiltVendors = async (): Promise<any[]> => {
-  const out = unwrap(await api.get('/admin/prebuilt-vendors', { skipCache: true }));
-  return Array.isArray(out) ? out : [];
+export type PrebuiltPage = { data: any[]; total: number; page: number; limit: number; pages: number };
+
+export const adminListPrebuiltVendors = async (params: { page?: number; limit?: number; q?: string } = {}): Promise<PrebuiltPage> => {
+  const qs = new URLSearchParams({ page: String(params.page ?? 1), limit: String(params.limit ?? 20) });
+  if (params.q?.trim()) qs.set('q', params.q.trim());
+  const out = unwrap(await api.get(`/admin/prebuilt-vendors?${qs.toString()}`, { skipCache: true }));
+  const rows = Array.isArray(out?.data) ? out.data : Array.isArray(out) ? out : [];
+  return { data: rows, total: Number(out?.total ?? rows.length), page: Number(out?.page ?? 1), limit: Number(out?.limit ?? 20), pages: Number(out?.pages ?? 1) };
 };
 
 export const adminCreateClaimLink = async (vendorId: string, phone: string): Promise<{ url: string; expiresInDays: number; phoneLast4: string }> =>

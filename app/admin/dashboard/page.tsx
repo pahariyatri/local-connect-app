@@ -1,12 +1,14 @@
 "use client";
 
-import { api } from "@/lib/apiClient";
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Typography from "../../components/atoms/Typography";
 import Button from "../../components/atoms/Button";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import AdminServiceRequests from "./AdminServiceRequests";
 import AdminPrebuiltVendors from "./AdminPrebuiltVendors";
+import AdminBookings from "./AdminBookings";
+import AdminVendorReview, { RejectReasonModal, SERVICE_REJECT_REASONS, VENDOR_REJECT_REASONS } from "./AdminVendorReview";
+import Checkbox from "../../components/atoms/Checkbox";
 import MetricsCard from "../../components/organisms/MetricsCard";
 import {
     getAdminVendors,
@@ -18,7 +20,6 @@ import {
     rejectService,
     bulkApproveServices,
     getDashboard,
-    getAdminBookings,
     getConversionFunnel,
     getTrafficSources,
     getDeviceBreakdown,
@@ -52,13 +53,14 @@ type Dashboard = {
     traffic: { todaySessions: number; monthlySessions: number };
 };
 
-const ADMIN_TABS: Tab[] = ["overview", "vendors", "prebuilt", "requests", "payouts", "growth", "campaigns", "supply_demand", "referrals"];
+// growth, campaigns, supply_demand and referrals are hidden for now (code kept below).
+const ADMIN_TABS: Tab[] = ["overview", "vendors", "prebuilt", "requests", "payouts"];
 const TAB_LABEL: Record<Tab, string> = {
     overview: "Overview",
     vendors: "Vendor & service queue",
     prebuilt: "Pre-built vendors",
     requests: "Service requests",
-    payouts: "Payouts & settlements",
+    payouts: "Bookings",
     growth: "Growth & funnels",
     campaigns: "Campaigns",
     supply_demand: "Supply vs demand",
@@ -100,12 +102,14 @@ function AdminDashboard() {
     const [menuOpen, setMenuOpen] = useState(false);
     const [vendors, setVendors] = useState<Vendor[]>([]);
     const [dashboard, setDashboard] = useState<Dashboard | null>(null);
-    const [adminBookings, setAdminBookings] = useState<any[]>([]);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [approvingId, setApprovingId] = useState<string | null>(null);
     const [pendingServices, setPendingServices] = useState<PendingService[]>([]);
     const [serviceActionId, setServiceActionId] = useState<number | null>(null);
     const [isBulkApproving, setIsBulkApproving] = useState(false);
+    const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>([]);
+    const [reviewVendor, setReviewVendor] = useState<Vendor | null>(null);
+    const [rejectTarget, setRejectTarget] = useState<{ kind: "vendor" | "service"; id: string | number; name: string } | null>(null);
     const [vendorFilter, setVendorFilter] = useState<"all" | "pending">("pending");
 
     // Analytics state
@@ -141,19 +145,14 @@ function AdminDashboard() {
 
     const loadOverview = useCallback(async () => {
         try {
-            const [vendorResult, dashboardResult, pendingServicesResult, bookingsResult] = await Promise.all([
+            const [vendorResult, dashboardResult, pendingServicesResult] = await Promise.all([
                 getAdminVendors(1, 100),
                 getDashboard(),
                 getPendingServices(),
-                getAdminBookings(undefined, 1, 50),
             ]);
             setVendors(Array.isArray(vendorResult?.data) ? vendorResult.data : []);
             setDashboard(dashboardResult?.data || dashboardResult);
             setPendingServices(Array.isArray(pendingServicesResult) ? pendingServicesResult : []);
-            // /admin/bookings is paged: { data: { data: [...], total, ... } } (or already unwrapped).
-            const bk: any = bookingsResult;
-            const rows = [bk?.data?.data, bk?.data, bk].find((x) => Array.isArray(x));
-            setAdminBookings(rows ?? []);
         } catch (err) {
             setErrorMessage(toApiUiError(err, "We could not load the dashboard.").message);
         }
@@ -217,6 +216,7 @@ function AdminDashboard() {
         try {
             await verifyVendor(vendorId);
             setVendors((prev) => prev.map((v) => (v.id === vendorId ? { ...v, isVerified: true } : v)));
+            setReviewVendor(null);
             if (dashboard) {
                 setDashboard({
                     ...dashboard,
@@ -234,12 +234,11 @@ function AdminDashboard() {
         }
     };
 
-    const handleReject = async (vendorId: string, businessName: string) => {
-        if (!window.confirm(`Reject "${businessName}"? This vendor will stay unverified and won't appear anywhere public-facing.`)) return;
+    const handleReject = async (vendorId: string, reason: string) => {
         setApprovingId(vendorId);
         try {
-            await rejectVendor(vendorId);
-            setVendors((prev) => prev.map((v) => (v.id === vendorId ? { ...v, isVerified: false } : v)));
+            await rejectVendor(vendorId, reason);
+            setVendors((prev) => prev.map((v) => (v.id === vendorId ? { ...v, isVerified: false, verificationStatus: "REJECTED" } : v)));
             if (dashboard) {
                 setDashboard({
                     ...dashboard,
@@ -249,6 +248,8 @@ function AdminDashboard() {
                     },
                 });
             }
+            setRejectTarget(null);
+            setReviewVendor(null);
         } catch (err) {
             setErrorMessage(toApiUiError(err, "We could not reject this vendor.").message);
         } finally {
@@ -280,6 +281,7 @@ function AdminDashboard() {
         try {
             await approveService(serviceId);
             setPendingServices((prev) => prev.filter((s) => s.id !== serviceId));
+            setSelectedServiceIds((prev) => prev.filter((id) => id !== serviceId));
         } catch (err) {
             setErrorMessage(toApiUiError(err, "We could not approve this service.").message);
         } finally {
@@ -287,11 +289,13 @@ function AdminDashboard() {
         }
     };
 
-    const handleRejectService = async (serviceId: number) => {
+    const handleRejectService = async (serviceId: number, reason: string) => {
         setServiceActionId(serviceId);
         try {
-            await rejectService(serviceId);
+            await rejectService(serviceId, reason);
             setPendingServices((prev) => prev.filter((s) => s.id !== serviceId));
+            setSelectedServiceIds((prev) => prev.filter((id) => id !== serviceId));
+            setRejectTarget(null);
         } catch (err) {
             setErrorMessage(toApiUiError(err, "We could not reject this service.").message);
         } finally {
@@ -302,8 +306,10 @@ function AdminDashboard() {
     const handleBulkApproveServices = async () => {
         setIsBulkApproving(true);
         try {
-            await bulkApproveServices();
-            setPendingServices([]);
+            const ids = selectedServiceIds;
+            await bulkApproveServices(ids);
+            setPendingServices((prev) => prev.filter((s) => !ids.includes(s.id)));
+            setSelectedServiceIds([]);
             setShowBulkConfirmModal(false);
             const dash = await getDashboard();
             setDashboard(dash?.data || dash);
@@ -343,19 +349,6 @@ function AdminDashboard() {
             setRoiReport(roiRes?.data || roiRes || []);
         } catch (err) {
             setErrorMessage(toApiUiError(err, "Failed to create campaign").message);
-        }
-    };
-
-    const [notifPanel, setNotifPanel] = useState<{ bookingId: number; items: any[] | null } | null>(null);
-    const openBookingNotifications = async (bookingId: number) => {
-        setNotifPanel({ bookingId, items: null });
-        try {
-            const raw: any = await api.get(`/notifications/admin/all?bookingId=${bookingId}`, { skipCache: true });
-            const list = raw?.data ?? raw;
-            setNotifPanel({ bookingId, items: Array.isArray(list) ? list : [] });
-        } catch (err) {
-            setNotifPanel({ bookingId, items: [] });
-            setErrorMessage(toApiUiError(err, "Could not load notifications.").message);
         }
     };
 
@@ -424,14 +417,14 @@ function AdminDashboard() {
                             {TAB_LABEL[activeTab]}
                         </Typography>
                     </div>
-                    <div className="flex gap-2">
+                    {ADMIN_TABS.includes("campaigns") && <div className="flex gap-2">
                         <Button
                             onClick={() => setShowCampaignModal(true)}
                             className="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 px-5 rounded-xl text-sm shadow-sm"
                         >
                             + Create campaign
                         </Button>
-                    </div>
+                    </div>}
                 </header>
 
                 {errorMessage && (
@@ -465,6 +458,7 @@ function AdminDashboard() {
                 {/* Tab Content */}
                 {activeTab === "requests" && <AdminServiceRequests />}
                 {activeTab === "prebuilt" && <AdminPrebuiltVendors />}
+                {activeTab === "payouts" && <AdminBookings />}
                 {activeTab === "overview" && (
                     <div className="space-y-8">
                         {/* High Priority Metric Cards */}
@@ -501,15 +495,22 @@ function AdminDashboard() {
                                     <p className="text-xs text-slate-600 mt-0.5">Services awaiting moderation to appear in public traveler search</p>
                                 </div>
                                 {pendingServices.length > 0 && (
-                                    <Button
-                                        type="button"
-                                        onClick={() => setShowBulkConfirmModal(true)}
-                                        disabled={isBulkApproving}
-                                        className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-4 rounded-xl text-xs disabled:opacity-50 transition-all flex items-center gap-1.5 shadow-md shadow-emerald-700/10"
-                                    >
-                                        <span>⚡</span>
-                                        {isBulkApproving ? "Approving All..." : `Bulk Approve All (${pendingServices.length})`}
-                                    </Button>
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <Checkbox
+                                            label="Select all"
+                                            name="select-all-services"
+                                            checked={selectedServiceIds.length === pendingServices.length}
+                                            onChange={(e) => setSelectedServiceIds(e.target.checked ? pendingServices.map((s) => s.id) : [])}
+                                        />
+                                        <Button
+                                            type="button"
+                                            onClick={() => setShowBulkConfirmModal(true)}
+                                            disabled={isBulkApproving || selectedServiceIds.length === 0}
+                                            className="min-h-[44px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-4 rounded-xl text-xs disabled:opacity-50 transition-all flex items-center gap-1.5 shadow-md shadow-emerald-700/10"
+                                        >
+                                            {isBulkApproving ? "Approving…" : `Approve selected (${selectedServiceIds.length})`}
+                                        </Button>
+                                    </div>
                                 )}
                             </div>
 
@@ -518,64 +519,47 @@ function AdminDashboard() {
                                     <p className="text-sm text-slate-500 font-medium">All services have been reviewed and approved!</p>
                                 </div>
                             ) : (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-left text-xs border-collapse">
-                                        <thead>
-                                            <tr className="border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
-                                                <th className="px-4 pb-3">Vendor</th>
-                                                <th className="px-4 pb-3">Service Name</th>
-                                                <th className="px-4 pb-3">Description</th>
-                                                <th className="px-4 pb-3">Base Price</th>
-                                                <th className="px-4 pb-3">Preview</th>
-                                                <th className="px-4 pb-3 text-right">Actions</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {pendingServices.map((service) => (
-                                                <tr key={service.id} className="border-b border-slate-200 text-slate-700 align-middle">
-                                                    <td className="px-4 py-3.5 font-semibold text-slate-900 whitespace-nowrap">
-                                                        {service.vendor?.businessName || "—"}
-                                                    </td>
-                                                    <td className="px-4 py-3.5 font-semibold text-emerald-800 whitespace-nowrap">
-                                                        {service.name}
-                                                    </td>
-                                                    <td className="px-4 py-3.5 text-slate-600 max-w-xs truncate">
-                                                        {service.description || "No description"}
-                                                    </td>
-                                                    <td className="px-4 py-3.5 font-bold text-emerald-700 whitespace-nowrap">
-                                                        {service.prices?.[0]?.price != null ? `₹${service.prices[0].price}` : "—"}
-                                                    </td>
-                                                    <td className="px-4 py-3.5">
-                                                        {service.thumbnail ? (
-                                                            // eslint-disable-next-line @next/next/no-img-element
-                                                            <img src={service.thumbnail} alt={service.name} className="w-14 h-10 object-cover rounded-lg border border-slate-200" />
-                                                        ) : (
-                                                            <span className="text-[10px] bg-slate-50 px-2 py-1 rounded text-slate-500 font-mono">NO IMAGE</span>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                                                        <div className="flex gap-2 justify-end">
-                                                            <Button
-                                                                onClick={() => handleApproveService(service.id)}
-                                                                disabled={serviceActionId === service.id}
-                                                                className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50"
-                                                            >
-                                                                {serviceActionId === service.id ? "…" : "Approve"}
-                                                            </Button>
-                                                            <Button
-                                                                onClick={() => handleRejectService(service.id)}
-                                                                disabled={serviceActionId === service.id}
-                                                                className="h-8 px-3 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold disabled:opacity-50"
-                                                            >
-                                                                {serviceActionId === service.id ? "…" : "Reject"}
-                                                            </Button>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
+                                <ul className="space-y-3" data-testid="admin-pending-services">
+                                    {pendingServices.map((service) => (
+                                        <li key={service.id} className="rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center gap-3">
+                                            <Checkbox
+                                                label=""
+                                                name={`select-service-${service.id}`}
+                                                checked={selectedServiceIds.includes(service.id)}
+                                                onChange={(e) => setSelectedServiceIds((prev) => (e.target.checked ? [...prev, service.id] : prev.filter((id) => id !== service.id)))}
+                                            />
+                                            {service.thumbnail ? (
+                                                // eslint-disable-next-line @next/next/no-img-element
+                                                <img src={service.thumbnail} alt={service.name} className="w-14 h-10 object-cover rounded-lg border border-slate-200" />
+                                            ) : (
+                                                <span className="text-[10px] bg-slate-50 px-2 py-1 rounded text-slate-500 font-mono">NO IMAGE</span>
+                                            )}
+                                            <div className="min-w-0 flex-1 basis-40">
+                                                <p className="font-semibold text-emerald-800 text-sm">{service.name}</p>
+                                                <p className="text-xs text-slate-600">
+                                                    {service.vendor?.businessName || "—"} · {service.prices?.[0]?.price != null ? `₹${service.prices[0].price}` : "no price"}
+                                                </p>
+                                                {service.description && <p className="text-xs text-slate-500 line-clamp-2">{service.description}</p>}
+                                            </div>
+                                            <div className="flex gap-2">
+                                                <Button
+                                                    onClick={() => handleApproveService(service.id)}
+                                                    disabled={serviceActionId === service.id}
+                                                    className="min-h-[44px] px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50"
+                                                >
+                                                    {serviceActionId === service.id ? "…" : "Approve"}
+                                                </Button>
+                                                <Button
+                                                    onClick={() => setRejectTarget({ kind: "service", id: service.id, name: service.name })}
+                                                    disabled={serviceActionId === service.id}
+                                                    className="min-h-[44px] px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold disabled:opacity-50"
+                                                >
+                                                    Reject
+                                                </Button>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
                             )}
                         </section>
 
@@ -595,29 +579,19 @@ function AdminDashboard() {
                                 ) : (
                                     <div className="space-y-3 max-h-[350px] overflow-y-auto pr-1">
                                         {pendingVendorsList.slice(0, 5).map((vendor) => (
-                                            <div key={vendor.id} className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex justify-between items-center">
-                                                <div>
+                                            <div key={vendor.id} className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex flex-wrap justify-between items-center gap-3">
+                                                <div className="min-w-0">
                                                     <h4 className="font-bold text-slate-800 text-sm">{vendor.businessName}</h4>
                                                     <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wide mt-0.5">
                                                         Applied {new Date(vendor.createdAt).toLocaleDateString()}
                                                     </p>
                                                 </div>
-                                                <div className="flex gap-1.5 shrink-0">
-                                                    <Button
-                                                        onClick={() => handleApprove(vendor.id)}
-                                                        disabled={approvingId === vendor.id}
-                                                        className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50"
-                                                    >
-                                                        {approvingId === vendor.id ? "…" : "Verify"}
-                                                    </Button>
-                                                    <Button
-                                                        onClick={() => handleReject(vendor.id, vendor.businessName)}
-                                                        disabled={approvingId === vendor.id}
-                                                        className="h-8 px-3 rounded-lg bg-slate-100 hover:bg-rose-50 text-rose-700 text-xs font-bold disabled:opacity-50 border border-slate-300"
-                                                    >
-                                                        Reject
-                                                    </Button>
-                                                </div>
+                                                <Button
+                                                    onClick={() => setReviewVendor(vendor)}
+                                                    className="min-h-[44px] px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                                                >
+                                                    Review
+                                                </Button>
                                             </div>
                                         ))}
                                     </div>
@@ -692,179 +666,41 @@ function AdminDashboard() {
                                     <p className="text-sm text-slate-500 font-medium">No vendors found for this filter.</p>
                                 </div>
                             ) : (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-left text-xs border-collapse">
-                                        <thead>
-                                            <tr className="border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
-                                                <th className="px-4 pb-3">Business Name</th>
-                                                <th className="px-4 pb-3">Category / Type</th>
-                                                <th className="px-4 pb-3">Registered Date</th>
-                                                <th className="px-4 pb-3">Verification Status</th>
-                                                <th className="px-4 pb-3 text-right">Actions</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {displayedVendors.map((vendor) => (
-                                                <tr key={vendor.id} className="border-b border-slate-200 text-slate-700 align-middle">
-                                                    <td className="px-4 py-3.5 font-bold text-slate-900 whitespace-nowrap">
-                                                        {vendor.businessName}
-                                                    </td>
-                                                    <td className="px-4 py-3.5 text-slate-600 uppercase tracking-wider text-[10px]">
-                                                        {vendor.type || "Local Partner"}
-                                                    </td>
-                                                    <td className="px-4 py-3.5 text-slate-600">
-                                                        {new Date(vendor.createdAt).toLocaleDateString()}
-                                                    </td>
-                                                    <td className="px-4 py-3.5">
-                                                        {vendor.isVerified ? (
-                                                            <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                                Verified
-                                                            </span>
-                                                        ) : (
-                                                            <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase bg-amber-50 text-amber-700 border border-amber-200">
-                                                                Unverified
-                                                            </span>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                                                        <div className="flex gap-1.5 justify-end">
-                                                            {!vendor.isVerified ? (
-                                                                <>
-                                                                    <Button
-                                                                        onClick={() => handleApprove(vendor.id)}
-                                                                        disabled={approvingId === vendor.id}
-                                                                        className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50"
-                                                                    >
-                                                                        {approvingId === vendor.id ? "…" : "Verify Vendor"}
-                                                                    </Button>
-                                                                    <Button
-                                                                        onClick={() => handleReject(vendor.id, vendor.businessName)}
-                                                                        disabled={approvingId === vendor.id}
-                                                                        className="h-8 px-3 rounded-lg bg-slate-100 hover:bg-rose-50 text-rose-700 text-xs font-bold disabled:opacity-50 border border-slate-300"
-                                                                    >
-                                                                        Reject
-                                                                    </Button>
-                                                                </>
-                                                            ) : (
-                                                                <Button
-                                                                    onClick={() => handleSuspend(vendor.id, vendor.businessName)}
-                                                                    disabled={approvingId === vendor.id}
-                                                                    className="h-8 px-3 rounded-lg bg-slate-100 hover:bg-rose-50 text-rose-700 text-xs font-bold disabled:opacity-50 border border-slate-300"
-                                                                >
-                                                                    {approvingId === vendor.id ? "…" : "Revoke Verification"}
-                                                                </Button>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
+                                <ul className="space-y-3" data-testid="admin-vendor-list">
+                                    {displayedVendors.map((vendor) => (
+                                        <li key={vendor.id} className="rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <p className="font-bold text-slate-900">{vendor.businessName}</p>
+                                                <p className="text-xs text-slate-600 mt-0.5">
+                                                    <span className="uppercase tracking-wider text-[10px]">{vendor.type || "Local Partner"}</span> · Registered {new Date(vendor.createdAt).toLocaleDateString()}
+                                                </p>
+                                                <span className={`mt-1.5 inline-block px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase border ${vendor.isVerified ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
+                                                    {vendor.isVerified ? "Verified" : vendor.verificationStatus === "REJECTED" ? "Rejected" : "Unverified"}
+                                                </span>
+                                            </div>
+                                            <div className="flex flex-wrap gap-2">
+                                                {!vendor.isVerified ? (
+                                                    <Button
+                                                        onClick={() => setReviewVendor(vendor)}
+                                                        disabled={approvingId === vendor.id}
+                                                        className="min-h-[44px] px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50"
+                                                    >
+                                                        Review &amp; verify
+                                                    </Button>
+                                                ) : (
+                                                    <Button
+                                                        onClick={() => handleSuspend(vendor.id, vendor.businessName)}
+                                                        disabled={approvingId === vendor.id}
+                                                        className="min-h-[44px] px-4 rounded-lg bg-slate-100 hover:bg-rose-50 text-rose-700 text-xs font-bold disabled:opacity-50 border border-slate-300"
+                                                    >
+                                                        {approvingId === vendor.id ? "…" : "Revoke Verification"}
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
                             )}
-                        </div>
-                    </div>
-                )}
-
-                {/* Financial Disbursement / Payout Queue Tab */}
-                {activeTab === "payouts" && (
-                    <div className="space-y-6">
-                        <div className="bg-white border border-slate-200 rounded-3xl p-6">
-                            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-                                <div>
-                                    <Typography variant="h3" className="text-base font-black text-emerald-700 uppercase tracking-widest">
-                                        Financial Disbursements &amp; Settlements Queue
-                                    </Typography>
-                                    <p className="text-xs text-slate-600 mt-0.5">Booking totals, reservation fees, payment and refund status</p>
-                                </div>
-                            </div>
-
-                            {adminBookings.length === 0 ? (
-                                <div className="text-center py-12 border border-dashed border-slate-200 rounded-2xl">
-                                    <p className="text-sm text-slate-500 font-medium">No financial transactions recorded yet.</p>
-                                </div>
-                            ) : (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-left text-xs border-collapse">
-                                        <thead>
-                                            <tr className="border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
-                                                <th className="px-4 pb-3">Booking ID</th>
-                                                <th className="px-4 pb-3">Date</th>
-                                                <th className="px-4 pb-3">Traveler</th>
-                                                <th className="px-4 pb-3 text-right">Booking total</th>
-                                                <th className="px-4 pb-3 text-right">Reservation fee</th>
-                                                <th className="px-4 pb-3">Payment</th>
-                                                <th className="px-4 pb-3">Booking Status</th>
-                                                <th className="px-4 pb-3">Notifications</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {adminBookings.map((b) => {
-                                                // Real values only: no assumed commission %, no
-                                                // placeholder amount, no invented "settled" state.
-                                                const totalAmount = b.totalAmount != null ? Number(b.totalAmount) : null;
-                                                const fee = b.reservationFeeAmount != null ? Number(b.reservationFeeAmount) : null;
-                                                const payments: any[] = Array.isArray(b.payments) ? [...b.payments] : [];
-                                                payments.sort((x, y) => new Date(y.updatedAt || y.createdAt).getTime() - new Date(x.updatedAt || x.createdAt).getTime());
-                                                const payStatus = payments[0]?.status || "NONE";
-                                                const phone: string = b.user?.phone || "";
-                                                const traveler = [b.user?.firstName, b.user?.lastName].filter(Boolean).join(" ") || (phone ? `+91******${phone.replace(/\D/g, "").slice(-4)}` : "Traveler");
-                                                return (
-                                                    <tr key={b.id} className="border-b border-slate-200 text-slate-700 align-middle">
-                                                        <td className="px-4 py-3.5 font-bold text-slate-900">#{b.id}</td>
-                                                        <td className="px-4 py-3.5 text-slate-600">{new Date(b.createdAt).toLocaleDateString()}</td>
-                                                        <td className="px-4 py-3.5 text-slate-700">{traveler}</td>
-                                                        <td className="px-4 py-3.5 text-right font-bold text-slate-900">{totalAmount != null ? `₹${totalAmount.toLocaleString("en-IN")}` : "—"}</td>
-                                                        <td className="px-4 py-3.5 text-right text-emerald-700 font-bold">{fee != null ? `₹${fee.toLocaleString("en-IN")}` : "—"}</td>
-                                                        <td className="px-4 py-3.5">
-                                                            <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-slate-100 text-slate-700" data-testid="admin-payment-status">{payStatus}</span>
-                                                        </td>
-                                                        <td className="px-4 py-3.5">
-                                                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${
-                                                                b.status === "CONFIRMED" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"
-                                                            }`}>
-                                                                {b.status}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-4 py-3.5">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => openBookingNotifications(b.id)}
-                                                                className="min-h-[36px] px-3 rounded-lg border border-slate-300 text-[10px] font-bold uppercase text-slate-700 hover:bg-slate-100"
-                                                            >
-                                                                View
-                                                            </button>
-                                                        </td>
-                                                    </tr>
-                                                );
-                                            })}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            )}
-                            {notifPanel && (
-                                <div className="mt-6 p-4 rounded-2xl border border-slate-200 bg-slate-50" data-testid="admin-notifications-panel">
-                                    <div className="flex items-center justify-between mb-3">
-                                        <p className="text-sm font-bold text-slate-900">Notifications · Booking #{notifPanel.bookingId}</p>
-                                        <button type="button" onClick={() => setNotifPanel(null)} className="text-xs text-slate-600 min-h-[36px] px-2">Close</button>
-                                    </div>
-                                    {notifPanel.items === null ? (
-                                        <p className="text-xs text-slate-500">Loading…</p>
-                                    ) : notifPanel.items.length === 0 ? (
-                                        <p className="text-xs text-slate-500">No notifications recorded for this booking.</p>
-                                    ) : (
-                                        <ul className="space-y-2">
-                                            {notifPanel.items.map((n: any) => (
-                                                <li key={n.id} className="text-xs text-slate-700">
-                                                    <span className="font-bold text-slate-900">{n.kind}</span> → {n.recipientVendorId ? "vendor" : "traveler"} · {new Date(n.createdAt).toLocaleString("en-IN")} · {n.readAt ? "read" : "unread"} · external: {n.externalStatus}
-                                                    <div className="text-slate-500">{n.title}</div>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    )}
-                                </div>
-                            )}
-
                         </div>
                     </div>
                 )}
@@ -1321,6 +1157,26 @@ function AdminDashboard() {
                 </div>
             )}
 
+            {reviewVendor && !rejectTarget && (
+                <AdminVendorReview
+                    vendorId={reviewVendor.id}
+                    isVerified={reviewVendor.isVerified}
+                    busy={approvingId === reviewVendor.id}
+                    onClose={() => setReviewVendor(null)}
+                    onVerify={() => handleApprove(reviewVendor.id)}
+                    onReject={() => setRejectTarget({ kind: "vendor", id: reviewVendor.id, name: reviewVendor.businessName })}
+                />
+            )}
+            {rejectTarget && (
+                <RejectReasonModal
+                    title={`Reject "${rejectTarget.name}"`}
+                    reasons={rejectTarget.kind === "vendor" ? VENDOR_REJECT_REASONS : SERVICE_REJECT_REASONS}
+                    busy={rejectTarget.kind === "vendor" ? approvingId === rejectTarget.id : serviceActionId === rejectTarget.id}
+                    onCancel={() => setRejectTarget(null)}
+                    onConfirm={(reason) => (rejectTarget.kind === "vendor" ? handleReject(String(rejectTarget.id), reason) : handleRejectService(Number(rejectTarget.id), reason))}
+                />
+            )}
+
             {/* Bulk Approval Safety Confirmation Modal */}
             {showBulkConfirmModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
@@ -1342,7 +1198,7 @@ function AdminDashboard() {
                             </div>
                         </div>
                         <p className="text-xs text-slate-700 leading-relaxed bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                            You are about to bulk-approve <strong className="text-emerald-700 font-black">{pendingServices.length} pending services</strong> simultaneously. Approved services will instantly become searchable and bookable by travelers.
+                            You are about to approve <strong className="text-emerald-700 font-black">{selectedServiceIds.length} selected service{selectedServiceIds.length === 1 ? "" : "s"}</strong>. Approved services will instantly become searchable and bookable by travelers.
                         </p>
                         <div className="flex justify-end gap-3 pt-2">
                             <Button
@@ -1350,7 +1206,7 @@ function AdminDashboard() {
                                 onClick={() => setShowBulkConfirmModal(false)}
                                 className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl text-xs"
                             >
-                                Cancel &amp; Review Manually
+                                Cancel
                             </Button>
                             <Button
                                 type="button"
@@ -1358,7 +1214,7 @@ function AdminDashboard() {
                                 disabled={isBulkApproving}
                                 className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-5 rounded-xl text-xs shadow-md shadow-emerald-700/10 disabled:opacity-50"
                             >
-                                {isBulkApproving ? "Approving All..." : "Yes, Approve All"}
+                                {isBulkApproving ? "Approving…" : "Yes, approve selected"}
                             </Button>
                         </div>
                     </div>
