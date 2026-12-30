@@ -1,17 +1,41 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Typography from "../../../components/atoms/Typography";
 import Button from "../../../components/atoms/Button";
 import Link from "next/link";
 import confetti from "canvas-confetti";
+import { getPaymentStatus } from "@/services/paymentService";
 
 export default function BookingSuccessPage() {
     const { id } = useParams();
     const router = useRouter();
+    // Never claim success on arrival: confirm with the server first (polls, then lets the traveller continue).
+    const [paid, setPaid] = useState(false);
+    const [gaveUp, setGaveUp] = useState(false);
 
     useEffect(() => {
+        if (!id || paid) return;
+        let cancelled = false;
+        let tries = 0;
+        const tick = async () => {
+            tries += 1;
+            try {
+                const v = await getPaymentStatus(id as string, tries > 1);
+                if (cancelled) return;
+                if (v.displayState === "PAID") { setPaid(true); return; }
+            } catch { /* unknown stays unknown */ }
+            if (cancelled) return;
+            if (tries >= 12) { setGaveUp(true); return; }
+            timer = setTimeout(tick, 4000);
+        };
+        let timer: ReturnType<typeof setTimeout> = setTimeout(tick, 0);
+        return () => { cancelled = true; clearTimeout(timer); };
+    }, [id, paid]);
+
+    useEffect(() => {
+        if (!paid) return;
         // Trigger confetti on mount
         const duration = 3000;
         const animationEnd = Date.now() + duration;
@@ -32,7 +56,24 @@ export default function BookingSuccessPage() {
         }, 250);
 
         return () => clearInterval(interval);
-    }, []);
+    }, [paid]);
+
+    if (!paid) {
+        return (
+            <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center" role="status">
+                {!gaveUp && <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-5" />}
+                <p className="text-slate-900 font-black text-lg">{gaveUp ? "Still confirming your payment" : "Confirming your payment…"}</p>
+                <p className="text-slate-500 text-sm font-medium mt-2 max-w-xs">
+                    {gaveUp ? "This is taking longer than usual. Please don't pay again — your booking will update automatically." : "Please wait, this can take a few seconds."}
+                </p>
+                {gaveUp && (
+                    <Button onClick={() => router.push(`/bookings/${id}`)} className="mt-6 h-12 px-8 rounded-2xl bg-emerald-500 text-white font-black text-xs uppercase tracking-widest">
+                        View booking
+                    </Button>
+                )}
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-emerald-500 relative overflow-hidden flex flex-col items-center justify-center p-6 text-center">
@@ -55,7 +96,7 @@ export default function BookingSuccessPage() {
                 </Typography>
                 <p className="text-slate-500 text-sm font-medium mb-8">
                     Booking ID: <span className="text-slate-900 font-bold">{id}</span><br/>
-                    A confirmation email is on its way.
+                    Your host will confirm your request shortly.
                 </p>
 
                 <div className="space-y-3">

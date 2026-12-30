@@ -122,6 +122,15 @@ export function initRazorpayCheckout(opts: InitCheckoutOptions): Promise<Razorpa
       theme: {
         color: '#10b981', // emerald-500 — matches existing UI
       },
+      // UPI first, then the other methods. No saved-card prompt.
+      config: {
+        display: {
+          blocks: { upi: { name: 'Pay via UPI', instruments: [{ method: 'upi' }] } },
+          sequence: ['block.upi', 'block.other'],
+          preferences: { show_default_blocks: true },
+        },
+      },
+      remember_customer: false,
       modal: {
         ondismiss: () => {
           settle(() =>

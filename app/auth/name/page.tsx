@@ -128,6 +128,13 @@ function NameCollectionPageContent() {
         >
           {t.continueButton}
         </Button>
+        <button
+          type="button"
+          onClick={() => router.replace(destination)}
+          className="w-full h-12 text-xs font-bold text-slate-500 hover:text-slate-700 transition-colors"
+        >
+          Skip for now
+        </button>
       </div>
     </AuthShell>
   );

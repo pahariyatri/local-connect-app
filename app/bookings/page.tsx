@@ -34,6 +34,10 @@ const STATUS_STYLE: Record<string, string> = {
     ABANDONED: "bg-slate-300 text-slate-600",
 };
 
+/** Paid (CONFIRMED) but a host has not accepted yet — don't call that "Confirmed". */
+const isWaitingForHost = (b: Booking) =>
+    b.status === "CONFIRMED" && (b.items || []).some((i) => i.status === "PENDING");
+
 const STATUS_LABEL: Record<string, string> = {
     CONFIRMED: "Confirmed",
     VENDOR_ACCEPTED: "Accepted",
@@ -203,8 +207,8 @@ export default function BookingsListPage() {
                                         : "Date TBD"
                                 }
                                 cornerBadge={
-                                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ${STATUS_STYLE[booking.status] || STATUS_STYLE.CREATED}`}>
-                                        {STATUS_LABEL[booking.status] || booking.status}
+                                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ${isWaitingForHost(booking) ? "bg-amber-500 text-white" : STATUS_STYLE[booking.status] || STATUS_STYLE.CREATED}`}>
+                                        {isWaitingForHost(booking) ? "Paid – waiting for host" : STATUS_LABEL[booking.status] || booking.status}
                                     </span>
                                 }
                                 priceLabel={`₹${Number(booking.totalAmount).toLocaleString()}`}

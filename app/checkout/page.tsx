@@ -466,7 +466,7 @@ function CheckoutPageContent() {
               {(checking || pendingPolls < PENDING_POLL_MAX) && (
                 <div className="w-5 h-5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />
               )}
-              <p className="text-blue-800 font-bold text-sm">Payment verification in progress</p>
+              <p className="text-blue-800 font-bold text-sm">Confirming your payment…</p>
             </div>
             <p className="text-blue-700 text-xs font-medium mt-2 leading-relaxed">
               {pendingPolls < PENDING_POLL_MAX
@@ -495,7 +495,7 @@ function CheckoutPageContent() {
         {state === 'verifying' && (
           <div className="mb-4 p-4 bg-blue-50 rounded-2xl border border-blue-100 flex items-center gap-3">
             <div className="w-5 h-5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />
-            <p className="text-blue-700 font-bold text-sm">Verifying payment with bank...</p>
+            <p className="text-blue-700 font-bold text-sm">Confirming your payment…</p>
           </div>
         )}
 
@@ -521,7 +521,7 @@ function CheckoutPageContent() {
             {isPaying ? (
               <>
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span className="text-sm">{state === 'verifying' ? 'Verifying...' : 'Opening payment...'}</span>
+                <span className="text-sm">{state === 'verifying' ? 'Confirming payment…' : 'Opening payment...'}</span>
               </>
             ) : (
               <>

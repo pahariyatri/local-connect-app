@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, Suspense } from "react";
+import React, { useEffect, useRef, useState, Suspense } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import LocalImage from "../../../../components/atoms/Image";
 import TopNavigation from "../../../../components/organisms/TopNavigation";
@@ -71,6 +71,18 @@ function BookServicePageContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Server's own message for a rejected date (e.g. a day the host has closed). Shown inline, not only as a toast.
   const [dateError, setDateError] = useState<string | null>(null);
+  // One idempotency key per selection: a slow response + retry/double tap for the
+  // SAME selection reuses the key (server returns the same booking); changing
+  // the selection mints a new one. Ref guard blocks a second tap before state updates.
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
+  const submittingRef = useRef(false);
+  const idempotencyKeyFor = (sig: string) => {
+    if (!idemRef.current || idemRef.current.sig !== sig) {
+      const key = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      idemRef.current = { sig, key };
+    }
+    return idemRef.current.key;
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -186,6 +198,8 @@ function BookServicePageContent() {
       showNotification("Please choose a travel date", "error");
       return;
     }
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
     setDateError(null);
     try {
@@ -195,6 +209,7 @@ function BookServicePageContent() {
         endDate: endDate || undefined,
         guestCount,
         notes: notes || undefined,
+        idempotencyKey: idempotencyKeyFor(JSON.stringify([service.id, travelDate, endDate, guestCount, notes])),
       }, { destination: host?.hometown });
       showNotification(result.message || "Booking request sent successfully!", "success");
       // PAYMENT-FIRST MODEL (2026-09, see DECISION_LOG.md): pay immediately
@@ -209,6 +224,7 @@ function BookServicePageContent() {
       if (err instanceof ApiClientError && err.statusCode === 400 && /closed|availability/i.test(err.message)) setDateError(err.message);
       showNotification(err instanceof ApiClientError ? err.message : "Could not submit your booking request. Please try again.", "error");
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -245,7 +261,7 @@ function BookServicePageContent() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-48">
+    <div className="min-h-screen bg-slate-50 pb-[calc(14rem+env(safe-area-inset-bottom))]">
       <TopNavigation title="Request to Book" />
 
       <main className="max-w-lg mx-auto px-4 pt-20 sm:pt-24 space-y-4">
@@ -426,7 +442,7 @@ function BookServicePageContent() {
           z-50) for a logged-in traveler; BottomNavigation.tsx renders on
           this route (only hidden on auth/builder routes) and was
           intercepting clicks on this button since both sat at bottom-0. */}
-      <div className="fixed bottom-16 md:bottom-0 left-0 right-0 p-4 sm:p-5 bg-white/95 backdrop-blur-md border-t border-slate-100 z-20">
+      <div className="fixed bottom-16 md:bottom-0 left-0 right-0 p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-md border-t border-slate-100 z-20">
         <div className="max-w-lg mx-auto">
           <button
             onClick={handleSubmit}
