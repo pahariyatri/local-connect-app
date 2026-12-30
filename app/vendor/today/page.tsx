@@ -5,6 +5,7 @@ import Link from "next/link";
 import Typography from "@/app/components/atoms/Typography";
 import Button from "@/app/components/atoms/Button";
 import Loading from "@/app/components/atoms/Loading";
+import PayoutBanner from "../components/PayoutBanner";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { useNotification } from "@/contexts/NotificationContext";
 import { getVendorItems, respondToBookingItem } from "@/services/bookingService";
@@ -140,6 +141,8 @@ export default function VendorTodayPage() {
         <Typography variant="h1" className="text-2xl sm:text-3xl font-bold text-slate-900 leading-tight">Today</Typography>
         <p className="text-slate-500 text-sm mt-1">Answer requests and tell travelers what you have left.</p>
       </header>
+
+      <PayoutBanner />
 
       {/* Requests waiting for this vendor's answer */}
       <section aria-label="Booking requests" className="space-y-3" data-testid="today-requests">

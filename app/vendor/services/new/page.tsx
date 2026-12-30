@@ -15,6 +15,7 @@ import { toApiUiError } from "@/utils/apiErrors";
 import Loading from "@/app/components/atoms/Loading";
 import { useTouchedFields } from "@/hooks/useTouchedFields";
 import FieldError from "../../../components/atoms/FieldError";
+import { PRICING_UNIT_OPTIONS, defaultsForCategory, type PricingUnit } from "@/lib/vendorServiceDefaults";
 
 // ─── Icon system — standard inline SVG ───
 
@@ -41,30 +42,6 @@ function Icon({ name, className = "" }: { name: IconName; className?: string }) 
 }
 
 type Category = { id: number; name: string };
-
-type PricingUnit = "PER_ROOM_NIGHT" | "PER_PERSON_NIGHT" | "PER_VEHICLE_TRIP" | "PER_PERSON_ACTIVITY" | "FIXED";
-
-const PRICING_UNIT_OPTIONS: { id: PricingUnit; label: string; hint: string }[] = [
-  { id: "PER_ROOM_NIGHT", label: "Per room, per night", hint: "Stays — capacity is guests included per room." },
-  { id: "PER_PERSON_NIGHT", label: "Per person, per night", hint: "Multi-night stays priced per head, e.g. dorm beds." },
-  { id: "PER_VEHICLE_TRIP", label: "Per vehicle / per trip", hint: "Taxis and transfers — one price per trip." },
-  { id: "PER_PERSON_ACTIVITY", label: "Per person", hint: "Treks, activities, guided experiences." },
-  { id: "FIXED", label: "Fixed price", hint: "One flat price regardless of guests, e.g. a set meal." },
-];
-
-function defaultsForCategory(categoryName: string | undefined): { unit: PricingUnit; capacityLabel: string; capacityHint: string } {
-  const n = (categoryName || "").toLowerCase();
-  if (/taxi|transport|cab|vehicle|car|bike/.test(n)) {
-    return { unit: "PER_VEHICLE_TRIP", capacityLabel: "Seats", capacityHint: "How many passengers fit per trip" };
-  }
-  if (/food|restaurant|dining|meal|cafe/.test(n)) {
-    return { unit: "FIXED", capacityLabel: "Covers", capacityHint: "How many guests you can seat at once" };
-  }
-  if (/adventure|activity|trek|guide|experience|tour/.test(n)) {
-    return { unit: "PER_PERSON_ACTIVITY", capacityLabel: "Group size", capacityHint: "Maximum people per group/session" };
-  }
-  return { unit: "PER_ROOM_NIGHT", capacityLabel: "Guests", capacityHint: "Guests included per room at the base price" };
-}
 
 const TOTAL_STEPS = 5;
 const STEP_LABELS = ["Basics", "Location", "Pricing & Unit", "Photos", "Review & Publish"];

@@ -192,7 +192,19 @@ export const createVendor = async (vendorData: any) => {
   return (raw as any)?.data ?? raw;
 };
 
-export const createVendorApplication = async (application: {
+export type OnboardPricingUnit = 'PER_ROOM_NIGHT' | 'PER_PERSON_NIGHT' | 'PER_VEHICLE_TRIP' | 'PER_PERSON_ACTIVITY' | 'FIXED';
+
+export interface OnboardFirstService {
+  name: string;
+  subcategoryId?: number;
+  pricingUnit: OnboardPricingUnit;
+  price: number;
+  units?: number;
+  address?: { city: string; latitude?: number; longitude?: number };
+  imageUrls?: string[];
+}
+
+export interface VendorOnboardRequest {
   businessName: string;
   description: string;
   types: string[];
@@ -203,7 +215,66 @@ export const createVendorApplication = async (application: {
   agencyProfile?: Record<string, string>;
   documents?: Record<string, string>;
   payoutDetails?: Record<string, string>;
-}) => {
+  firstService?: OnboardFirstService;
+}
+
+export interface VendorOnboardInput {
+  businessName: string;
+  description: string;
+  type: string;
+  contactFirstName: string;
+  contactLastName?: string;
+  regions?: string[];
+  firstService?: {
+    name: string;
+    pricingUnit: OnboardPricingUnit;
+    price: number;
+    units?: number;
+    city?: string;
+    latitude?: number;
+    longitude?: number;
+    imageUrl?: string;
+  };
+}
+
+/**
+ * The one place the POST /vendors/onboard body is built. Payout details and
+ * documents are deliberately not collected at onboarding; they are added later.
+ */
+export const buildVendorOnboardRequest = (input: VendorOnboardInput): VendorOnboardRequest => {
+  const fs = input.firstService;
+  const city = fs?.city?.trim();
+  return {
+    businessName: input.businessName.trim(),
+    description: input.description.trim(),
+    types: [input.type],
+    contactFirstName: input.contactFirstName.trim(),
+    ...(input.contactLastName?.trim() ? { contactLastName: input.contactLastName.trim() } : {}),
+    ...(input.regions && input.regions.length ? { regions: input.regions } : {}),
+    ...(fs
+      ? {
+          firstService: {
+            name: fs.name.trim(),
+            pricingUnit: fs.pricingUnit,
+            price: fs.price,
+            ...(fs.units && fs.units > 0 ? { units: fs.units } : {}),
+            ...(city
+              ? {
+                  address: {
+                    city,
+                    ...(typeof fs.latitude === 'number' ? { latitude: fs.latitude } : {}),
+                    ...(typeof fs.longitude === 'number' ? { longitude: fs.longitude } : {}),
+                  },
+                }
+              : {}),
+            ...(fs.imageUrl ? { imageUrls: [fs.imageUrl] } : {}),
+          },
+        }
+      : {}),
+  };
+};
+
+export const createVendorApplication = async (application: VendorOnboardRequest) => {
   const raw = await api.post('/vendors/onboard', application);
   api.invalidateCache('/vendors');
   return (raw as any)?.data ?? raw;

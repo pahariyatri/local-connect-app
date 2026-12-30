@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Typography from "../../components/atoms/Typography";
+import PayoutBanner from "../components/PayoutBanner";
 import VendorDashboardOverview from "./components/VendorDashboardOverview";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -50,6 +51,8 @@ export default function VendorDashboardPage() {
             </Typography>
             <p className="text-slate-500 text-sm mt-1">Here&apos;s your business summary</p>
         </header>
+
+        <div className="mb-6"><PayoutBanner /></div>
 
         {/* Real-time Insights */}
         <section className="animate-in fade-in slide-in-from-bottom-5 duration-1000 delay-200">
