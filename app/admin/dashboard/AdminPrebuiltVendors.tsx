@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { adminCreateClaimLink, adminListPrebuiltVendors } from "@/services/prebuiltVendorService";
+import Pagination from "../../components/molecules/Pagination";
 import { toApiUiError } from "@/utils/apiErrors";
 import { formatDate } from "@/utils/vendorStage";
 
@@ -12,11 +13,16 @@ import { formatDate } from "@/utils/vendorStage";
  * vendor claims, edits, adds photos and prices, and submits; approve in the
  * Vendor & service queue.
  */
+const PAGE_SIZE = 20;
+
 export default function AdminPrebuiltVendors() {
   const [rows, setRows] = useState<any[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [term, setTerm] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [onlyUnclaimed, setOnlyUnclaimed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [phone, setPhone] = useState<Record<string, string>>({});
@@ -26,15 +32,21 @@ export default function AdminPrebuiltVendors() {
 
   const load = useCallback(async () => {
     setState("loading");
-    try { setRows(await adminListPrebuiltVendors()); setState("ready"); }
+    try {
+      const res = await adminListPrebuiltVendors({ page, limit: PAGE_SIZE, q: term });
+      setRows(res.data); setTotal(res.total); setState("ready");
+    }
     catch (err) { setError(toApiUiError(err, "Could not load pre-built vendors.").message); setState("error"); }
-  }, []);
+  }, [page, term]);
   useEffect(() => { load(); }, [load]);
 
-  const filtered = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return rows.filter((r) => (!onlyUnclaimed || !r.claimedAt) && (!s || `${r.businessName} ${r.research?.location ?? ""} ${r.research?.route ?? ""} ${(r.services || []).map((x: any) => `${x.city} ${x.subcategory}`).join(" ")}`.toLowerCase().includes(s)));
-  }, [rows, q, onlyUnclaimed]);
+  // Search runs on the server; wait for a pause in typing before asking.
+  useEffect(() => {
+    const t = setTimeout(() => { setPage(1); setTerm(q); }, 350);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const filtered = rows.filter((r) => !onlyUnclaimed || !r.claimedAt);
 
   const makeLink = async (id: string) => {
     setBusy(id); setError(null);
@@ -50,13 +62,13 @@ export default function AdminPrebuiltVendors() {
     try { await navigator.clipboard.writeText(url); setCopied(id); setTimeout(() => setCopied(null), 2000); } catch { /* clipboard blocked: the link stays visible */ }
   };
 
-  const total = rows.length, claimed = rows.filter((r) => r.claimedAt).length;
+  const claimed = rows.filter((r) => r.claimedAt).length;
 
   return (
     <div className="space-y-5" data-testid="admin-prebuilt-vendors">
       <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6">
         <p className="text-sm text-slate-700">
-          <strong>{total}</strong> pre-built profiles · <strong>{claimed}</strong> claimed. Drafts are <strong>not public</strong>.
+          <strong>{total}</strong> pre-built profiles{term ? " match" : ""} · <strong>{claimed}</strong> claimed on this page. Drafts are <strong>not public</strong>.
           On the call: confirm details, enter the vendor&apos;s own login number, create the link, and send it to them yourself.
         </p>
         <div className="mt-4 flex flex-col sm:flex-row gap-3">
@@ -126,6 +138,7 @@ export default function AdminPrebuiltVendors() {
           );
         })}
       </ul>
+      {Math.ceil(total / PAGE_SIZE) > 1 && <Pagination totalItems={total} itemsPerPage={PAGE_SIZE} currentPage={page} onPageChange={setPage} />}
     </div>
   );
 }

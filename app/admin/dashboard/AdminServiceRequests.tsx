@@ -13,6 +13,12 @@ import {
 import { toApiUiError } from "@/utils/apiErrors";
 import { formatDate } from "@/utils/vendorStage";
 import { searchDiscoveryServices } from "@/services/searchService";
+import { createManualBooking } from "@/services/adminService";
+import Modal from "../../components/atoms/Modal";
+import Input from "../../components/atoms/Input";
+import Textarea from "../../components/atoms/Textarea";
+import Button from "../../components/atoms/Button";
+import Typography from "../../components/atoms/Typography";
 
 /**
  * Pick the matching service by name from PUBLIC discovery: it only returns
@@ -74,6 +80,78 @@ const maskPhone = (p?: string | null) => (p && p.length >= 4 ? `+91 ******${p.sl
  * only tracks status. A "matched" request must link an APPROVED service (the
  * API enforces it).
  */
+/**
+ * Create a booking for the traveller who sent this request. The picker only
+ * offers PUBLIC discovery results (approved services of verified vendors) and
+ * the API re-checks both. No payment is taken: the booking waits for the vendor.
+ */
+function ManualBookingModal({ request, onClose, onCreated }: { request: any; onClose: () => void; onCreated: (bookingId: number) => void }) {
+  const t = request.traveler || {};
+  const [service, setService] = useState<{ id: number; name: string } | null>(request.matchedService ? { id: request.matchedService.id, name: request.matchedService.name } : null);
+  const [phone, setPhone] = useState<string>(t.phone || "");
+  const [name, setName] = useState<string>([t.firstName, t.lastName].filter(Boolean).join(" "));
+  const [from, setFrom] = useState<string>(request.startDate || "");
+  const [to, setTo] = useState<string>(request.endDate || "");
+  const [guests, setGuests] = useState<string>(String(request.guests || 1));
+  const [quantity, setQuantity] = useState("1");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const ready = !!service && phone.trim().length >= 8 && !!from && Number(guests) >= 1 && Number(quantity) >= 1;
+  const submit = async () => {
+    if (!service) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const out = await createManualBooking({
+        serviceRequestId: request.id,
+        serviceId: service.id,
+        travellerPhone: phone.trim(),
+        travellerName: name.trim() || undefined,
+        travelDate: from,
+        endDate: to || undefined,
+        guestCount: Number(guests),
+        quantity: Number(quantity),
+        note: note.trim() || undefined,
+      });
+      onCreated(out.bookingId);
+    } catch (e) {
+      setErr(toApiUiError(e, "Could not create the booking.").message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal isOpen onClose={onClose}>
+      <div className="max-h-[80vh] overflow-y-auto space-y-3 pr-1" data-testid="admin-manual-booking">
+        <Typography variant="h3" className="text-base font-black text-slate-900 pr-6">Create booking · {request.ref}</Typography>
+        <p className="text-xs text-slate-600">The vendor is asked to accept; no payment is taken now.</p>
+        <div className="text-xs font-semibold text-slate-700">Service (verified vendors, approved services)
+          <ServicePicker current={service} onPick={setService} />
+        </div>
+        <Input label="Traveller phone" name="mb-phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <Input label="Traveller name" name="mb-name" value={name} onChange={(e) => setName(e.target.value)} />
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="From" name="mb-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <Input label="To (optional)" name="mb-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <Input label="Guests" name="mb-guests" type="number" inputMode="numeric" value={guests} onChange={(e) => setGuests(e.target.value)} />
+          <Input label="Units (rooms / vehicles)" name="mb-qty" type="number" inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+        </div>
+        <Textarea label="Note for the vendor" name="mb-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+        {err && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{err}</p>}
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+          <Button type="button" onClick={onClose} className="min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 rounded-xl text-xs">Cancel</Button>
+          <Button type="button" disabled={!ready || busy} onClick={submit} className="min-h-[44px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 rounded-xl text-xs disabled:opacity-50" data-testid="admin-manual-booking-submit">
+            {busy ? "Creating…" : "Create booking"}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export default function AdminServiceRequests() {
   const [filter, setFilter] = useState<"" | RequestStatus>("");
   const [rows, setRows] = useState<any[]>([]);
@@ -83,6 +161,7 @@ export default function AdminServiceRequests() {
   const [edits, setEdits] = useState<Record<number, { status?: RequestStatus; adminNotes?: string; matched?: { id: number; name: string } | null }>>({});
   const [saving, setSaving] = useState<number | null>(null);
   const [revealPhone, setRevealPhone] = useState<Record<number, boolean>>({});
+  const [bookingFor, setBookingFor] = useState<any | null>(null);
 
   const load = useCallback(async () => {
     setState("loading");
@@ -222,7 +301,18 @@ export default function AdminServiceRequests() {
                     <textarea rows={2} maxLength={2000} value={e.adminNotes ?? r.adminNotes ?? ""} onChange={(ev) => setEdits((m) => ({ ...m, [r.id]: { ...e, adminNotes: ev.target.value } }))} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm" />
                   </label>
                 </div>
-                <div className="mt-3 flex justify-end">
+                <div className="mt-3 flex flex-wrap justify-end gap-2">
+                  {r.details?.adminBookingId ? (
+                    <a href={`/admin/dashboard?tab=payouts&booking=${r.details.adminBookingId}`} className="min-h-[44px] px-5 inline-flex items-center rounded-xl border border-emerald-300 text-emerald-800 text-sm font-semibold" data-testid="admin-request-booking-link">
+                      Booking #{r.details.adminBookingId}
+                    </a>
+                  ) : (
+                    !["cancelled_by_traveler", "spam"].includes(r.status) && (
+                      <button type="button" onClick={() => setBookingFor(r)} className="min-h-[44px] px-5 rounded-xl border border-emerald-700 text-emerald-800 text-sm font-semibold" data-testid="admin-request-create-booking">
+                        Create booking
+                      </button>
+                    )
+                  )}
                   <button type="button" disabled={!dirty || saving === r.id} onClick={() => save(r)} className="min-h-[44px] px-5 rounded-xl bg-emerald-700 text-white text-sm font-semibold disabled:opacity-40" data-testid="admin-request-save">
                     {saving === r.id ? "Saving…" : "Save"}
                   </button>
@@ -232,6 +322,17 @@ export default function AdminServiceRequests() {
           })}
         </ul>
       </section>
+      {bookingFor && (
+        <ManualBookingModal
+          request={bookingFor}
+          onClose={() => setBookingFor(null)}
+          onCreated={(bookingId) => {
+            void bookingId;
+            void load();
+            setBookingFor(null);
+          }}
+        />
+      )}
     </div>
   );
 }

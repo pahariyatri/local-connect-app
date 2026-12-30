@@ -1,0 +1,266 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Modal from "../../components/atoms/Modal";
+import Button from "../../components/atoms/Button";
+import Typography from "../../components/atoms/Typography";
+import Pagination from "../../components/molecules/Pagination";
+import {
+    cancelAdminBooking,
+    confirmAdminBooking,
+    getAdminBookingDetail,
+    getAdminBookings,
+    retryAdminRefund,
+} from "@/services/adminService";
+import { toApiUiError } from "@/utils/apiErrors";
+
+const PAGE_SIZE = 20;
+const CLOSED = ["CANCELLED", "COMPLETED", "EXPIRED", "REFUNDED", "VENDOR_REJECTED"];
+const STATUS_FILTER = ["", "CREATED", "VENDOR_ACCEPTED", "CONFIRMED", "REPLACEMENT_REQUIRED", "CANCELLED", "COMPLETED"];
+
+const rupees = (v: unknown) => (v != null && v !== "" ? `₹${Number(v).toLocaleString("en-IN")}` : "—");
+const maskPhone = (p?: string | null) => {
+    const d = (p || "").replace(/\D/g, "");
+    return d.length >= 4 ? `+91 ******${d.slice(-4)}` : "—";
+};
+const fmt = (d?: string | null) => (d ? new Date(d).toLocaleDateString("en-IN") : "—");
+
+/**
+ * Bookings tab: every booking with payment status, a detail panel (items,
+ * payments, notifications) and the admin actions — confirm on the vendor's
+ * behalf after a phone call, cancel (refunds a captured fee) and retry a
+ * failed refund. There is no reminder endpoint, so there is no "remind".
+ */
+export default function AdminBookings() {
+    const router = useRouter();
+    const params = useSearchParams();
+    const openId = Number(params?.get("booking")) || null;
+
+    const [status, setStatus] = useState("");
+    const [page, setPage] = useState(1);
+    const [rows, setRows] = useState<any[]>([]);
+    const [total, setTotal] = useState(0);
+    const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+    const [error, setError] = useState<string | null>(null);
+
+    const [detail, setDetail] = useState<any | null>(null);
+    const [detailLoading, setDetailLoading] = useState(false);
+    const [acting, setActing] = useState<string | null>(null);
+    const [showPhone, setShowPhone] = useState(false);
+    const [notice, setNotice] = useState<string | null>(null);
+
+    const load = useCallback(async () => {
+        setState("loading");
+        setError(null);
+        try {
+            const raw: any = await getAdminBookings(status || undefined, page, PAGE_SIZE);
+            const body = raw?.data ?? raw;
+            setRows(Array.isArray(body?.data) ? body.data : Array.isArray(body) ? body : []);
+            setTotal(Number(body?.total ?? 0));
+            setState("ready");
+        } catch (err) {
+            setError(toApiUiError(err, "Could not load bookings.").message);
+            setState("error");
+        }
+    }, [status, page]);
+    useEffect(() => { load(); }, [load]);
+
+    const openDetail = useCallback(async (id: number) => {
+        setDetailLoading(true);
+        setNotice(null);
+        setShowPhone(false);
+        try {
+            setDetail(await getAdminBookingDetail(id));
+        } catch (err) {
+            setDetail(null);
+            setError(toApiUiError(err, "Could not load this booking.").message);
+        } finally {
+            setDetailLoading(false);
+        }
+    }, []);
+
+    // Deep link from a service request: ?tab=payouts&booking=ID
+    useEffect(() => { if (openId) void openDetail(openId); }, [openId, openDetail]);
+
+    const closeDetail = () => {
+        setDetail(null);
+        if (openId) router.replace("/admin/dashboard?tab=payouts", { scroll: false });
+    };
+
+    const run = async (key: string, fn: () => Promise<any>, done: string) => {
+        if (!detail) return;
+        setActing(key);
+        setError(null);
+        try {
+            await fn();
+            setNotice(done);
+            await Promise.all([openDetail(detail.id), load()]);
+            setNotice(done);
+        } catch (err) {
+            setError(toApiUiError(err, "That action did not go through.").message);
+        } finally {
+            setActing(null);
+        }
+    };
+
+    const pendingItems: any[] = (detail?.items ?? []).filter((i: any) => i.status === "PENDING");
+    const isClosed = detail ? CLOSED.includes(detail.status) : true;
+    const pages = Math.ceil(total / PAGE_SIZE);
+
+    return (
+        <div className="space-y-6" data-testid="admin-bookings">
+            <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <div>
+                        <Typography variant="h3" className="text-base font-black text-emerald-700 uppercase tracking-widest">Bookings</Typography>
+                        <p className="text-xs text-slate-600 mt-0.5">Totals, reservation fees, payment and refund status</p>
+                    </div>
+                    <label className="flex items-center gap-2 text-sm text-slate-700">
+                        Status
+                        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm">
+                            {STATUS_FILTER.map((s) => <option key={s} value={s}>{s ? s.replace(/_/g, " ").toLowerCase() : "All"}</option>)}
+                        </select>
+                    </label>
+                </div>
+
+                {error && <p role="alert" className="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>}
+                {state === "loading" && <div className="h-24 rounded-2xl bg-slate-50 animate-pulse" />}
+                {state === "ready" && rows.length === 0 && (
+                    <div className="text-center py-12 border border-dashed border-slate-200 rounded-2xl">
+                        <p className="text-sm text-slate-500 font-medium">No bookings recorded{status ? " with this status" : " yet"}.</p>
+                    </div>
+                )}
+
+                <ul className="space-y-3">
+                    {rows.map((b) => {
+                        const payments: any[] = Array.isArray(b.payments) ? [...b.payments] : [];
+                        payments.sort((x, y) => new Date(y.updatedAt || y.createdAt).getTime() - new Date(x.updatedAt || x.createdAt).getTime());
+                        const payStatus = payments[0]?.status || "NONE";
+                        const who = [b.user?.firstName, b.user?.lastName].filter(Boolean).join(" ") || maskPhone(b.user?.phone) || "Traveler";
+                        return (
+                            <li key={b.id} className="rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3" data-testid="admin-booking-row">
+                                <div className="min-w-0">
+                                    <p className="font-bold text-slate-900">#{b.id} <span className="font-normal text-slate-600">· {fmt(b.createdAt)} · {who}</span></p>
+                                    <p className="text-xs text-slate-600 mt-0.5">Total {rupees(b.totalAmount)} · Fee {rupees(b.reservationFeeAmount)}</p>
+                                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-slate-100 text-slate-700" data-testid="admin-payment-status">{payStatus}</span>
+                                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${b.status === "CONFIRMED" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"}`}>{b.status}</span>
+                                    </div>
+                                </div>
+                                <Button type="button" onClick={() => openDetail(b.id)} className="min-h-[44px] px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">Details</Button>
+                            </li>
+                        );
+                    })}
+                </ul>
+                {pages > 1 && <Pagination totalItems={total} itemsPerPage={PAGE_SIZE} currentPage={page} onPageChange={setPage} />}
+            </section>
+
+            {(detail || detailLoading) && (
+                <Modal isOpen onClose={closeDetail}>
+                    <div className="max-h-[80vh] overflow-y-auto space-y-4 pr-1" data-testid="admin-booking-detail">
+                        {!detail ? (
+                            <div className="h-24 rounded-2xl bg-slate-100 animate-pulse" />
+                        ) : (
+                            <>
+                                <div>
+                                    <Typography variant="h3" className="text-base font-black text-slate-900 pr-6">Booking #{detail.id}</Typography>
+                                    <p className="text-xs text-slate-600">{detail.status} · {detail.source === "ADMIN_MANUAL" ? "created by admin" : String(detail.source || "").replace(/_/g, " ").toLowerCase()}</p>
+                                </div>
+                                {notice && <p role="status" className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3">{notice}</p>}
+                                {error && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>}
+
+                                <p className="text-sm text-slate-700">
+                                    {detail.traveller?.name || "Traveller"} · {showPhone ? detail.traveller?.phone : maskPhone(detail.traveller?.phone)}{" "}
+                                    {!showPhone && detail.traveller?.phone && <button type="button" className="text-xs text-emerald-700 underline" onClick={() => setShowPhone(true)}>show</button>}
+                                </p>
+                                <p className="text-xs text-slate-600">
+                                    {fmt(detail.travelDate)}{detail.endDate ? ` – ${fmt(detail.endDate)}` : ""} · {detail.guestCount} guest{detail.guestCount === 1 ? "" : "s"} · Total {rupees(detail.totalAmount)} · Fee {rupees(detail.reservationFeeAmount)}
+                                </p>
+                                {detail.notes && <p className="text-xs text-slate-600">Note: {detail.notes}</p>}
+
+                                <section>
+                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Items</p>
+                                    <ul className="space-y-1.5">
+                                        {detail.items.map((i: any) => (
+                                            <li key={i.id} className="text-sm text-slate-800">
+                                                {i.service?.name ?? i.category} · {i.vendor?.businessName ?? "vendor"} · <span className="font-semibold">{i.status}</span>
+                                                {i.vendor?.contacts?.[0] ? <span className="text-slate-500"> · {i.vendor.contacts[0].name} {i.vendor.contacts[0].phoneMasked ?? ""}</span> : null}
+                                                {i.rejectionReason ? <span className="text-slate-500"> · {i.rejectionReason}</span> : null}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </section>
+
+                                <section>
+                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Payments</p>
+                                    {detail.payments.length === 0 ? (
+                                        <p className="text-sm text-slate-600">No payment started.</p>
+                                    ) : (
+                                        <ul className="space-y-2">
+                                            {detail.payments.map((p: any) => (
+                                                <li key={p.id} className="text-sm text-slate-800 flex flex-wrap items-center justify-between gap-2">
+                                                    <span>{rupees(p.amount)} · <span className="font-semibold">{p.status}</span>{p.failureReason ? ` · ${p.failureReason}` : ""}</span>
+                                                    {p.canRetryRefund && (
+                                                        <Button
+                                                            type="button"
+                                                            disabled={acting !== null}
+                                                            onClick={() => run(`refund-${p.id}`, () => retryAdminRefund(p.id), "Refund retried. Check the payment status below.")}
+                                                            className="min-h-[44px] px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold disabled:opacity-50"
+                                                        >
+                                                            {acting === `refund-${p.id}` ? "Retrying…" : "Retry refund"}
+                                                        </Button>
+                                                    )}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </section>
+
+                                <section>
+                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Notifications</p>
+                                    {detail.notifications.length === 0 ? (
+                                        <p className="text-xs text-slate-500">No notifications recorded for this booking.</p>
+                                    ) : (
+                                        <ul className="space-y-1.5" data-testid="admin-notifications-panel">
+                                            {detail.notifications.map((n: any) => (
+                                                <li key={n.id} className="text-xs text-slate-700">
+                                                    <span className="font-bold text-slate-900">{n.kind}</span> · {new Date(n.createdAt).toLocaleString("en-IN")} · {n.readAt ? "read" : "unread"} · external: {n.externalStatus}
+                                                    <div className="text-slate-500">{n.title}</div>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </section>
+
+                                <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                                    <Button type="button" onClick={closeDetail} className="min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 rounded-xl text-xs">Close</Button>
+                                    {!isClosed && (
+                                        <Button
+                                            type="button"
+                                            disabled={acting !== null}
+                                            onClick={() => { if (window.confirm(`Cancel booking #${detail.id}? Held dates are released and any paid reservation fee is refunded.`)) void run("cancel", () => cancelAdminBooking(detail.id), "Booking cancelled."); }}
+                                            className="min-h-[44px] bg-slate-100 hover:bg-rose-50 text-rose-700 border border-slate-300 font-bold px-4 rounded-xl text-xs disabled:opacity-50"
+                                        >
+                                            {acting === "cancel" ? "Cancelling…" : "Cancel booking"}
+                                        </Button>
+                                    )}
+                                    {!isClosed && pendingItems.length > 0 && (
+                                        <Button
+                                            type="button"
+                                            disabled={acting !== null}
+                                            onClick={() => { if (window.confirm("Only confirm if the vendor told you on the phone that they accept this booking.")) void run("confirm", () => confirmAdminBooking(detail.id, { note: "Confirmed by phone" }), "Marked as accepted by the vendor."); }}
+                                            className="min-h-[44px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 rounded-xl text-xs disabled:opacity-50"
+                                        >
+                                            {acting === "confirm" ? "Confirming…" : "Vendor said yes (confirm)"}
+                                        </Button>
+                                    )}
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </Modal>
+            )}
+        </div>
+    );
+}
