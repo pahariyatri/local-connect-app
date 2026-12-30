@@ -49,6 +49,7 @@ export type ManualBookingInput = {
   quantity?: number;
   guestCount: number;
   note?: string;
+  idempotencyKey?: string;
 };
 
 export const createManualBooking = async (body: ManualBookingInput): Promise<{ bookingId: number; status: string }> => {

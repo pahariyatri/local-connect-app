@@ -81,7 +81,9 @@ function VerifyOtpPageContent() {
         // Only skip it when the server now reports the phone as verified and the
         // target is a same-site path; otherwise fall through to PIN login.
         const safeTarget = redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : null;
-        if (signedInUser && safeTarget) {
+        const digits = (v?: string | null) => (v || '').replace(/\D/g, '').slice(-10);
+        const samePhone = !!signedInUser && digits(signedInUser.phone) !== '' && digits(signedInUser.phone) === digits(phone);
+        if (signedInUser && safeTarget && samePhone) {
           const refreshed = await refreshUser();
           if (refreshed?.phoneVerified) {
             setSuccess('Verified!');

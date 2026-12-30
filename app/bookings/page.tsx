@@ -18,6 +18,7 @@ interface Booking {
     travelDate: string;
     guestCount: number;
     createdAt: string;
+    source?: string;
     package?: { name?: string; destinations?: string[]; origin?: string };
     trip?: { name?: string };
     items?: { status?: string; service?: { name?: string } | null }[];
@@ -37,6 +38,15 @@ const STATUS_STYLE: Record<string, string> = {
 /** Paid (CONFIRMED) but a host has not accepted yet — don't call that "Confirmed". */
 const isWaitingForHost = (b: Booking) =>
     b.status === "CONFIRMED" && (b.items || []).some((i) => i.status === "PENDING");
+
+/** Partner-channel request: settled directly with the partner, no platform payment. */
+const partnerLabel = (b: Booking): string | null => {
+    if (b.source !== "PARTNER" || CANCELLED_STATUSES.includes(b.status) || b.status === "COMPLETED") return null;
+    const items = (b.items || []).filter((i) => i.status !== "REPLACED" && i.status !== "REMOVED");
+    if (items.some((i) => i.status === "REJECTED")) return "Partner declined";
+    if (items.length > 0 && items.every((i) => i.status === "ACCEPTED")) return "Partner accepted";
+    return "Partner request";
+};
 
 const STATUS_LABEL: Record<string, string> = {
     CONFIRMED: "Confirmed",
@@ -202,13 +212,13 @@ export default function BookingsListPage() {
                                 imageAlt={getTitle(booking)}
                                 title={getTitle(booking)}
                                 subtitle={
-                                    booking.travelDate
+                                    (booking.travelDate
                                         ? `${new Date(booking.travelDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}${booking.guestCount > 1 ? ` · ${booking.guestCount} guests` : ""}`
-                                        : "Date TBD"
+                                        : "Date TBD") + (partnerLabel(booking) ? " · Settled directly with your partner" : "")
                                 }
                                 cornerBadge={
-                                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ${isWaitingForHost(booking) ? "bg-amber-500 text-white" : STATUS_STYLE[booking.status] || STATUS_STYLE.CREATED}`}>
-                                        {isWaitingForHost(booking) ? "Paid – waiting for host" : STATUS_LABEL[booking.status] || booking.status}
+                                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ${partnerLabel(booking) ? "bg-amber-500 text-white" : isWaitingForHost(booking) ? "bg-amber-500 text-white" : STATUS_STYLE[booking.status] || STATUS_STYLE.CREATED}`}>
+                                        {partnerLabel(booking) ?? (isWaitingForHost(booking) ? "Paid – waiting for host" : STATUS_LABEL[booking.status] || booking.status)}
                                     </span>
                                 }
                                 priceLabel={`₹${Number(booking.totalAmount).toLocaleString()}`}

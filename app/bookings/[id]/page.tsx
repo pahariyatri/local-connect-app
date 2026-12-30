@@ -48,6 +48,7 @@ interface BookingData {
   tripSnapshot?: { destinations?: string[] };
   items?: BookingItemData[];
   createdAt: string;
+  source?: string;
 }
 
 // PAYMENT-FIRST MODEL (2026-09, see DECISION_LOG.md): a traveler pays the
@@ -264,8 +265,11 @@ export default function BookingDetailPage() {
   const payDisplay = status === 'PAYMENT_PENDING'
     ? (pay?.displayState ?? (payCheckFailed ? 'VERIFYING' : null))
     : null;
-  const isPayable = ['CREATED', 'PAYMENT_FAILED', 'VENDOR_ACCEPTED'].includes(status)
-    || (status === 'PAYMENT_PENDING' && !!pay?.retryable);
+  // Partner-channel bookings are settled directly between traveller and partner:
+  // no platform payment step, so no pay CTA / payment copy.
+  const isPartner = booking?.source === 'PARTNER';
+  const isPayable = !isPartner && (['CREATED', 'PAYMENT_FAILED', 'VENDOR_ACCEPTED'].includes(status)
+    || (status === 'PAYMENT_PENDING' && !!pay?.retryable));
   const isVerifying = payDisplay === 'VERIFYING';
   const pendingLabel =
     payDisplay === 'CANCELLED' ? 'Payment cancelled'
@@ -278,7 +282,11 @@ export default function BookingDetailPage() {
   const activeItems = (booking?.items || []).filter((i) => i.status !== 'REPLACED' && i.status !== 'REMOVED');
   // Payment-first: CONFIRMED means the fee is paid, not that the host has accepted yet.
   const waitingForHost = status === 'CONFIRMED' && activeItems.some((i) => i.status === 'PENDING');
-  const headline = waitingForHost
+  const partnerDeclined = isPartner && activeItems.some((i) => i.status === 'REJECTED');
+  const partnerAccepted = isPartner && activeItems.length > 0 && activeItems.every((i) => i.status === 'ACCEPTED');
+  const headline = isPartner && !isDeadEnd && status !== 'CONFIRMED' && status !== 'COMPLETED'
+    ? (partnerAccepted ? 'Partner accepted' : partnerDeclined ? 'Partner declined' : 'Partner request')
+    : waitingForHost
     ? 'Paid – waiting for host'
     : status === 'PAYMENT_PENDING' ? pendingLabel : STATUS_LABELS[status];
   const rejectedItems = activeItems.filter((i) => i.status === 'REJECTED');
@@ -311,17 +319,22 @@ export default function BookingDetailPage() {
           <div>
             <p className="font-semibold text-sm">{headline}</p>
             <p className="text-xs opacity-70 font-medium mt-0.5">
-              {status === 'CREATED' && "Pay the reservation fee to lock in your booking — local partners are being notified in the background."}
-              {status === 'PAYMENT_FAILED' && "Your payment didn't go through. No charge was made — try again below."}
+              {isPartner && !isDeadEnd && status !== 'COMPLETED' && (
+                partnerDeclined ? 'Partner request – settled directly with your partner. Your partner declined this request.'
+                : partnerAccepted ? 'Partner request – settled directly with your partner. Your partner accepted.'
+                : 'Partner request – settled directly with your partner. Waiting for your partner to accept or decline.'
+              )}
+              {!isPartner && status === 'CREATED' && "Pay the reservation fee to lock in your booking — local partners are being notified in the background."}
+              {!isPartner && status === 'PAYMENT_FAILED' && "Your payment didn't go through. No charge was made — try again below."}
               {status === 'REPLACEMENT_REQUIRED' && 'One or more partners couldn\'t confirm — pick a replacement below to continue.'}
-              {status === 'VENDOR_ACCEPTED' && 'Every local partner confirmed. Pay the reservation fee to lock it in.'}
-              {status === 'PAYMENT_PENDING' && payDisplay === 'CANCELLED' && 'Payment cancelled. Your booking has not been charged.'}
-              {status === 'PAYMENT_PENDING' && payDisplay === 'FAILED' && "Your payment didn't go through. No charge was made — try again below."}
-              {status === 'PAYMENT_PENDING' && (payDisplay === 'AWAITING_PAYMENT' || payDisplay === 'NOT_STARTED' || payDisplay === 'EXPIRED') && "Your payment hasn't been completed yet — no charge was made."}
-              {status === 'PAYMENT_PENDING' && isVerifying && "We're confirming your payment with Razorpay. Please don't pay again — if money left your account, this booking will update automatically."}
-              {status === 'PAYMENT_PENDING' && payDisplay === null && 'Checking with Razorpay...'}
-              {waitingForHost && "Your reservation fee is paid. The host has not accepted yet — if they decline, the fee is refunded."}
-              {status === 'CONFIRMED' && !waitingForHost && "Payment completed — we're handling the confirmations for you. Local partner contacts appear below as they confirm."}
+              {!isPartner && status === 'VENDOR_ACCEPTED' && 'Every local partner confirmed. Pay the reservation fee to lock it in.'}
+              {!isPartner && status === 'PAYMENT_PENDING' && payDisplay === 'CANCELLED' && 'Payment cancelled. Your booking has not been charged.'}
+              {!isPartner && status === 'PAYMENT_PENDING' && payDisplay === 'FAILED' && "Your payment didn't go through. No charge was made — try again below."}
+              {!isPartner && status === 'PAYMENT_PENDING' && (payDisplay === 'AWAITING_PAYMENT' || payDisplay === 'NOT_STARTED' || payDisplay === 'EXPIRED') && "Your payment hasn't been completed yet — no charge was made."}
+              {!isPartner && status === 'PAYMENT_PENDING' && isVerifying && "We're confirming your payment with Razorpay. Please don't pay again — if money left your account, this booking will update automatically."}
+              {!isPartner && status === 'PAYMENT_PENDING' && payDisplay === null && 'Checking with Razorpay...'}
+              {!isPartner && waitingForHost && "Your reservation fee is paid. The host has not accepted yet — if they decline, the fee is refunded."}
+              {!isPartner && status === 'CONFIRMED' && !waitingForHost && "Payment completed — we're handling the confirmations for you. Local partner contacts appear below as they confirm."}
               {status === 'VENDOR_REJECTED' && 'This booking could not be confirmed by local partners.'}
               {status === 'EXPIRED' && 'Local partners did not respond in time.'}
               {status === 'CANCELLED' && 'This booking was cancelled.'}
@@ -407,7 +420,7 @@ export default function BookingDetailPage() {
         )}
 
         {/* Fee vs vendor-pay breakdown — never implies the full trip is already paid */}
-        {(vendorPayTotal > 0 || feeAmount != null) && (
+        {!isPartner && (vendorPayTotal > 0 || feeAmount != null) && (
           <section className="mb-6 p-6 bg-slate-50 rounded-3xl border border-slate-100 space-y-3">
             <div className="flex justify-between items-center">
               <span className="text-xs font-medium text-slate-500">Estimated services total</span>
@@ -437,7 +450,7 @@ export default function BookingDetailPage() {
 
         {/* Payment verification in progress — never an endless spinner: a
             status check the traveler can repeat, plus support. */}
-        {status === 'PAYMENT_PENDING' && isVerifying && (
+        {!isPartner && status === 'PAYMENT_PENDING' && isVerifying && (
           <div className="mb-6 space-y-2">
             <button
               onClick={() => checkPayment(true)}
@@ -504,7 +517,7 @@ export default function BookingDetailPage() {
           </section>
         )}
 
-        {isReserved && user && user.name === 'User' && (
+        {isReserved && user && (user.name === 'User' || user.name === 'Traveller') && (
           <Link
             href={`/auth/name?redirectTo=${encodeURIComponent(`/bookings/${id}`)}`}
             className="mb-6 block p-4 rounded-2xl border border-slate-200 text-sm font-semibold text-emerald-700"

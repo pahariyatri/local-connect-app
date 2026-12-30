@@ -8,6 +8,7 @@ import { toNationalDigits } from "@/utils/validation";
 import { toApiUiError } from "@/utils/apiErrors";
 import { api } from "@/lib/apiClient";
 import { createVendorApplication, buildVendorOnboardRequest, getMyVendor } from "@/services/vendorService";
+import { getCategories, getSubcategories } from "@/services/catalogService";
 import { REGIONS } from "@/services/partnershipService";
 import { requestOtp } from "@/services/authService";
 import { useTouchedFields } from "@/hooks/useTouchedFields";
@@ -50,6 +51,28 @@ type FieldName =
   | "treks" | "agencyRegions" | "serviceName" | "price";
 
 const positiveInt = (v: string) => /^\d+$/.test(v.trim()) && Number(v) > 0;
+// API limits (POST /vendors/onboard)
+const MAX_SERVICE_NAME = 120;
+const MAX_UNITS = 500;
+const MAX_DESCRIPTION = 500;
+const MAX_AGENCY_REGIONS = 4;
+const unitsOk = (v: string) => positiveInt(v) && Number(v) <= MAX_UNITS;
+
+type CatalogNode = { id: number; name: string };
+/** Which catalogue category / default sub-category fits each onboarding vendor type. */
+const CATALOG_MATCH: Partial<Record<OnboardVendorType, { category: RegExp; sub: RegExp }>> = {
+  hotel: { category: /accommodation|stay/i, sub: /homestay|hotel/i },
+  transport: { category: /transport/i, sub: /private transport|taxi/i },
+  adventure: { category: /tour|activit|adventure/i, sub: /adventure|trek/i },
+  agency: { category: /tour|activit|adventure/i, sub: /adventure|trek/i },
+};
+
+const truncateText = (text: string, max: number) => {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+};
 
 export default function VendorOnboardingPage() {
   const router = useRouter();
@@ -125,6 +148,31 @@ export default function VendorOnboardingPage() {
   const [price, setPrice] = useState("");
   const [pricingUnit, setPricingUnit] = useState<PricingUnit>("PER_ROOM_NIGHT");
 
+  // Catalogue sub-category for the first service (existing catalog service, same as /vendor/services/new)
+  const [categories, setCategories] = useState<CatalogNode[]>([]);
+  const [subOptions, setSubOptions] = useState<CatalogNode[]>([]);
+  const [subcategoryId, setSubcategoryId] = useState<number | null>(null);
+  useEffect(() => {
+    getCategories()
+      .then((cats) => setCategories(Array.isArray(cats) ? cats : []))
+      .catch(() => setCategories([]));
+  }, []);
+  useEffect(() => {
+    const match = type ? CATALOG_MATCH[type] : undefined;
+    const cat = match ? categories.find((c) => match.category.test(c.name)) : undefined;
+    if (!match || !cat) { setSubOptions([]); setSubcategoryId(null); return; }
+    let cancelled = false;
+    getSubcategories(cat.id)
+      .then((subs) => {
+        if (cancelled) return;
+        const list: CatalogNode[] = Array.isArray(subs) ? subs : [];
+        setSubOptions(list);
+        setSubcategoryId((list.find((x) => match.sub.test(x.name)) ?? list[0])?.id ?? null);
+      })
+      .catch(() => { if (!cancelled) { setSubOptions([]); setSubcategoryId(null); } });
+    return () => { cancelled = true; };
+  }, [type, categories]);
+
   const { touched, markTouched, markAllTouched } = useTouchedFields<FieldName>();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -148,12 +196,12 @@ export default function VendorOnboardingPage() {
     type: !type ? "Choose what you offer." : undefined,
     businessName: businessName.trim().length < 1 ? "Business name is required." : undefined,
     city: city.trim().length < 1 ? "Add your place." : undefined,
-    rooms: type === "hotel" && !positiveInt(rooms) ? "Enter the number of rooms." : undefined,
+    rooms: type === "hotel" && !unitsOk(rooms) ? `Enter the number of rooms (1 to ${MAX_UNITS}).` : undefined,
     vehicle: type === "transport" && vehicle.trim().length < 2 ? "Enter your vehicle, e.g. Innova." : undefined,
-    seats: type === "transport" && !positiveInt(seats) ? "Enter the number of seats." : undefined,
+    seats: type === "transport" && !unitsOk(seats) ? `Enter the number of seats (1 to ${MAX_UNITS}).` : undefined,
     treks: type === "adventure" && treks.trim().length < 2 ? "List the treks you do." : undefined,
-    agencyRegions: isAgency && agencyRegions.length === 0 ? "Choose at least one region." : undefined,
-    serviceName: wantsService && serviceName.trim().length < 3 ? "Give this a clear name (at least 3 characters)." : undefined,
+    agencyRegions: isAgency && (agencyRegions.length === 0 || agencyRegions.length > MAX_AGENCY_REGIONS) ? `Choose 1 to ${MAX_AGENCY_REGIONS} regions.` : undefined,
+    serviceName: wantsService && (serviceName.trim().length < 3 || serviceName.trim().length > MAX_SERVICE_NAME) ? `Give this a clear name (3 to ${MAX_SERVICE_NAME} characters).` : undefined,
     price: wantsService && (!price || !(Number(price) > 0)) ? "Enter a price." : undefined,
   };
   const ALL_FIELDS = Object.keys(errors) as FieldName[];
@@ -170,7 +218,7 @@ export default function VendorOnboardingPage() {
       const names = agencyRegions.map((id) => REGIONS.find((r) => r.id === id)?.label ?? id).join(", ");
       parts.push(`Sells trips in ${names}.`);
     }
-    return parts.join(" ");
+    return truncateText(parts.join(" "), MAX_DESCRIPTION);
   };
 
   const handleVerifyPhone = async () => {
@@ -215,6 +263,7 @@ export default function VendorOnboardingPage() {
             ? {
                 firstService: {
                   name: serviceName,
+                  ...(subcategoryId ? { subcategoryId } : {}),
                   pricingUnit,
                   price: Number(price),
                   ...(type === "hotel" ? { units: Number(rooms) } : {}),
@@ -239,7 +288,7 @@ export default function VendorOnboardingPage() {
       setSubmitting(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, businessName, city, latitude, longitude, rooms, vehicle, seats, treks, agencyRegions, serviceName, price, pricingUnit, photoUrl, contactFirstName, contactLastName, isValid]);
+  }, [type, subcategoryId, businessName, city, latitude, longitude, rooms, vehicle, seats, treks, agencyRegions, serviceName, price, pricingUnit, photoUrl, contactFirstName, contactLastName, isValid]);
 
   // Role promotion: the new Role.Vendor JWT claim needs exactly one refresh-token
   // rotation (a second one trips the backend's reuse detection), done here on continue.
@@ -320,7 +369,7 @@ export default function VendorOnboardingPage() {
     <div>
       <header className="mb-6">
         <Typography variant="h1" className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
-          Join <span className="text-emerald-500">Free.</span>
+          Join <span className="text-emerald-500">Pahari Yatri.</span>
         </Typography>
         <p className="text-slate-500 font-medium mt-1 text-xs sm:text-sm">One screen. Payout and documents come later.</p>
       </header>
@@ -409,8 +458,9 @@ export default function VendorOnboardingPage() {
                     key={r.id}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => { setAgencyRegions((cur) => (on ? cur.filter((x) => x !== r.id) : [...cur, r.id])); markTouched("agencyRegions"); }}
-                    className={`min-h-[44px] px-4 rounded-full text-sm font-semibold border ${on ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-700 border-slate-300"}`}
+                    disabled={!on && agencyRegions.length >= MAX_AGENCY_REGIONS}
+                    onClick={() => { setAgencyRegions((cur) => (on ? cur.filter((x) => x !== r.id) : cur.length >= MAX_AGENCY_REGIONS ? cur : [...cur, r.id])); markTouched("agencyRegions"); }}
+                    className={`min-h-[44px] px-4 rounded-full text-sm font-semibold border disabled:opacity-40 ${on ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-700 border-slate-300"}`}
                   >
                     {r.label}
                   </button>
@@ -439,11 +489,20 @@ export default function VendorOnboardingPage() {
                 label="Service name"
                 name="serviceName"
                 value={serviceName}
-                onChange={(e) => { setServiceName(e.target.value); setServiceNameEdited(true); }}
+                onChange={(e) => { setServiceName(e.target.value.slice(0, MAX_SERVICE_NAME)); setServiceNameEdited(true); }}
                 onBlur={() => markTouched("serviceName")}
                 placeholder={isAgency ? "e.g. 3-day Kheerganga trip" : "e.g. Riverside room"}
                 error={touched.serviceName ? errors.serviceName : undefined}
               />
+              {subOptions.length > 0 && (
+                <Select
+                  label="Sub-category"
+                  name="subcategory"
+                  value={subOptions.find((o) => o.id === subcategoryId)?.name ?? ""}
+                  onChange={(e) => setSubcategoryId(subOptions.find((o) => o.name === e.target.value)?.id ?? null)}
+                  options={subOptions.map((o) => o.name)}
+                />
+              )}
               <div className="grid grid-cols-2 gap-4">
                 <Input label="Price (₹)" name="price" type="number" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} onBlur={() => markTouched("price")} placeholder="e.g. 1500" error={touched.price ? errors.price : undefined} />
                 <Select

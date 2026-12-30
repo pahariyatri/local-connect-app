@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Modal from "@/app/components/atoms/Modal";
 import Input from "@/app/components/atoms/Input";
 import Textarea from "@/app/components/atoms/Textarea";
@@ -69,7 +69,7 @@ export function RateNotes({ p, onSaved }: { p: Partnership; onSaved: (next: Part
   );
 }
 
-/** Partner's availability for a date and guests, plus "Send booking request". No fee is shown: none is charged here. */
+/** Partner's availability for a date and guests, plus "Send booking request". */
 export function PartnerBooking({ p }: { p: Partnership }) {
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(today());
@@ -81,6 +81,9 @@ export function PartnerBooking({ p }: { p: Partnership }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // One idempotency key per selection (regenerated when the request payload changes) + double-tap guard.
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
+  const sendingRef = useRef(false);
 
   const guestN = Math.max(1, parseInt(guests, 10) || 1);
   const nightN = Math.max(1, parseInt(nights, 10) || 1);
@@ -101,15 +104,23 @@ export function PartnerBooking({ p }: { p: Partnership }) {
   };
 
   const send = async () => {
-    if (pick == null) return;
+    if (pick == null || sendingRef.current) return;
+    sendingRef.current = true;
     setBusy(true);
     setErr(null);
     try {
-      await sendPartnerBookingRequest(p.id, { serviceId: pick, travelDate: date, endDate, guestCount: guestN, note: note.trim() || undefined });
+      const body = { serviceId: pick, travelDate: date, endDate, guestCount: guestN, note: note.trim() || undefined };
+      const sig = JSON.stringify(body);
+      if (!idemRef.current || idemRef.current.sig !== sig) {
+        const key = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        idemRef.current = { sig, key };
+      }
+      await sendPartnerBookingRequest(p.id, { ...body, idempotencyKey: idemRef.current.key });
       setDone(true);
     } catch (e) {
       setErr(toApiUiError(e, "Could not send the request.").message);
     } finally {
+      sendingRef.current = false;
       setBusy(false);
     }
   };
@@ -129,7 +140,7 @@ export function PartnerBooking({ p }: { p: Partnership }) {
           <h2 id="modal-title" className="text-lg font-bold text-slate-900 mb-3 pr-6">Book with {p.partner.businessName}</h2>
           {done ? (
             <div role="status">
-              <p className="text-sm text-slate-800">Request sent. {p.partner.businessName} will accept or decline it. You settle the price between you; nothing is charged here.</p>
+              <p className="text-sm text-slate-800">Request sent. {p.partner.businessName} will accept or decline it. Payment is settled directly between you and your partner.</p>
               <button type="button" onClick={() => setOpen(false)} className={`${btn} mt-4 bg-emerald-700 text-white`}>Done</button>
             </div>
           ) : (

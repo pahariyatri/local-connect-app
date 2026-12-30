@@ -227,6 +227,7 @@ export interface VendorOnboardInput {
   regions?: string[];
   firstService?: {
     name: string;
+    subcategoryId?: number;
     pricingUnit: OnboardPricingUnit;
     price: number;
     units?: number;
@@ -246,18 +247,19 @@ export const buildVendorOnboardRequest = (input: VendorOnboardInput): VendorOnbo
   const city = fs?.city?.trim();
   return {
     businessName: input.businessName.trim(),
-    description: input.description.trim(),
+    description: input.description.trim().slice(0, 500),
     types: [input.type],
     contactFirstName: input.contactFirstName.trim(),
     ...(input.contactLastName?.trim() ? { contactLastName: input.contactLastName.trim() } : {}),
-    ...(input.regions && input.regions.length ? { regions: input.regions } : {}),
+    ...(input.regions && input.regions.length ? { regions: input.regions.slice(0, 4) } : {}),
     ...(fs
       ? {
           firstService: {
-            name: fs.name.trim(),
+            name: fs.name.trim().slice(0, 120),
+            ...(fs.subcategoryId && fs.subcategoryId > 0 ? { subcategoryId: fs.subcategoryId } : {}),
             pricingUnit: fs.pricingUnit,
             price: fs.price,
-            ...(fs.units && fs.units > 0 ? { units: fs.units } : {}),
+            ...(fs.units && fs.units >= 1 && fs.units <= 500 ? { units: Math.floor(fs.units) } : {}),
             ...(city
               ? {
                   address: {

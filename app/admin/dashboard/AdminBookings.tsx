@@ -137,7 +137,7 @@ export default function AdminBookings() {
                         const payments: any[] = Array.isArray(b.payments) ? [...b.payments] : [];
                         payments.sort((x, y) => new Date(y.updatedAt || y.createdAt).getTime() - new Date(x.updatedAt || x.createdAt).getTime());
                         const payStatus = payments[0]?.status || "NONE";
-                        const who = [b.user?.firstName, b.user?.lastName].filter(Boolean).join(" ") || maskPhone(b.user?.phone) || "Traveler";
+                        const who = [b.user?.firstName, b.user?.lastName].filter(Boolean).join(" ") || (b.user?.phone ? maskPhone(b.user.phone) : "") || "Traveler";
                         return (
                             <li key={b.id} className="rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3" data-testid="admin-booking-row">
                                 <div className="min-w-0">
@@ -171,7 +171,7 @@ export default function AdminBookings() {
                                 {error && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>}
 
                                 <p className="text-sm text-slate-700">
-                                    {detail.traveller?.name || "Traveller"} · {showPhone ? detail.traveller?.phone : maskPhone(detail.traveller?.phone)}{" "}
+                                    {detail.traveller?.name || "Traveller"} · {detail.traveller?.phone ? (showPhone ? detail.traveller.phone : maskPhone(detail.traveller.phone)) : "no phone"}{" "}
                                     {!showPhone && detail.traveller?.phone && <button type="button" className="text-xs text-emerald-700 underline" onClick={() => setShowPhone(true)}>show</button>}
                                 </p>
                                 <p className="text-xs text-slate-600">

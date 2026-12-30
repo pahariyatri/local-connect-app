@@ -97,6 +97,7 @@ export type PartnerBookingRequest = {
   quantity?: number;
   guestCount: number;
   note?: string;
+  idempotencyKey?: string;
 };
 
 export const sendPartnerBookingRequest = async (id: number, body: PartnerBookingRequest): Promise<{ bookingId: number; status: string }> =>

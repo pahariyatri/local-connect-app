@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   REQUEST_CATEGORY_LABEL,
   REQUEST_STATUS_BADGE,
@@ -83,7 +83,7 @@ const maskPhone = (p?: string | null) => (p && p.length >= 4 ? `+91 ******${p.sl
 /**
  * Create a booking for the traveller who sent this request. The picker only
  * offers PUBLIC discovery results (approved services of verified vendors) and
- * the API re-checks both. No payment is taken: the booking waits for the vendor.
+ * the API re-checks both. The vendor confirms first; the traveller then pays the reservation fee.
  */
 function ManualBookingModal({ request, onClose, onCreated }: { request: any; onClose: () => void; onCreated: (bookingId: number) => void }) {
   const t = request.traveler || {};
@@ -97,14 +97,19 @@ function ManualBookingModal({ request, onClose, onCreated }: { request: any; onC
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // One idempotency key per modal open + double-submit guard.
+  const idemKey = useRef<string>(typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const submitting = useRef(false);
 
   const ready = !!service && phone.trim().length >= 8 && !!from && Number(guests) >= 1 && Number(quantity) >= 1;
   const submit = async () => {
-    if (!service) return;
+    if (!service || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setErr(null);
     try {
       const out = await createManualBooking({
+        idempotencyKey: idemKey.current,
         serviceRequestId: request.id,
         serviceId: service.id,
         travellerPhone: phone.trim(),
@@ -119,6 +124,7 @@ function ManualBookingModal({ request, onClose, onCreated }: { request: any; onC
     } catch (e) {
       setErr(toApiUiError(e, "Could not create the booking.").message);
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
@@ -127,7 +133,7 @@ function ManualBookingModal({ request, onClose, onCreated }: { request: any; onC
     <Modal isOpen onClose={onClose}>
       <div className="max-h-[80vh] overflow-y-auto space-y-3 pr-1" data-testid="admin-manual-booking">
         <Typography variant="h3" className="text-base font-black text-slate-900 pr-6">Create booking · {request.ref}</Typography>
-        <p className="text-xs text-slate-600">The vendor is asked to accept; no payment is taken now.</p>
+        <p className="text-xs text-slate-600">Vendor confirms first. Then the traveller pays the reservation fee from their booking page; unpaid bookings expire.</p>
         <div className="text-xs font-semibold text-slate-700">Service (verified vendors, approved services)
           <ServicePicker current={service} onPick={setService} />
         </div>
