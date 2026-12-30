@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/apiClient";
 import {
   respondToBookingItem as _respondToBookingItem,
@@ -101,6 +102,7 @@ const IN_FLIGHT: BookingStatus[] = ['CREATED', 'REPLACEMENT_REQUIRED', 'VENDOR_A
 export default function BookingDetailPage() {
   const { id } = useParams() as { id: string };
   const router = useRouter();
+  const { user } = useAuth();
 
   const [booking, setBooking] = useState<BookingData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -271,10 +273,14 @@ export default function BookingDetailPage() {
     : payDisplay === 'VERIFYING' ? 'Payment verification in progress'
     : payDisplay === 'AWAITING_PAYMENT' || payDisplay === 'NOT_STARTED' || payDisplay === 'EXPIRED' ? 'Complete your payment'
     : 'Checking payment status...';
-  const headline = status === 'PAYMENT_PENDING' ? pendingLabel : STATUS_LABELS[status];
   const isReserved = CONTACTS_UNLOCKED.includes(status);
   const isDeadEnd = ['CANCELLED', 'EXPIRED', 'VENDOR_REJECTED', 'ABANDONED'].includes(status);
   const activeItems = (booking?.items || []).filter((i) => i.status !== 'REPLACED' && i.status !== 'REMOVED');
+  // Payment-first: CONFIRMED means the fee is paid, not that the host has accepted yet.
+  const waitingForHost = status === 'CONFIRMED' && activeItems.some((i) => i.status === 'PENDING');
+  const headline = waitingForHost
+    ? 'Paid – waiting for host'
+    : status === 'PAYMENT_PENDING' ? pendingLabel : STATUS_LABELS[status];
   const rejectedItems = activeItems.filter((i) => i.status === 'REJECTED');
   const vendorPayTotal = Number(booking?.totalAmount || 0);
   const feeAmount = booking?.reservationFeeAmount != null ? Number(booking.reservationFeeAmount) : null;
@@ -314,7 +320,8 @@ export default function BookingDetailPage() {
               {status === 'PAYMENT_PENDING' && (payDisplay === 'AWAITING_PAYMENT' || payDisplay === 'NOT_STARTED' || payDisplay === 'EXPIRED') && "Your payment hasn't been completed yet — no charge was made."}
               {status === 'PAYMENT_PENDING' && isVerifying && "We're confirming your payment with Razorpay. Please don't pay again — if money left your account, this booking will update automatically."}
               {status === 'PAYMENT_PENDING' && payDisplay === null && 'Checking with Razorpay...'}
-              {status === 'CONFIRMED' && "Payment completed — we're handling the confirmations for you. Local partner contacts appear below as they confirm."}
+              {waitingForHost && "Your reservation fee is paid. The host has not accepted yet — if they decline, the fee is refunded."}
+              {status === 'CONFIRMED' && !waitingForHost && "Payment completed — we're handling the confirmations for you. Local partner contacts appear below as they confirm."}
               {status === 'VENDOR_REJECTED' && 'This booking could not be confirmed by local partners.'}
               {status === 'EXPIRED' && 'Local partners did not respond in time.'}
               {status === 'CANCELLED' && 'This booking was cancelled.'}
@@ -495,6 +502,15 @@ export default function BookingDetailPage() {
               </div>
             )}
           </section>
+        )}
+
+        {isReserved && user && user.name === 'User' && (
+          <Link
+            href={`/auth/name?redirectTo=${encodeURIComponent(`/bookings/${id}`)}`}
+            className="mb-6 block p-4 rounded-2xl border border-slate-200 text-sm font-semibold text-emerald-700"
+          >
+            Add your name so your host knows who is coming →
+          </Link>
         )}
 
         {isDeadEnd && (
