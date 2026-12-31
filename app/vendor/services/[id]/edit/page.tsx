@@ -182,7 +182,7 @@ export default function EditServicePage() {
     // R4-T13: going to review needs the details (the server checks too).
     if (submit && missingListingDetails(listingDetails, service.pricingUnit).length) {
       setShowDetailErrors(true);
-      setSaveError(`Before sending this listing for review, add: ${missingListingDetails(listingDetails, service.pricingUnit).join(", ")}.`);
+      setSaveError(`Before sending this service for review, add: ${missingListingDetails(listingDetails, service.pricingUnit).join(", ")}.`);
       document.getElementById("listing-details-heading")?.scrollIntoView({ block: "center" });
       return;
     }
