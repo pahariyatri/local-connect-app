@@ -121,18 +121,19 @@ export default function VendorBookingDetailPage() {
       {back}
 
       <header className="bg-white rounded-3xl border border-slate-100 shadow-sm p-5 sm:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-emerald-700">Booking #{booking.id}</p>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5 break-words">
-              {booking.items?.[0]?.service?.name || booking.packageName || "Trip request"}
-            </h1>
-            <p className="text-xs text-slate-500 mt-1">Requested {formatDate(booking.createdAt)}</p>
-          </div>
+        {/* Booking number + status badge on one row, title full width under
+            it: the badge beside the title squeezed long names into ~8 lines
+            at 390px (UX audit M3). */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p className="text-xs font-semibold text-emerald-700">Booking #{booking.id}</p>
           <span className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold ${VENDOR_STAGE_BADGE[stage]}`} data-testid="vendor-stage">
             {VENDOR_STAGE_LABEL[stage]}
           </span>
         </div>
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1 [overflow-wrap:anywhere]">
+          {booking.items?.[0]?.service?.name || booking.packageName || "Trip request"}
+        </h1>
+        <p className="text-xs text-slate-500 mt-1">Requested {formatDate(booking.createdAt)}</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
           <div className="rounded-2xl bg-slate-50 p-3"><p className="text-[11px] text-slate-500">Travel date</p><p className="text-sm font-bold text-slate-900">{formatDate(booking.travelDate)}</p></div>
           <div className="rounded-2xl bg-slate-50 p-3"><p className="text-[11px] text-slate-500">Until</p><p className="text-sm font-bold text-slate-900">{formatDate(booking.endDate)}</p></div>
@@ -167,13 +168,11 @@ export default function VendorBookingDetailPage() {
           const canDeliver = item.status === "ACCEPTED" && paid && !item.completedAt;
           return (
             <article key={item.id} className="bg-white rounded-3xl border border-slate-100 shadow-sm p-5" data-testid="vendor-booking-item">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-500">Day {item.day} · {item.category}{item.service?.city ? ` · ${item.service.city}` : ""}</p>
-                  <h3 className="text-base font-bold text-slate-900 break-words">{item.service?.name || "Service"}</h3>
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <p className="text-xs font-semibold text-slate-500">Day {item.day} · {item.category}{item.service?.city ? ` · ${item.service.city}` : ""}</p>
                 <span className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">{ITEM_STATUS_LABEL[item.status] || item.status}</span>
               </div>
+              <h3 className="mt-1 text-base font-bold text-slate-900 [overflow-wrap:anywhere]">{item.service?.name || "Service"}</h3>
               <dl className="mt-3">
                 <Row label="Quantity" value={item.quantity ?? 1} />
                 <Row label="Amount" value={formatInr(item.subtotal ?? item.vendorPrice)} />
