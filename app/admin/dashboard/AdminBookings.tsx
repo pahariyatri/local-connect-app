@@ -6,6 +6,7 @@ import Modal from "../../components/atoms/Modal";
 import Button from "../../components/atoms/Button";
 import Typography from "../../components/atoms/Typography";
 import Pagination from "../../components/molecules/Pagination";
+import InlineConfirm from "./InlineConfirm";
 import {
     cancelAdminBooking,
     confirmAdminBooking,
@@ -50,6 +51,8 @@ export default function AdminBookings() {
     const [acting, setActing] = useState<string | null>(null);
     const [showPhone, setShowPhone] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
+    // Which money-moving action is waiting for its inline "are you sure".
+    const [confirm, setConfirm] = useState<string | null>(null);
 
     const load = useCallback(async () => {
         setState("loading");
@@ -70,6 +73,7 @@ export default function AdminBookings() {
     const openDetail = useCallback(async (id: number) => {
         setDetailLoading(true);
         setNotice(null);
+        setConfirm(null);
         setShowPhone(false);
         try {
             setDetail(await getAdminBookingDetail(id));
@@ -92,6 +96,7 @@ export default function AdminBookings() {
     const run = async (key: string, fn: () => Promise<any>, done: string) => {
         if (!detail) return;
         setActing(key);
+        setConfirm(null);
         setError(null);
         try {
             await fn();
@@ -200,17 +205,40 @@ export default function AdminBookings() {
                                     ) : (
                                         <ul className="space-y-2">
                                             {detail.payments.map((p: any) => (
-                                                <li key={p.id} className="text-sm text-slate-800 flex flex-wrap items-center justify-between gap-2">
+                                                <li key={p.id} className="text-sm text-slate-800 flex flex-wrap items-center justify-between gap-2" data-testid="admin-payment-row">
                                                     <span>{rupees(p.amount)} · <span className="font-semibold">{paymentStatusLabel(p.status)}</span>{p.failureReason ? ` · ${p.failureReason}` : ""}</span>
-                                                    {p.canRetryRefund && (
+                                                    {p.canRetryRefund && confirm !== `refund-${p.id}` && (
                                                         <Button
                                                             type="button"
                                                             disabled={acting !== null}
-                                                            onClick={() => run(`refund-${p.id}`, () => retryAdminRefund(p.id), "Refund retried. Check the payment status below.")}
+                                                            onClick={() => setConfirm(`refund-${p.id}`)}
                                                             className="min-h-[44px] px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold disabled:opacity-50"
                                                         >
-                                                            {acting === `refund-${p.id}` ? "Retrying…" : "Retry refund"}
+                                                            Retry refund
                                                         </Button>
+                                                    )}
+                                                    {p.canCheckRefundStatus && (
+                                                        // Refund already exists at Razorpay: this only re-reads its status, no second refund.
+                                                        <Button
+                                                            type="button"
+                                                            disabled={acting !== null}
+                                                            onClick={() => run(`check-${p.id}`, () => retryAdminRefund(p.id), "Refund status checked with Razorpay. See the payment status below.")}
+                                                            className="min-h-[44px] px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-emerald-800 text-xs font-bold disabled:opacity-50"
+                                                            data-testid="admin-check-refund-status"
+                                                        >
+                                                            {acting === `check-${p.id}` ? "Checking…" : "Check refund status"}
+                                                        </Button>
+                                                    )}
+                                                    {p.canRetryRefund && confirm === `refund-${p.id}` && (
+                                                        <InlineConfirm
+                                                            testId="admin-retry-refund-confirm"
+                                                            message={`Retry the refund of ${rupees(p.amount)}? Razorpay is asked to refund it again.`}
+                                                            confirmLabel="Yes, retry refund"
+                                                            busy={acting === `refund-${p.id}`}
+                                                            busyLabel="Retrying…"
+                                                            onConfirm={() => void run(`refund-${p.id}`, () => retryAdminRefund(p.id), "Refund retried. Check the payment status below.")}
+                                                            onCancel={() => setConfirm(null)}
+                                                        />
                                                     )}
                                                 </li>
                                             ))}
@@ -234,13 +262,24 @@ export default function AdminBookings() {
                                     )}
                                 </section>
 
+                                {!isClosed && confirm === "cancel" && (
+                                    <InlineConfirm
+                                        testId="admin-cancel-confirm"
+                                        message={`Cancel booking #${detail.id}? Held dates are released and any paid reservation fee is refunded.`}
+                                        confirmLabel="Yes, cancel booking"
+                                        busy={acting === "cancel"}
+                                        busyLabel="Cancelling…"
+                                        onConfirm={() => void run("cancel", () => cancelAdminBooking(detail.id), "Booking cancelled.")}
+                                        onCancel={() => setConfirm(null)}
+                                    />
+                                )}
                                 <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
                                     <Button type="button" onClick={closeDetail} className="min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 rounded-xl text-xs">Close</Button>
-                                    {!isClosed && (
+                                    {!isClosed && confirm !== "cancel" && (
                                         <Button
                                             type="button"
                                             disabled={acting !== null}
-                                            onClick={() => { if (window.confirm(`Cancel booking #${detail.id}? Held dates are released and any paid reservation fee is refunded.`)) void run("cancel", () => cancelAdminBooking(detail.id), "Booking cancelled."); }}
+                                            onClick={() => setConfirm("cancel")}
                                             className="min-h-[44px] bg-slate-100 hover:bg-rose-50 text-rose-700 border border-slate-300 font-bold px-4 rounded-xl text-xs disabled:opacity-50"
                                         >
                                             {acting === "cancel" ? "Cancelling…" : "Cancel booking"}

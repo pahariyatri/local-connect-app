@@ -2,6 +2,7 @@
  * Admin Service — dashboard, analytics, vendor management
  */
 import { api } from '@/lib/apiClient';
+import type { StuckRefundRow } from '@/lib/stuckRefunds';
 
 // ═══════════════════ DASHBOARD ═══════════════════
 
@@ -36,6 +37,12 @@ export const cancelAdminBooking = async (bookingId: number, reason?: string) => 
 
 export const retryAdminRefund = async (paymentId: number) => {
   const raw = await api.post(`/admin/payments/${paymentId}/retry-refund`, {});
+  return (raw as any)?.data ?? raw;
+};
+
+/** Refunds needing an admin (failed, pending > olderThanHours, paid on a closed booking). Each row names its action. */
+export const getStuckRefunds = async (olderThanHours = 24): Promise<{ olderThanHours: number; total: number; items: StuckRefundRow[] }> => {
+  const raw = await api.get(`/admin/payments/stuck-refunds?olderThanHours=${olderThanHours}`, { skipCache: true });
   return (raw as any)?.data ?? raw;
 };
 

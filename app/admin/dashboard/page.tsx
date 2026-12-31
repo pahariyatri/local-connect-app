@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import AdminServiceRequests from "./AdminServiceRequests";
 import AdminPrebuiltVendors from "./AdminPrebuiltVendors";
 import AdminBookings from "./AdminBookings";
+import AdminStuckRefunds from "./AdminStuckRefunds";
 import AdminVendorReview, { RejectReasonModal, SERVICE_REJECT_REASONS, VENDOR_REJECT_REASONS } from "./AdminVendorReview";
 import Checkbox from "../../components/atoms/Checkbox";
 import MetricsCard from "../../components/organisms/MetricsCard";
@@ -51,6 +52,8 @@ type Dashboard = {
     vendors: { total: number; verified: number; pendingVerification: number };
     users: { total: number };
     traffic: { todaySessions: number; monthlySessions: number };
+    /** API 4d9fd6b; null when the count query failed. */
+    refunds?: { stuck: number; failed: number; pendingOver24h: number; paidOnClosedBooking: number } | null;
 };
 
 // growth, campaigns, supply_demand and referrals are hidden for now (code kept below).
@@ -461,6 +464,15 @@ function AdminDashboard() {
                 {activeTab === "payouts" && <AdminBookings />}
                 {activeTab === "overview" && (
                     <div className="space-y-8">
+                        <AdminStuckRefunds
+                            count={dashboard?.refunds?.stuck ?? 0}
+                            onChanged={async () => {
+                                try {
+                                    const dash = await getDashboard();
+                                    setDashboard(dash?.data || dash);
+                                } catch { /* the list already shows the new state */ }
+                            }}
+                        />
                         {/* High Priority Metric Cards */}
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                             <MetricsCard
