@@ -24,7 +24,7 @@ function linksFor(role: Role): { href: string; label: string }[] {
   if (role === 'Admin') {
     return [
       { href: '/admin/dashboard', label: 'Admin dashboard' },
-      { href: '/admin/dashboard?tab=vendors', label: 'Vendor & service queue' },
+      { href: '/admin/dashboard?tab=vendors', label: 'Review queue' },
       { href: '/admin/dashboard?tab=payouts', label: 'Bookings' },
       { href: '/profile', label: 'My profile' },
     ];

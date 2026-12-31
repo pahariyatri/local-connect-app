@@ -12,7 +12,7 @@ import { serviceReviewLabel } from "@/lib/status-labels";
  * imported as unverified DRAFTS. They are never public. On the call, create a
  * claim link bound to the vendor's own phone and share it with them. The
  * vendor claims, edits, adds photos and prices, and submits; approve in the
- * Vendor & service queue.
+ * Review queue.
  */
 const PAGE_SIZE = 20;
 
