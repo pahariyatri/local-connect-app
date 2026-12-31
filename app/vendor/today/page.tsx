@@ -254,6 +254,12 @@ export default function VendorTodayPage() {
                   </div>
                 </div>
               )}
+              {row.pricingUnit === "PER_VEHICLE_TRIP" && row.capacity !== null && row.capacity <= 1 && (
+                <div className="mt-3" data-testid="today-set-seats">
+                  <p className="text-sm font-medium text-slate-700">Set seats: how many passengers fit in this vehicle</p>
+                  <Link href={`/vendor/services/${row.serviceId}/edit`} className="inline-block mt-1 text-xs font-semibold text-emerald-700 underline underline-offset-2">Set seats</Link>
+                </div>
+              )}
               {unitsSet ? (
                 <p className="text-sm text-slate-600 mt-1">
                   <span className="font-bold text-slate-900">{row.remaining}</span> of {row.totalCapacity} {row.inventory.label} left

@@ -25,6 +25,7 @@ const UNIT_LABELS: Record<string, { short: string; long: string }> = {
     PER_ROOM_NIGHT: { short: "night", long: "per room per night" },
     PER_PERSON_NIGHT: { short: "person / night", long: "per person per night" },
     PER_VEHICLE_TRIP: { short: "trip", long: "per vehicle per trip" },
+    PER_VEHICLE_DAY: { short: "bike / day", long: "per bike per day" },
     PER_PERSON_ACTIVITY: { short: "person", long: "per person" },
 };
 
@@ -42,14 +43,74 @@ export function servicePriceUnit(
     return pricing?.priceUnit === "night" ? { short: "night", long: "per night" } : null;
 }
 
+type UnitLike = { pricingUnit?: string | null } | null | undefined;
+type CapacityLike = { pricingUnit?: string | null; capacity?: number | null } | null | undefined;
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * What the traveller's count stepper counts for this unit:
+ * taxi = passengers, bike rental = bikes, everything else = guests.
+ */
+export function countNoun(pricingUnit: string | null | undefined, count = 2): string {
+    const many = count !== 1;
+    if (pricingUnit === "PER_VEHICLE_TRIP") return many ? "passengers" : "passenger";
+    if (pricingUnit === "PER_VEHICLE_DAY") return many ? "bikes" : "bike";
+    return many ? "guests" : "guest";
+}
+
+/**
+ * A taxi whose seats were never set (capacity <= 1, the old onboarding
+ * default) must not read "Up to 1 guest" or cap passengers at 1.
+ */
+export function seatsUnknown(service: CapacityLike): boolean {
+    return service?.pricingUnit === "PER_VEHICLE_TRIP" && !((service.capacity ?? 0) > 1);
+}
+
+/**
+ * The one place capacity copy is written, per pricing unit.
+ * `short` for cards/chips, `long` for detail pages. null = say nothing.
+ */
+export function capacityLabel(service: CapacityLike, style: "short" | "long" = "long"): string | null {
+    const unit = service?.pricingUnit;
+    const n = Number(service?.capacity) || 0;
+    if (unit === "PER_VEHICLE_TRIP") {
+        if (seatsUnknown(service)) return "Seats: ask the host";
+        return style === "short" ? `${n} seats` : `Up to ${n} passengers`;
+    }
+    if (unit === "PER_VEHICLE_DAY") {
+        const riders = n > 0 ? n : 2;
+        return style === "short" ? plural(riders, "rider / bike", "riders / bike") : `Up to ${plural(riders, "rider", "riders")} per bike`;
+    }
+    if (n <= 0) return null;
+    if (unit === "PER_ROOM_NIGHT") return `Up to ${plural(n, "guest", "guests")} per room`;
+    return `Up to ${plural(n, "guest", "guests")}`;
+}
+
+/** /request category for "Need something different?" links, from the service's unit. */
+export function requestCategoryFor(pricingUnit: string | null | undefined): string {
+    if (pricingUnit === "PER_ROOM_NIGHT" || pricingUnit === "PER_PERSON_NIGHT") return "stay";
+    if (pricingUnit === "PER_VEHICLE_TRIP" || pricingUnit === "PER_VEHICLE_DAY") return "transport";
+    if (pricingUnit === "PER_PERSON_ACTIVITY") return "adventure";
+    return "other";
+}
+
+/** /request link with the category and place prefilled (source: service_page). */
+export function requestHref(pricingUnit: string | null | undefined, place?: string | null): string {
+    const qs = new URLSearchParams({ category: requestCategoryFor(pricingUnit), source: "service_page" });
+    if (place) qs.set("place", place);
+    return `/request?${qs.toString()}`;
+}
+
 /**
  * What the "guest count" actually counts for this service, so a taxi review
- * reads "2 seats" and not "2 guests". Singular/plural handled here.
+ * reads "2 passengers" and not "2 guests". For a bike rental, pass the
+ * booking's quantity to read "2 bikes". Singular/plural handled here.
  */
-export function guestCountLabel(
-    pricing: { pricingUnit?: string | null } | null | undefined,
-    count: number,
-): string {
-    const noun = pricing?.pricingUnit === "PER_VEHICLE_TRIP" ? "seat" : "guest";
-    return `${count} ${noun}${count === 1 ? "" : "s"}`;
+export function guestCountLabel(pricing: UnitLike, count: number, quantity?: number | null): string {
+    if (pricing?.pricingUnit === "PER_VEHICLE_DAY") {
+        const q = Number(quantity);
+        return Number.isFinite(q) && q > 0 ? plural(q, "bike", "bikes") : plural(count, "rider", "riders");
+    }
+    return `${count} ${countNoun(pricing?.pricingUnit, count)}`;
 }

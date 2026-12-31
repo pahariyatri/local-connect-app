@@ -170,6 +170,8 @@ export interface ServiceQuote {
   quantity: number;
   guestCount: number;
   nights: number;
+  /** Rooms / vehicles / bikes still free on every held day (public quote, counted units only). */
+  availableUnits?: number;
 }
 
 /**
@@ -180,12 +182,13 @@ export interface ServiceQuote {
  */
 export const getServiceQuote = async (
   serviceId: number | string,
-  params: { dateFrom?: string; dateTo?: string; guests?: number },
+  params: { dateFrom?: string; dateTo?: string; guests?: number; quantity?: number },
 ): Promise<ServiceQuote> => {
   const query = new URLSearchParams();
   if (params.dateFrom) query.set('dateFrom', params.dateFrom);
   if (params.dateTo) query.set('dateTo', params.dateTo);
   if (params.guests) query.set('guests', String(params.guests));
+  if (params.quantity && params.quantity > 1) query.set('quantity', String(params.quantity));
   const raw = await api.get(`/pricing/quote/${serviceId}?${query.toString()}`, { skipAuth: true, skipCache: true });
   return ((raw as any)?.data ?? raw) as ServiceQuote;
 };

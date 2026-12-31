@@ -10,6 +10,7 @@ import Card from "../../components/molecules/Card";
 import { getMyVendor } from "@/services/vendorService";
 import { getServicesByVendor } from "@/services/catalogService";
 import { toApiUiError } from "@/utils/apiErrors";
+import { capacityLabel, seatsUnknown } from "@/utils/price";
 import Loading from "@/app/components/atoms/Loading";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
 
@@ -221,8 +222,11 @@ function ServiceListPageContent() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                     <Icon name="users" className="w-3.5 h-3.5" />
-                    {service.capacity} guest{service.capacity === 1 ? "" : "s"} capacity
+                    {capacityLabel(service, "short") ?? `${service.capacity} guest${service.capacity === 1 ? "" : "s"}`}
                   </span>
+                  {seatsUnknown(service) && (
+                    <Link href={`/vendor/services/${service.id}/edit`} className="text-[10px] font-semibold text-emerald-700 underline underline-offset-2" data-testid="service-set-seats">Set seats</Link>
+                  )}
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${review.cls}`} data-testid="service-review-status">{review.label}</span>
                   {!image && (
                     <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-700">

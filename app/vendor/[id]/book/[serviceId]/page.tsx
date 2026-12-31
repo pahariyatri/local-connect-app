@@ -11,7 +11,8 @@ import { searchDiscoveryServices } from "@/services/searchService";
 import { createDirectBooking } from "@/services/bookingService";
 import { getServiceQuote, ServiceQuote } from "@/services/catalogService";
 import { ApiClientError } from "@/lib/apiClient";
-import { servicePriceUnit, guestCountLabel } from "@/utils/price";
+import Link from "next/link";
+import { servicePriceUnit, guestCountLabel, capacityLabel, countNoun, requestHref, seatsUnknown } from "@/utils/price";
 import StayCalendar, { formatShort } from "../../../../components/molecules/StayCalendar";
 
 interface BookingService {
@@ -24,6 +25,17 @@ interface BookingService {
   capacity: number;
   category: string;
   image: string;
+}
+
+/** Upper bound for a taxi whose seats are not set (same as the onboarding seats limit). */
+const MAX_PARTY = 60;
+/** Bike stepper cap until the quote says how many are free. */
+const MAX_BIKES = 10;
+
+/** "Up to 2 riders per bike (rider + pillion)" — copy only; not enforced. */
+function ridersNote(capacity: number): string {
+  const n = capacity > 0 ? capacity : 2;
+  return n === 2 ? "Up to 2 riders per bike (rider + pillion)" : `Up to ${n} ${n === 1 ? "rider" : "riders"} per bike`;
 }
 
 interface HostInfo {
@@ -66,6 +78,16 @@ function BookServicePageContent() {
     return g > 0 ? g : 1;
   });
   const [notes, setNotes] = useState(() => searchParams.get("notes") || "");
+  // Taxi: pickup and drop points travel to the host inside the booking note (already shown in the vendor inbox).
+  const [pickup, setPickup] = useState(() => searchParams.get("pickup") || "");
+  const [drop, setDrop] = useState(() => searchParams.get("drop") || "");
+  // Bike rental: how many bikes.
+  const [quantity, setQuantity] = useState(() => {
+    const q = Number(searchParams.get("qty"));
+    return q > 0 ? Math.floor(q) : 1;
+  });
+  // Taxi: the traveller tapped + past the seats; show the request note instead of allowing it.
+  const [overSeats, setOverSeats] = useState(false);
   const [quote, setQuote] = useState<ServiceQuote | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -143,8 +165,9 @@ function BookServicePageContent() {
       try {
         const q = await getServiceQuote(service.id, {
           dateFrom: travelDate,
-          dateTo: endDate || undefined,
+          dateTo: hasEndDate ? endDate || undefined : undefined,
           guests: guestCount,
+          quantity: isBike ? quantity : undefined,
         });
         if (!cancelled) setQuote(q);
       } catch {
@@ -157,7 +180,8 @@ function BookServicePageContent() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [service, travelDate, endDate, guestCount]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hasEndDate/isBike derive from service
+  }, [service, travelDate, endDate, guestCount, quantity]);
 
   const nights = (() => {
     if (!travelDate || !endDate) return 0;
@@ -166,14 +190,35 @@ function BookServicePageContent() {
     return Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
   })();
   const isNightlyService = service?.unit.toLowerCase().includes("night") ?? false;
+  const isTrip = service?.pricingUnit === "PER_VEHICLE_TRIP";
+  const isBike = service?.pricingUnit === "PER_VEHICLE_DAY";
+  // Stays (check-in/out) and bike rentals (pickup/return) take two dates; taxis and activities one.
+  const hasEndDate = isNightlyService || isBike;
+  const seatsKnown = isTrip && !seatsUnknown(service);
+  // A taxi with no seats set is not capped at 1 (that was the "Up to 1 guest" bug): the request
+  // goes to the host, who confirms. MAX_PARTY is the onboarding upper bound for seats.
+  const maxGuests = !service ? 1 : isTrip ? (seatsKnown ? service.capacity : MAX_PARTY) : service.capacity;
+  const maxBikes = typeof quote?.availableUnits === "number" ? quote.availableUnits : MAX_BIKES;
+  const startLabel = isBike ? "Pickup" : "Check-in";
+  const endLabel = isBike ? "Return" : "Check-out";
+  const spanNoun = isBike ? { one: "day", many: "days" } : { one: "night", many: "nights" };
+  // Pickup / drop points go first in the host note, the traveller's own note after.
+  const composedNotes = [
+    isTrip && pickup.trim() ? `Pickup: ${pickup.trim()}` : "",
+    isTrip && drop.trim() ? `Drop: ${drop.trim()}` : "",
+    notes.trim(),
+  ].filter(Boolean).join("\n");
 
   // Same selections carried along so signing in resumes exactly where the
   // traveler left off, via the URL instead of a sessionStorage side-channel.
   const currentUrlWithSelections = () => {
     const qs = new URLSearchParams();
     if (travelDate) qs.set("date", travelDate);
-    if (endDate) qs.set("endDate", endDate);
+    if (endDate && hasEndDate) qs.set("endDate", endDate);
     if (guestCount > 1) qs.set("guests", String(guestCount));
+    if (isBike && quantity > 1) qs.set("qty", String(quantity));
+    if (isTrip && pickup) qs.set("pickup", pickup);
+    if (isTrip && drop) qs.set("drop", drop);
     if (notes) qs.set("notes", notes);
     const qsStr = qs.toString();
     return `${window.location.pathname}${qsStr ? `?${qsStr}` : ""}`;
@@ -203,13 +248,16 @@ function BookServicePageContent() {
     setIsSubmitting(true);
     setDateError(null);
     try {
+      const sendEnd = hasEndDate ? endDate || undefined : undefined;
+      const sendQty = isBike ? quantity : undefined;
       const result = await createDirectBooking({
         serviceId: Number(service.id),
         travelDate,
-        endDate: endDate || undefined,
+        endDate: sendEnd,
         guestCount,
-        notes: notes || undefined,
-        idempotencyKey: idempotencyKeyFor(JSON.stringify([service.id, travelDate, endDate, guestCount, notes])),
+        quantity: sendQty,
+        notes: composedNotes ? composedNotes.slice(0, 1000) : undefined,
+        idempotencyKey: idempotencyKeyFor(JSON.stringify([service.id, travelDate, sendEnd, guestCount, sendQty, composedNotes])),
       }, { destination: host?.hometown });
       showNotification(result.message || "Booking request sent successfully!", "success");
       // PAYMENT-FIRST MODEL (2026-09, see DECISION_LOG.md): pay immediately
@@ -282,28 +330,28 @@ function BookServicePageContent() {
         {/* Date Selection */}
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {isNightlyService ? "Your dates" : "Travel date"}
+            {isBike ? "Pickup and return" : isNightlyService ? "Your dates" : isTrip ? "Pickup date" : "Travel date"}
           </p>
           <button
             type="button"
             onClick={() => setIsCalendarOpen((o) => !o)}
-            aria-label={isNightlyService ? "Choose check-in and check-out dates" : "Choose travel date"}
+            aria-label={isBike ? "Choose pickup and return dates" : isNightlyService ? "Choose check-in and check-out dates" : isTrip ? "Choose pickup date" : "Choose travel date"}
             aria-expanded={isCalendarOpen}
             data-testid="date-trigger"
             className={`w-full rounded-2xl border-2 bg-white text-left transition-colors ${
               isCalendarOpen ? "border-emerald-600" : travelDate ? "border-slate-300 hover:border-slate-400" : "border-emerald-500/70 hover:border-emerald-600"
             }`}
           >
-            {isNightlyService ? (
+            {hasEndDate ? (
               <div className="grid grid-cols-2 divide-x divide-slate-200">
                 <div className={`px-4 py-3 rounded-tl-2xl ${isCalendarOpen && (!travelDate || endDate) ? "bg-emerald-50" : ""}`}>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Check-in</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{startLabel}</p>
                   <p className={`text-sm font-bold ${travelDate ? "text-slate-900" : "text-slate-400"}`}>
                     {travelDate ? formatShort(travelDate) : "Add date"}
                   </p>
                 </div>
                 <div className={`px-4 py-3 rounded-tr-2xl ${isCalendarOpen && travelDate && !endDate ? "bg-emerald-50" : ""}`}>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Check-out</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{endLabel}</p>
                   <p className={`text-sm font-bold ${endDate ? "text-slate-900" : "text-slate-400"}`}>
                     {endDate ? formatShort(endDate) : "Add date"}
                   </p>
@@ -311,7 +359,7 @@ function BookServicePageContent() {
               </div>
             ) : (
               <div className="px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Date</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{isTrip ? "Pickup date" : "Date"}</p>
                 <p className={`text-sm font-bold ${travelDate ? "text-slate-900" : "text-slate-400"}`}>
                   {travelDate ? formatShort(travelDate) : "Add date"}
                 </p>
@@ -319,7 +367,7 @@ function BookServicePageContent() {
             )}
             <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2 text-xs">
               <span className="font-semibold text-emerald-700">
-                {nights > 0 ? `${nights} ${nights === 1 ? "night" : "nights"}` : isCalendarOpen ? "Picking dates…" : "Tap to open calendar"}
+                {nights > 0 && hasEndDate ? `${nights} ${nights === 1 ? spanNoun.one : spanNoun.many}` : isCalendarOpen ? "Picking dates…" : "Tap to open calendar"}
               </span>
               <span aria-hidden="true" className={`text-slate-500 transition-transform ${isCalendarOpen ? "rotate-180" : ""}`}>▾</span>
             </div>
@@ -327,7 +375,10 @@ function BookServicePageContent() {
 
           {isCalendarOpen && (
             <StayCalendar
-              mode={isNightlyService ? "range" : "single"}
+              mode={hasEndDate ? "range" : "single"}
+              startLabel={startLabel}
+              endLabel={endLabel}
+              spanNoun={spanNoun}
               start={travelDate}
               end={endDate}
               onChange={(s, e) => {
@@ -335,7 +386,7 @@ function BookServicePageContent() {
                 setEndDate(e);
                 setDateError(null);
               }}
-              autoClose={!isNightlyService}
+              autoClose={!hasEndDate}
               showFields={false}
               onDone={() => setIsCalendarOpen(false)}
             />
@@ -348,36 +399,121 @@ function BookServicePageContent() {
           </p>
         )}
 
-        {/* Guest Counter */}
-        <div className="space-y-1.5">
-          <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
-            Number of Guests (Max {service.capacity})
-          </label>
-          <div className="flex items-center justify-between p-2 rounded-2xl border border-slate-200 bg-white">
-            <button
-              type="button"
-              onClick={() => setGuestCount((g) => Math.max(1, g - 1))}
-              disabled={guestCount <= 1}
-              className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-black text-sm flex items-center justify-center shadow-2xs hover:bg-slate-100 transition-all active:scale-95"
-            >
-              −
-            </button>
-            <div className="text-center">
-              <span className="text-sm font-black text-slate-900 block leading-tight">
-                {guestCount} {guestCount === 1 ? "Guest" : "Guests"}
-              </span>
-              <span className="text-[9px] font-bold text-slate-400">Up to {service.capacity} permitted</span>
+        {isBike ? (
+          /* Bike rental: count bikes, not guests */
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
+              Bikes{typeof quote?.availableUnits === "number" ? ` (${quote.availableUnits} available)` : ""}
+            </label>
+            <div className="flex items-center justify-between p-2 rounded-2xl border border-slate-200 bg-white" data-testid="bike-stepper">
+              <button
+                type="button"
+                aria-label="Fewer bikes"
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                disabled={quantity <= 1}
+                className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-black text-sm flex items-center justify-center shadow-2xs hover:bg-slate-100 transition-all active:scale-95"
+              >
+                −
+              </button>
+              <div className="text-center">
+                <span className="text-sm font-black text-slate-900 block leading-tight" data-testid="bike-count">
+                  {quantity} {quantity === 1 ? "Bike" : "Bikes"}
+                </span>
+                <span className="text-[9px] font-bold text-slate-400">{ridersNote(service.capacity)}</span>
+              </div>
+              <button
+                type="button"
+                aria-label="More bikes"
+                onClick={() => setQuantity((q) => Math.min(Math.max(1, maxBikes), q + 1))}
+                disabled={quantity >= maxBikes}
+                className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-black text-sm flex items-center justify-center shadow-2xs hover:bg-slate-100 transition-all active:scale-95"
+              >
+                +
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setGuestCount((g) => Math.min(service.capacity, g + 1))}
-              disabled={guestCount >= service.capacity}
-              className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-black text-sm flex items-center justify-center shadow-2xs hover:bg-slate-100 transition-all active:scale-95"
-            >
-              +
-            </button>
           </div>
-        </div>
+        ) : (
+          /* Guest / passenger counter */
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
+              {isTrip
+                ? seatsKnown ? `Passengers (Max ${service.capacity})` : "Passengers"
+                : `Number of Guests (Max ${service.capacity})`}
+            </label>
+            <div className="flex items-center justify-between p-2 rounded-2xl border border-slate-200 bg-white" data-testid="guest-stepper">
+              <button
+                type="button"
+                aria-label={isTrip ? "Fewer passengers" : "Fewer guests"}
+                onClick={() => { setOverSeats(false); setGuestCount((g) => Math.max(1, g - 1)); }}
+                disabled={guestCount <= 1}
+                className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-black text-sm flex items-center justify-center shadow-2xs hover:bg-slate-100 transition-all active:scale-95"
+              >
+                −
+              </button>
+              <div className="text-center">
+                <span className="text-sm font-black text-slate-900 block leading-tight" data-testid="guest-count">
+                  {guestCount} {isTrip ? (guestCount === 1 ? "Passenger" : "Passengers") : guestCount === 1 ? "Guest" : "Guests"}
+                </span>
+                <span className="text-[9px] font-bold text-slate-400">
+                  {isTrip ? capacityLabel(service) : `Up to ${service.capacity} permitted`}
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-label={isTrip ? "More passengers" : "More guests"}
+                onClick={() => {
+                  // Taxi: one more than the seats shows the request note instead.
+                  if (seatsKnown && guestCount >= maxGuests) { setOverSeats(true); return; }
+                  setGuestCount((g) => Math.min(maxGuests, g + 1));
+                }}
+                disabled={seatsKnown ? overSeats : guestCount >= maxGuests}
+                className="w-11 h-11 rounded-xl bg-white border border-slate-200 disabled:opacity-30 text-slate-800 font-black text-sm flex items-center justify-center shadow-2xs hover:bg-slate-100 transition-all active:scale-95"
+              >
+                +
+              </button>
+            </div>
+            {overSeats && (
+              <p className="text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-2xl p-3" role="status" data-testid="over-seats-note">
+                This vehicle has {service.capacity} seats. For bigger groups,{" "}
+                <Link href={requestHref(service.pricingUnit, host.hometown)} className="font-semibold text-emerald-700 underline underline-offset-2">
+                  send a request
+                </Link>{" "}
+                and we will arrange more vehicles.
+              </p>
+            )}
+          </div>
+        )}
+
+        {isTrip && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label htmlFor="booking-pickup" className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
+                Pickup point
+              </label>
+              <input
+                id="booking-pickup"
+                value={pickup}
+                onChange={(e) => setPickup(e.target.value)}
+                maxLength={120}
+                placeholder="e.g. Kasol bus stand"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 bg-white"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="booking-drop" className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
+                Drop point
+              </label>
+              <input
+                id="booking-drop"
+                value={drop}
+                onChange={(e) => setDrop(e.target.value)}
+                maxLength={120}
+                placeholder="e.g. Bhuntar airport"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 bg-white"
+              />
+            </div>
+          </div>
+        )}
 
         <div className="space-y-1.5">
           <label htmlFor="booking-notes" className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
@@ -417,7 +553,9 @@ function BookServicePageContent() {
           </div>
           {quote && (
             <span className="text-[10px] font-bold text-slate-300 bg-white/10 px-2.5 py-1 rounded-lg">
-              {quote.nights > 0 && service.unit.includes("night")
+              {isBike
+                ? `₹${quote.unitPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })} × ${quote.nights} ${quote.nights === 1 ? "day" : "days"} × ${quote.quantity} ${countNoun(service.pricingUnit, quote.quantity)}`
+                : quote.nights > 0 && service.unit.includes("night")
                 ? `₹${quote.unitPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })} × ${quote.nights} night${quote.nights > 1 ? "s" : ""}`
                 : guestCountLabel({ pricingUnit: service.pricingUnit }, quote.guestCount)}
             </span>
@@ -436,6 +574,11 @@ function BookServicePageContent() {
             <p className="text-[11px] text-slate-500 pt-1">The reservation fee is a platform fee on top of the service amount. If the host declines your request, it is refunded.</p>
           </div>
         )}
+        <p className="text-xs text-slate-500">
+          <Link href={requestHref(service.pricingUnit, host.hometown)} className="font-semibold text-emerald-700 underline underline-offset-2" data-testid="booking-request-link">
+            Need something different? Send a request
+          </Link>
+        </p>
       </main>
 
       {/* Sticky Submit — offset above the mobile bottom nav (fixed bottom-0,

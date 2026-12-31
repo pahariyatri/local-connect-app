@@ -24,6 +24,8 @@ export interface ServiceDayAvailability extends DayAvailability {
   serviceId: number;
   serviceName: string;
   pricingUnit: string | null;
+  /** Seats / guests per room / riders per bike; null on an older API. */
+  capacity: number | null;
   reviewStatus: string;
   isAvailable: boolean;
   inventory: ServiceInventory;
@@ -55,6 +57,7 @@ const mapMine = (r: any, date: string): ServiceDayAvailability => ({
   serviceId: num(r?.serviceId),
   serviceName: String(r?.name ?? "Service"),
   pricingUnit: r?.pricingUnit ?? null,
+  capacity: r?.capacity == null ? null : num(r.capacity),
   reviewStatus: String(r?.reviewStatus ?? ""),
   isAvailable: r?.isAvailable !== false,
   inventory: mapInventory(r?.inventory),

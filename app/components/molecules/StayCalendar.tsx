@@ -27,6 +27,8 @@ type Props = {
   className?: string;
   /** Hide the built-in check-in/check-out boxes when the page already shows them. */
   showFields?: boolean;
+  /** What the range counts: nights for stays, days for a bike rental. */
+  spanNoun?: { one: string; many: string };
 };
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -60,6 +62,7 @@ export default function StayCalendar({
   endLabel = "Check-out",
   className = "",
   showFields = true,
+  spanNoun = { one: "night", many: "nights" },
 }: Props) {
   const today = toLocalDateString(new Date());
   const [month, setMonth] = useState(() => {
@@ -214,9 +217,9 @@ export default function StayCalendar({
         <p className="text-sm text-slate-700">
           {mode === "range"
             ? nights > 0
-              ? <><strong>{nights} {nights === 1 ? "night" : "nights"}</strong> · {formatShort(start)} → {formatShort(end)}</>
+              ? <><strong>{nights} {nights === 1 ? spanNoun.one : spanNoun.many}</strong> · {formatShort(start)} → {formatShort(end)}</>
               : start
-                ? "Pick a check-out date"
+                ? `Pick a ${endLabel.toLowerCase()} date`
                 : "No dates yet"
             : start
               ? <strong>{formatShort(start)}</strong>

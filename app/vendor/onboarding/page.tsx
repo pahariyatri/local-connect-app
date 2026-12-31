@@ -16,6 +16,8 @@ import { trackVendorApplyStart, trackVendorApplySubmit } from "@/lib/analytics";
 import {
   PRICING_UNIT_OPTIONS,
   DEFAULT_UNIT_BY_VENDOR_TYPE,
+  capacityFieldFor,
+  defaultsForCategory,
   DEFAULT_SERVICE_NAME_BY_VENDOR_TYPE,
   type OnboardVendorType,
   type PricingUnit,
@@ -47,7 +49,7 @@ const CATEGORY_NOUN: Record<OnboardVendorType, string> = {
 };
 
 type FieldName =
-  | "contactFirstName" | "type" | "businessName" | "city" | "rooms" | "vehicle" | "seats"
+  | "contactFirstName" | "type" | "businessName" | "city" | "rooms" | "vehicle" | "capacity"
   | "treks" | "agencyRegions" | "serviceName" | "price";
 
 const positiveInt = (v: string) => /^\d+$/.test(v.trim()) && Number(v) > 0;
@@ -57,6 +59,8 @@ const MAX_UNITS = 500;
 const MAX_DESCRIPTION = 500;
 const MAX_AGENCY_REGIONS = 4;
 const unitsOk = (v: string) => positiveInt(v) && Number(v) <= MAX_UNITS;
+const MAX_CAPACITY = 60;
+const capacityOk = (v: string) => positiveInt(v) && Number(v) <= MAX_CAPACITY;
 
 type CatalogNode = { id: number; name: string };
 /** Which catalogue category / default sub-category fits each onboarding vendor type. */
@@ -135,7 +139,11 @@ export default function VendorOnboardingPage() {
   // Category-specific field
   const [rooms, setRooms] = useState("");
   const [vehicle, setVehicle] = useState("");
-  const [seats, setSeats] = useState("");
+  // First service capacity: guests per room / seats / riders per bike / group size (label follows the pricing unit).
+  const [capacity, setCapacity] = useState("");
+  const [capacityEdited, setCapacityEdited] = useState(false);
+  // Set once the vendor picks "Priced" themselves; until then a bike/scooter name switches the unit.
+  const [unitEdited, setUnitEdited] = useState(false);
   const [treks, setTreks] = useState("");
   const [agencyRegions, setAgencyRegions] = useState<string[]>([]);
 
@@ -167,7 +175,8 @@ export default function VendorOnboardingPage() {
         if (cancelled) return;
         const list: CatalogNode[] = Array.isArray(subs) ? subs : [];
         setSubOptions(list);
-        setSubcategoryId((list.find((x) => match.sub.test(x.name)) ?? list[0])?.id ?? null);
+        const pick = (list.find((x) => match.sub.test(x.name)) ?? list[0]) ?? null;
+        setSubcategoryId(pick?.id ?? null);
       })
       .catch(() => { if (!cancelled) { setSubOptions([]); setSubcategoryId(null); } });
     return () => { cancelled = true; };
@@ -183,8 +192,17 @@ export default function VendorOnboardingPage() {
     setType(t);
     markTouched("type");
     setPricingUnit(DEFAULT_UNIT_BY_VENDOR_TYPE[t]);
+    if (!capacityEdited) setCapacity(String(capacityFieldFor(DEFAULT_UNIT_BY_VENDOR_TYPE[t]).capacityDefault));
     // Prefill the service name from the category until the vendor types their own.
     if (!serviceNameEdited) setServiceName(DEFAULT_SERVICE_NAME_BY_VENDOR_TYPE[t]);
+  };
+
+  const capacityField = capacityFieldFor(pricingUnit);
+  /** Switch the first service's unit; capacity default and the prefilled name follow until the vendor edits them. */
+  const applyUnit = (unit: PricingUnit, keepName = false) => {
+    setPricingUnit(unit);
+    if (!capacityEdited) setCapacity(String(capacityFieldFor(unit).capacityDefault));
+    if (!keepName && !serviceNameEdited && type === "transport") setServiceName(unit === "PER_VEHICLE_DAY" ? "Bike rental" : DEFAULT_SERVICE_NAME_BY_VENDOR_TYPE.transport);
   };
 
   const isAgency = type === "agency";
@@ -198,7 +216,7 @@ export default function VendorOnboardingPage() {
     city: city.trim().length < 1 ? "Add your place." : undefined,
     rooms: type === "hotel" && !unitsOk(rooms) ? `Enter the number of rooms (1 to ${MAX_UNITS}).` : undefined,
     vehicle: type === "transport" && vehicle.trim().length < 2 ? "Enter your vehicle, e.g. Innova." : undefined,
-    seats: type === "transport" && !unitsOk(seats) ? `Enter the number of seats (1 to ${MAX_UNITS}).` : undefined,
+    capacity: wantsService && !capacityOk(capacity) ? `Enter ${capacityField.capacityLabel.toLowerCase()} (1 to ${MAX_CAPACITY}).` : undefined,
     treks: type === "adventure" && treks.trim().length < 2 ? "List the treks you do." : undefined,
     agencyRegions: isAgency && (agencyRegions.length === 0 || agencyRegions.length > MAX_AGENCY_REGIONS) ? `Choose 1 to ${MAX_AGENCY_REGIONS} regions.` : undefined,
     serviceName: wantsService && (serviceName.trim().length < 3 || serviceName.trim().length > MAX_SERVICE_NAME) ? `Give this a clear name (3 to ${MAX_SERVICE_NAME} characters).` : undefined,
@@ -212,7 +230,9 @@ export default function VendorOnboardingPage() {
     const where = city.trim() ? ` in ${city.trim()}` : "";
     const parts = [`${businessName.trim()} — ${label}${where}.`];
     if (type === "hotel" && positiveInt(rooms)) parts.push(`${Number(rooms)} room${Number(rooms) === 1 ? "" : "s"}.`);
-    if (type === "transport") parts.push(`${vehicle.trim()}, ${Number(seats)} seats.`);
+    if (type === "transport") {
+      parts.push(pricingUnit === "PER_VEHICLE_TRIP" && capacityOk(capacity) ? `${vehicle.trim()}, ${Number(capacity)} seats.` : `${vehicle.trim()}.`);
+    }
     if (type === "adventure") parts.push(`Treks: ${treks.trim()}.`);
     if (isAgency) {
       const names = agencyRegions.map((id) => REGIONS.find((r) => r.id === id)?.label ?? id).join(", ");
@@ -267,6 +287,7 @@ export default function VendorOnboardingPage() {
                   pricingUnit,
                   price: Number(price),
                   ...(type === "hotel" ? { units: Number(rooms) } : {}),
+                  capacity: Number(capacity),
                   city,
                   latitude,
                   longitude,
@@ -288,7 +309,7 @@ export default function VendorOnboardingPage() {
       setSubmitting(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, subcategoryId, businessName, city, latitude, longitude, rooms, vehicle, seats, treks, agencyRegions, serviceName, price, pricingUnit, photoUrl, contactFirstName, contactLastName, isValid]);
+  }, [type, subcategoryId, businessName, city, latitude, longitude, rooms, vehicle, capacity, treks, agencyRegions, serviceName, price, pricingUnit, photoUrl, contactFirstName, contactLastName, isValid]);
 
   // Role promotion: the new Role.Vendor JWT claim needs exactly one refresh-token
   // rotation (a second one trips the backend's reuse detection), done here on continue.
@@ -439,10 +460,7 @@ export default function VendorOnboardingPage() {
           <Input label="Number of rooms" name="rooms" type="number" inputMode="numeric" value={rooms} onChange={(e) => setRooms(e.target.value)} onBlur={() => markTouched("rooms")} placeholder="e.g. 6" error={touched.rooms ? errors.rooms : undefined} />
         )}
         {type === "transport" && (
-          <div className="grid grid-cols-2 gap-4">
-            <Input label="Vehicle" name="vehicle" value={vehicle} onChange={(e) => setVehicle(e.target.value)} onBlur={() => markTouched("vehicle")} placeholder="e.g. Innova" error={touched.vehicle ? errors.vehicle : undefined} />
-            <Input label="Seats" name="seats" type="number" inputMode="numeric" value={seats} onChange={(e) => setSeats(e.target.value)} onBlur={() => markTouched("seats")} placeholder="e.g. 6" error={touched.seats ? errors.seats : undefined} />
-          </div>
+          <Input label="Vehicle" name="vehicle" value={vehicle} onChange={(e) => setVehicle(e.target.value)} onBlur={() => markTouched("vehicle")} placeholder={pricingUnit === "PER_VEHICLE_DAY" ? "e.g. Royal Enfield, Activa" : "e.g. Innova"} error={touched.vehicle ? errors.vehicle : undefined} />
         )}
         {type === "adventure" && (
           <Input label="Treks you do" name="treks" value={treks} onChange={(e) => setTreks(e.target.value)} onBlur={() => markTouched("treks")} placeholder="e.g. Kheerganga, Sar Pass" error={touched.treks ? errors.treks : undefined} />
@@ -489,7 +507,16 @@ export default function VendorOnboardingPage() {
                 label="Service name"
                 name="serviceName"
                 value={serviceName}
-                onChange={(e) => { setServiceName(e.target.value.slice(0, MAX_SERVICE_NAME)); setServiceNameEdited(true); }}
+                onChange={(e) => {
+                  const next = e.target.value.slice(0, MAX_SERVICE_NAME);
+                  setServiceName(next);
+                  setServiceNameEdited(true);
+                  // Transport: "Activa scooter rental" / "Royal Enfield bike" is priced per bike per day.
+                  if (type === "transport" && !unitEdited) {
+                    const unit = defaultsForCategory(undefined, next).unit === "PER_VEHICLE_DAY" ? "PER_VEHICLE_DAY" : "PER_VEHICLE_TRIP";
+                    if (unit !== pricingUnit) applyUnit(unit, true); // the vendor is typing the name: never overwrite it
+                  }
+                }}
                 onBlur={() => markTouched("serviceName")}
                 placeholder={isAgency ? "e.g. 3-day Kheerganga trip" : "e.g. Riverside room"}
                 error={touched.serviceName ? errors.serviceName : undefined}
@@ -499,7 +526,11 @@ export default function VendorOnboardingPage() {
                   label="Sub-category"
                   name="subcategory"
                   value={subOptions.find((o) => o.id === subcategoryId)?.name ?? ""}
-                  onChange={(e) => setSubcategoryId(subOptions.find((o) => o.name === e.target.value)?.id ?? null)}
+                  onChange={(e) => {
+                    const hit = subOptions.find((o) => o.name === e.target.value) ?? null;
+                    setSubcategoryId(hit?.id ?? null);
+                    if (hit && type === "transport") applyUnit(defaultsForCategory(hit.name).unit);
+                  }}
                   options={subOptions.map((o) => o.name)}
                 />
               )}
@@ -511,11 +542,23 @@ export default function VendorOnboardingPage() {
                   value={unitLabel}
                   onChange={(e) => {
                     const hit = PRICING_UNIT_OPTIONS.find((o) => o.label === e.target.value);
-                    if (hit) setPricingUnit(hit.id);
+                    if (hit) { setUnitEdited(true); applyUnit(hit.id); }
                   }}
                   options={PRICING_UNIT_OPTIONS.map((o) => o.label)}
                 />
               </div>
+              <Input
+                label={capacityField.capacityLabel}
+                name="capacity"
+                type="number"
+                inputMode="numeric"
+                value={capacity}
+                onChange={(e) => { setCapacity(e.target.value); setCapacityEdited(true); }}
+                onBlur={() => markTouched("capacity")}
+                placeholder={`e.g. ${capacityField.capacityDefault}`}
+                error={touched.capacity ? errors.capacity : undefined}
+              />
+              <p className="text-xs text-slate-500 -mt-2 pl-1">{capacityField.capacityHint}</p>
             </section>
           </>
         )}

@@ -3,6 +3,7 @@
 import React from "react";
 import { Service } from "./types";
 import LocalImage from "../../components/atoms/Image";
+import { capacityLabel } from "@/utils/price";
 
 type ServiceDetailsModalProps = {
     service: Service | null;
@@ -60,7 +61,7 @@ const ServiceDetailsModal = ({ service, onClose }: ServiceDetailsModalProps) => 
                         <div className="text-right">
                             <span className="text-[10px] font-black uppercase text-slate-400">Capacity</span>
                             <p className="text-xs font-black text-slate-700">
-                                👥 {service.capacity || 2} Persons
+                                👥 {capacityLabel(service, "short") ?? `${service.capacity || 2} Persons`}
                             </p>
                         </div>
                     </div>

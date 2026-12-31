@@ -9,6 +9,7 @@ import SupportContact from "../../../components/molecules/SupportContact";
 import { getServiceById } from "@/services/catalogService";
 import { useNotification } from "@/contexts/NotificationContext";
 import { Icon } from "../../../components/atoms/Icon";
+import { capacityLabel } from "@/utils/price";
 
 const CATEGORY_IMAGES: Record<string, string> = {
     "Homestays": "https://images.unsplash.com/photo-1587061949409-02df41d5e562?q=80&w=1200",
@@ -178,7 +179,7 @@ export default function VendorServiceDetailsPage() {
 
                         <div className="flex items-center gap-2">
                             <span className="px-3.5 py-1.5 rounded-2xl bg-slate-100 text-slate-700 text-xs font-black">
-                                👥 Up to {service.capacity || 2} {(service.capacity || 2) === 1 ? "Person" : "Persons"}
+                                👥 {capacityLabel(service) ?? `Up to ${service.capacity || 2} ${(service.capacity || 2) === 1 ? "Person" : "Persons"}`}
                             </span>
                             <span className="px-3.5 py-1.5 rounded-2xl bg-emerald-50 text-emerald-700 text-xs font-black">
                                 Verified Available

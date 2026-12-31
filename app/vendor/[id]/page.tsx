@@ -21,7 +21,7 @@ import FeedbackReviewModal, { ReviewItem } from "../../components/molecules/Feed
 import { trackPartnerProfileView } from "@/lib/analytics";
 import { sessionTracker } from "@/services/sessionService";
 import { addRecentView } from "@/lib/recentlyViewed";
-import { servicePriceUnit } from "@/utils/price";
+import { capacityLabel, servicePriceUnit } from "@/utils/price";
 
 const VENDOR_TYPE_TO_CATEGORY: Record<string, string> = {
     "hotel": "Homestays",
@@ -40,6 +40,7 @@ export interface DetailedService {
     currency: string;
     unit: string;
     capacity: number;
+    pricingUnit?: string | null;
     category: string;
     subcategoryName?: string;
     image: string;
@@ -130,6 +131,7 @@ export default function VendorProfilePage() {
                         currency: s.pricing.currency || "INR",
                         unit: servicePriceUnit(s.pricing)?.long ?? "per service",
                         capacity: s.capacity ?? 2,
+                        pricingUnit: s.pricing?.pricingUnit ?? null,
                         category: s.category,
                         image: realPhoto(s.thumbnail) || "",
                         city: s.location?.city,
@@ -373,9 +375,11 @@ export default function VendorProfilePage() {
                                                         <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
                                                             {service.category}
                                                         </span>
-                                                        <span className="text-[11px] font-medium text-slate-400 flex items-center gap-1">
-                                                            <Icon name="users" className="w-3 h-3" /> Up to {service.capacity} {service.capacity === 1 ? "guest" : "guests"}
-                                                        </span>
+                                                        {capacityLabel(service, "short") && (
+                                                            <span className="text-[11px] font-medium text-slate-400 flex items-center gap-1" data-testid="host-service-capacity">
+                                                                <Icon name="users" className="w-3 h-3" /> {capacityLabel(service, "short")}
+                                                            </span>
+                                                        )}
                                                     </div>
                                                     <h3 className="text-base font-bold text-slate-900 leading-tight">
                                                         {service.name}

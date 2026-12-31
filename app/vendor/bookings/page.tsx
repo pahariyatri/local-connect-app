@@ -12,6 +12,7 @@ import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, VendorStage, formatInr, stageOf } from "@/utils/vendorStage";
 import PendingRequestCard from "../components/PendingRequestCard";
 import { toApiUiError } from "@/utils/apiErrors";
+import { guestCountLabel } from "@/utils/price";
 
 type FilterKey = "requests" | "all" | Exclude<VendorStage, "needs_response">;
 type ViewMode = "list" | "calendar";
@@ -312,7 +313,7 @@ function ManageBookingsPageContent() {
                           <p className="text-xs font-semibold text-emerald-600">Booking #{item.booking?.id} · Day {item.day} · {item.category}</p>
                           <h3 className="text-base font-bold text-slate-900">{item.service?.name || "Service"}</h3>
                           <p className="text-xs text-slate-400 mt-1">
-                            {item.booking?.guestCount} guest{item.booking?.guestCount === 1 ? "" : "s"} · {item.booking?.travelDate ? new Date(item.booking.travelDate).toLocaleDateString("en-IN") : "—"} · paid
+                            {guestCountLabel(item.service, Number(item.booking?.guestCount ?? 0), item.quantity)} · {item.booking?.travelDate ? new Date(item.booking.travelDate).toLocaleDateString("en-IN") : "—"} · paid
                           </p>
                         </div>
                         <label className="block">

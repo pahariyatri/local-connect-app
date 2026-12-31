@@ -192,7 +192,7 @@ export const createVendor = async (vendorData: any) => {
   return (raw as any)?.data ?? raw;
 };
 
-export type OnboardPricingUnit = 'PER_ROOM_NIGHT' | 'PER_PERSON_NIGHT' | 'PER_VEHICLE_TRIP' | 'PER_PERSON_ACTIVITY' | 'FIXED';
+export type OnboardPricingUnit = 'PER_ROOM_NIGHT' | 'PER_PERSON_NIGHT' | 'PER_VEHICLE_TRIP' | 'PER_VEHICLE_DAY' | 'PER_PERSON_ACTIVITY' | 'FIXED';
 
 export interface OnboardFirstService {
   name: string;
@@ -200,6 +200,8 @@ export interface OnboardFirstService {
   pricingUnit: OnboardPricingUnit;
   price: number;
   units?: number;
+  /** Guests per room / seats / riders per bike / group size (1..60). */
+  capacity?: number;
   address?: { city: string; latitude?: number; longitude?: number };
   imageUrls?: string[];
 }
@@ -231,6 +233,7 @@ export interface VendorOnboardInput {
     pricingUnit: OnboardPricingUnit;
     price: number;
     units?: number;
+    capacity?: number;
     city?: string;
     latitude?: number;
     longitude?: number;
@@ -260,6 +263,7 @@ export const buildVendorOnboardRequest = (input: VendorOnboardInput): VendorOnbo
             pricingUnit: fs.pricingUnit,
             price: fs.price,
             ...(fs.units && fs.units >= 1 && fs.units <= 500 ? { units: Math.floor(fs.units) } : {}),
+            ...(fs.capacity && fs.capacity >= 1 && fs.capacity <= 60 ? { capacity: Math.floor(fs.capacity) } : {}),
             ...(city
               ? {
                   address: {

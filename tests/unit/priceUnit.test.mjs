@@ -1,7 +1,7 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { servicePriceUnit, guestCountLabel } from '../../utils/price.ts';
+import { servicePriceUnit, guestCountLabel, capacityLabel, countNoun, seatsUnknown, requestHref } from '../../utils/price.ts';
 
 test('per-person stay is labelled per person, not per night', () => {
   assert.deepEqual(servicePriceUnit({ pricingUnit: 'PER_PERSON_NIGHT', priceUnit: 'night' }), { short: 'person / night', long: 'per person per night' });
@@ -23,10 +23,44 @@ test('older responses without pricingUnit fall back to the category unit', () =>
   assert.equal(servicePriceUnit(null), null);
 });
 
-test('guestCountLabel: taxi shows seats, others guests, singular handled', () => {
-  assert.equal(guestCountLabel({ pricingUnit: 'PER_VEHICLE_TRIP' }, 2), '2 seats');
-  assert.equal(guestCountLabel({ pricingUnit: 'PER_VEHICLE_TRIP' }, 1), '1 seat');
+test('guestCountLabel: taxi shows passengers, bikes show bikes, others guests, singular handled', () => {
+  assert.equal(guestCountLabel({ pricingUnit: 'PER_VEHICLE_TRIP' }, 2), '2 passengers');
+  assert.equal(guestCountLabel({ pricingUnit: 'PER_VEHICLE_TRIP' }, 1), '1 passenger');
+  assert.equal(guestCountLabel({ pricingUnit: 'PER_VEHICLE_DAY' }, 3, 2), '2 bikes');
+  assert.equal(guestCountLabel({ pricingUnit: 'PER_VEHICLE_DAY' }, 1, 1), '1 bike');
+  assert.equal(guestCountLabel({ pricingUnit: 'PER_VEHICLE_DAY' }, 2), '2 riders');
   assert.equal(guestCountLabel({ pricingUnit: 'PER_PERSON_ACTIVITY' }, 2), '2 guests');
   assert.equal(guestCountLabel({ pricingUnit: 'PER_ROOM_NIGHT' }, 1), '1 guest');
   assert.equal(guestCountLabel(null, 3), '3 guests');
+});
+
+test('bike rental unit: per bike per day', () => {
+  assert.deepEqual(servicePriceUnit({ pricingUnit: 'PER_VEHICLE_DAY' }), { short: 'bike / day', long: 'per bike per day' });
+});
+
+test('capacityLabel per unit; a taxi never reads "Up to 1 guest"', () => {
+  assert.equal(capacityLabel({ pricingUnit: 'PER_VEHICLE_TRIP', capacity: 7 }, 'short'), '7 seats');
+  assert.equal(capacityLabel({ pricingUnit: 'PER_VEHICLE_TRIP', capacity: 7 }), 'Up to 7 passengers');
+  assert.equal(capacityLabel({ pricingUnit: 'PER_VEHICLE_TRIP', capacity: 1 }), 'Seats: ask the host');
+  assert.equal(capacityLabel({ pricingUnit: 'PER_VEHICLE_TRIP', capacity: 1 }, 'short'), 'Seats: ask the host');
+  assert.equal(capacityLabel({ pricingUnit: 'PER_ROOM_NIGHT', capacity: 2 }), 'Up to 2 guests per room');
+  assert.equal(capacityLabel({ pricingUnit: 'PER_ROOM_NIGHT', capacity: 1 }), 'Up to 1 guest per room');
+  assert.equal(capacityLabel({ pricingUnit: 'PER_VEHICLE_DAY', capacity: 2 }), 'Up to 2 riders per bike');
+  assert.equal(capacityLabel({ pricingUnit: 'PER_PERSON_ACTIVITY', capacity: 8 }), 'Up to 8 guests');
+  assert.equal(capacityLabel({ pricingUnit: 'PER_PERSON_ACTIVITY', capacity: 0 }), null);
+});
+
+test('seatsUnknown only for taxis with capacity <= 1', () => {
+  assert.equal(seatsUnknown({ pricingUnit: 'PER_VEHICLE_TRIP', capacity: 1 }), true);
+  assert.equal(seatsUnknown({ pricingUnit: 'PER_VEHICLE_TRIP', capacity: null }), true);
+  assert.equal(seatsUnknown({ pricingUnit: 'PER_VEHICLE_TRIP', capacity: 4 }), false);
+  assert.equal(seatsUnknown({ pricingUnit: 'PER_ROOM_NIGHT', capacity: 1 }), false);
+});
+
+test('countNoun and request link', () => {
+  assert.equal(countNoun('PER_VEHICLE_TRIP', 3), 'passengers');
+  assert.equal(countNoun('PER_VEHICLE_DAY', 1), 'bike');
+  assert.equal(countNoun('PER_ROOM_NIGHT', 2), 'guests');
+  assert.equal(requestHref('PER_VEHICLE_TRIP', 'Kasol'), '/request?category=transport&source=service_page&place=Kasol');
+  assert.equal(requestHref('PER_ROOM_NIGHT'), '/request?category=stay&source=service_page');
 });

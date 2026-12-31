@@ -11,6 +11,7 @@ import { getMediaKeyFromUrl } from "@/services/mediaService";
 import { submitServiceForReview } from "@/services/prebuiltVendorService";
 import MediaManager, { type MediaItem } from "../../../../components/molecules/MediaManager";
 import { toApiUiError } from "@/utils/apiErrors";
+import { capacityFieldFor } from "@/lib/vendorServiceDefaults";
 import Loading from "@/app/components/atoms/Loading";
 
 type SectionId = "details" | "location" | "pricing" | "photos" | "description";
@@ -135,7 +136,7 @@ export default function EditServicePage() {
     description: description.trim().length >= 10,
   };
   const sectionHint: Record<SectionId, string> = {
-    details: "Name (3+ characters), guest capacity and category",
+    details: `Name (3+ characters), ${capacityFieldFor(service?.pricingUnit).capacityLabel.toLowerCase()} and category`,
     location: "Street, city, state and postal code (all four)",
     pricing: "A weekday price is required; weekend is optional",
     photos: "Add at least one photo. The first one is the cover",
@@ -266,9 +267,14 @@ export default function EditServicePage() {
             <div className="space-y-6">
               <Input label="Service name" name="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Riverside room with breakfast" />
               <div>
-                <p className="block text-xs font-semibold text-slate-700 pl-1 mb-1.5">Guest capacity</p>
+                <p className="block text-xs font-semibold text-slate-700 pl-1 mb-1.5">{capacityFieldFor(service?.pricingUnit).capacityLabel}</p>
+                <p className="text-xs text-slate-500 pl-1 mb-1.5">
+                  {service?.pricingUnit === "PER_VEHICLE_TRIP" && capacity <= 1
+                    ? "Set seats: how many passengers fit in this vehicle."
+                    : capacityFieldFor(service?.pricingUnit).capacityHint}
+                </p>
                 <div className="flex flex-wrap gap-2">
-                  {[1, 2, 4, 6, 8, 12].map((num) => (
+                  {Array.from(new Set([1, 2, 4, 5, 6, 7, 8, 12, capacity])).sort((a, b) => a - b).map((num) => (
                     <button
                       key={num}
                       type="button"

@@ -15,7 +15,7 @@ import { toApiUiError } from "@/utils/apiErrors";
 import Loading from "@/app/components/atoms/Loading";
 import { useTouchedFields } from "@/hooks/useTouchedFields";
 import FieldError from "../../../components/atoms/FieldError";
-import { PRICING_UNIT_OPTIONS, defaultsForCategory, type PricingUnit } from "@/lib/vendorServiceDefaults";
+import { PRICING_UNIT_OPTIONS, capacityFieldFor, defaultsForCategory, type PricingUnit } from "@/lib/vendorServiceDefaults";
 
 // ─── Icon system — standard inline SVG ───
 
@@ -112,9 +112,23 @@ export default function NewServicePage() {
 
     const selectedCategory = categories.find((c) => c.id === categoryId);
     if (selectedCategory) {
-      setPricingUnit(defaultsForCategory(selectedCategory.name).unit);
+      const d = defaultsForCategory(selectedCategory.name);
+      setPricingUnit(d.unit);
+      setCapacity(String(d.capacityDefault));
     }
   }, [categoryId, categories]);
+
+  // A leaf like "Bike Rentals" (or a bike/scooter name) under Transport switches to per bike per day.
+  useEffect(() => {
+    const sub = subcategories.find((s) => s.id === subcategoryId);
+    if (!sub) return;
+    const d = defaultsForCategory(sub.name, name);
+    if (d.unit === "PER_VEHICLE_DAY" || /taxi|cab/i.test(sub.name)) {
+      setPricingUnit(d.unit);
+      setCapacity(String(d.capacityDefault));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the leaf changes, not on every name keystroke
+  }, [subcategoryId, subcategories]);
 
   // Step 2 — location
   const [city, setCity] = useState("");
@@ -250,7 +264,8 @@ export default function NewServicePage() {
   }
 
   const selectedCategory = categories.find((c) => c.id === categoryId);
-  const categoryConfig = defaultsForCategory(selectedCategory?.name);
+  // Capacity label follows the chosen pricing unit (seats / riders per bike / guests per room).
+  const categoryConfig = { ...defaultsForCategory(selectedCategory?.name), ...capacityFieldFor(pricingUnit) };
 
   const renderStep = () => {
     switch (step) {
@@ -437,7 +452,7 @@ export default function NewServicePage() {
               </label>
               <p className="text-xs text-slate-400 font-medium pl-2 mb-2">{categoryConfig.capacityHint}</p>
               <div className="flex flex-wrap gap-3">
-                {[1, 2, 4, 6, 8, 12].map((num) => (
+                {[1, 2, 4, 5, 6, 7, 8, 12].map((num) => (
                   <button
                     key={num}
                     type="button"

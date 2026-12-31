@@ -16,7 +16,7 @@ import {
 import { ApiClientError } from "@/lib/apiClient";
 import { sessionTracker } from "@/services/sessionService";
 import { addRecentView } from "@/lib/recentlyViewed";
-import { servicePriceUnit } from "@/utils/price";
+import { capacityLabel, requestHref, servicePriceUnit } from "@/utils/price";
 
 export default function ServiceDetailsPage() {
   const { id: vendorId, serviceId } = useParams<{
@@ -209,9 +209,9 @@ export default function ServiceDetailsPage() {
                 </span>
               </p>
             </div>
-            {service.capacity > 0 && (
-              <p className="text-sm text-slate-600">
-                Up to {service.capacity} {service.capacity === 1 ? "guest" : "guests"}
+            {capacityLabel({ pricingUnit: service.pricing?.pricingUnit, capacity: service.capacity }) && (
+              <p className="text-sm text-slate-600" data-testid="service-capacity">
+                {capacityLabel({ pricingUnit: service.pricing?.pricingUnit, capacity: service.capacity })}
               </p>
             )}
           </div>
@@ -295,7 +295,7 @@ export default function ServiceDetailsPage() {
           <section className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4" aria-labelledby="how-booking-works">
             <h2 id="how-booking-works" className="text-sm font-semibold text-slate-900">How booking works</h2>
             <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-slate-600">
-              <li>Choose your {isStay ? "check-in and check-out dates" : "date"} and number of guests.</li>
+              <li>{bookingStepCopy(service.pricing?.pricingUnit, isStay)}</li>
               <li>Pay a small reservation fee to send the request.</li>
               <li>{service.vendor.publicName} confirms. If they decline, the reservation fee is refunded in full.</li>
             </ol>
@@ -309,11 +309,23 @@ export default function ServiceDetailsPage() {
               href={`/vendor/${vendorId}/book/${service.id}`}
               className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 sm:w-auto sm:min-w-56"
             >
-              {isStay ? "Choose check-in & check-out" : "Choose a date"}
+              {isStay ? "Choose check-in & check-out" : service.pricing?.pricingUnit === "PER_VEHICLE_DAY" ? "Choose pickup & return" : "Choose a date"}
             </Link>
+            <p className="mt-2 text-xs text-slate-500">
+              <Link href={requestHref(service.pricing?.pricingUnit, service.location?.city)} className="font-semibold text-emerald-700 underline underline-offset-2" data-testid="service-request-link">
+                Need something different? Send a request
+              </Link>
+            </p>
           </div>
         </section>
       </main>
     </div>
   );
+}
+
+/** "How booking works" step 1, per pricing unit. */
+function bookingStepCopy(pricingUnit: string | null | undefined, isStay: boolean): string {
+  if (pricingUnit === "PER_VEHICLE_TRIP") return "Choose your pickup date and number of passengers.";
+  if (pricingUnit === "PER_VEHICLE_DAY") return "Choose your pickup and return dates and how many bikes.";
+  return `Choose your ${isStay ? "check-in and check-out dates" : "date"} and number of guests.`;
 }
