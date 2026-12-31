@@ -6,12 +6,14 @@ import Link from "next/link";
 import styles from "./HeroSection.module.css";
 import english from "@/dictionaries/en.json";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
-import { searchLocations } from "@/services/catalogService";
+import { searchLocations, getServices } from "@/services/catalogService";
+import { livePlacePicks } from "@/utils/liveSupply";
 import type { SelectedLocation } from "@/contexts/TripPlannerContext";
 
 // Matches the debounce used by the Trip Builder's origin typeahead
 // (DestinationSelector.tsx) — same backend endpoint, same convention.
 /** Most-searched places we serve, one tap to search (no typing on a phone). */
+/** Preferred order only; a chip shows only when that place has something to book (R2-T11). */
 const QUICK_PICKS = ["Kasol", "Tosh", "Kalga", "Kheerganga", "Kasauli"];
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -23,6 +25,14 @@ export default function HeroSection({
   onPlan?: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const [picks, setPicks] = useState<string[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    getServices()
+      .then((services) => { if (!cancelled) setPicks(livePlacePicks(services, QUICK_PICKS)); })
+      .catch(() => { if (!cancelled) setPicks([]); });
+    return () => { cancelled = true; };
+  }, []);
   const [suggestions, setSuggestions] = useState<SelectedLocation[]>([]);
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -185,17 +195,17 @@ export default function HeroSection({
               )}
             </div>
           )}
-          <div className={styles.quickPicks} aria-label="Popular places">
-            {QUICK_PICKS.map((place) => (
+          {picks.length > 0 && <div className={styles.quickPicks} aria-label="Places with listings">
+            {picks.map((place) => (
               <button key={place} type="button" onClick={() => { setQuery(place); submitSearch(place); }}>
                 {place}
               </button>
             ))}
-          </div>
+          </div>}
         </div>
         <p className={styles.planLine}>
           Several stops or days in mind?{" "}
-          <Link href={`/builder`} onClick={onPlan}>
+          <Link href={`/builder`} onClick={onPlan} className="inline-flex min-h-11 items-center gap-1">
             Plan a trip <Icon name="arrow-right" className="w-4 h-4" />
           </Link>
         </p>

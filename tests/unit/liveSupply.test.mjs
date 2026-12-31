@@ -18,3 +18,12 @@ test('labels only name what exists', () => {
   assert.equal(supplyLabel({ ...emptyCounts(), stay: 1, activity: 3 }), '1 verified stay · 3 activities');
   assert.equal(supplyLabel(emptyCounts()), '');
 });
+
+test('R2-T11: home chips only for towns with listings, preferred order first', async () => {
+  const { livePlacePicks } = await import('../../utils/liveSupply.ts');
+  const svc = (city) => ({ addresses: [{ city, isPrimary: true }] });
+  const services = [svc('Kasol'), svc('Kasol'), svc('Shimla'), svc('Tosh'), svc('Solan'), svc('Solan'), { addresses: [] }];
+  assert.deepEqual(livePlacePicks(services, ['Kasol', 'Tosh', 'Kalga', 'Kheerganga', 'Kasauli']), ['Kasol', 'Tosh', 'Solan', 'Shimla']);
+  assert.deepEqual(livePlacePicks([], ['Kasol']), []);
+  assert.deepEqual(livePlacePicks(services, ['Kasol'], 2), ['Kasol', 'Solan']);
+});

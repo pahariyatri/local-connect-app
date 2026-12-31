@@ -10,6 +10,7 @@ import english from "@/dictionaries/en.json";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
 import { getVendors } from "@/services/vendorService";
 import { getLocations, getServices } from "@/services/catalogService";
+import { searchDiscoveryServices } from "@/services/searchService";
 import { supplyKind, supplyLabel, emptyCounts, totalCount, type SupplyCounts } from "@/utils/liveSupply";
 import { realPhoto } from "./components/atoms/CoverArt";
 import RecentlyViewed from "./components/organisms/RecentlyViewed";
@@ -209,6 +210,8 @@ export default function LandingPage() {
               const hit = live.get(slug) ?? live.get(String(loc.name || "").toLowerCase());
               return { name: loc.name, slug, image: hit?.image ?? null, liveCount: hit ? totalCount(hit.counts) : 0, liveLabel: hit ? supplyLabel(hit.counts) : "" };
             })
+            // R2-T11: only places with something to book (no "Explore the area" cards).
+            .filter((d: DestinationItem) => d.liveCount > 0)
             .sort(
               (x: DestinationItem, y: DestinationItem) =>
                 Number(y.liveCount > 0) - Number(x.liveCount > 0) ||
@@ -229,7 +232,23 @@ export default function LandingPage() {
   }, [dict]);
 
   const builderHref = `/builder`;
-  const categories = copy.categories;
+  // R2-T11: hide a category with nothing bookable (real discovery totals; unknown keeps it).
+  const [categoryTotals, setCategoryTotals] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(copy.categories.map((c: { category: string }) =>
+      searchDiscoveryServices({ category: c.category, page: 1, limit: 1 }).then((r) => [c.category, r.total] as const).catch(() => null),
+    )).then((rows) => {
+      if (cancelled) return;
+      const next: Record<string, number> = {};
+      rows.forEach((r) => { if (r) next[r[0]] = r[1]; });
+      setCategoryTotals(next);
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Keep each card's original index: it picks the card's art and colour.
+  const categories = copy.categories.map((c: any, idx: number) => ({ ...c, idx })).filter((c: any) => categoryTotals[c.category] !== 0);
   const exploreHref = `/explore`;
 
   return (
@@ -267,8 +286,8 @@ export default function LandingPage() {
             </div>
           </Reveal>
           <div className={styles.categoryGrid}>
-            {categories.map((c, i) => (
-              <Reveal key={c.category} delayMs={i * 90}>
+            {categories.map((c: any, n: number) => { const i = c.idx; return (
+              <Reveal key={c.category} delayMs={n * 90}>
                 <Link
                   href={`${exploreHref}?category=${c.category}`}
                   className={`${styles.categoryCard} ${styles[`category${i}`]}`}
@@ -309,7 +328,7 @@ export default function LandingPage() {
                   </div>
                 </Link>
               </Reveal>
-            ))}
+            ); })}
           </div>
         </section>
 
