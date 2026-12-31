@@ -15,7 +15,8 @@ import {
 import { ApiClientError } from "@/lib/apiClient";
 import { sessionTracker } from "@/services/sessionService";
 import { addRecentView } from "@/lib/recentlyViewed";
-import { capacityLabel, requestHref, servicePriceUnit } from "@/utils/price";
+import { capacityLabel, requestHref, servicePriceUnit, formatINRWithSymbol } from "@/utils/price";
+import { getServiceQuote } from "@/services/catalogService";
 
 export default function ServiceDetailsPage() {
   const { id: vendorId, serviceId } = useParams<{
@@ -28,6 +29,9 @@ export default function ServiceDetailsPage() {
   const [failed, setFailed] = useState(false);
   const [photoIdx, setPhotoIdx] = useState(0);
   const [more, setMore] = useState<DiscoveryService[]>([]);
+  // T2: the reservation fee for the base price (1 guest / 1 unit), from the
+  // same server quote the booking uses. Never a rate, never a guess.
+  const [baseFee, setBaseFee] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,6 +53,9 @@ export default function ServiceDetailsPage() {
         }
 
         setService(match);
+        getServiceQuote(match.id, { guests: 1 })
+          .then((q) => { if (!cancelled && typeof q.reservationFeeAmount === "number") setBaseFee(q.reservationFeeAmount); })
+          .catch(() => undefined);
         setMore(result.services.filter((item) => String(item.id) !== serviceId));
         sessionTracker.track("service_viewed", {
           entityType: "service",
@@ -115,12 +122,7 @@ export default function ServiceDetailsPage() {
   // The API reports null (not a default number) when the partner hasn't set a
   // price — show that honestly rather than formatting null as ₹0.
   const formattedPrice = typeof service.pricing.unitPrice === "number"
-    ? new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: service.pricing.currency || "INR",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2,
-      }).format(service.pricing.unitPrice)
+    ? formatINRWithSymbol(service.pricing.unitPrice)
     : "Price on request";
   const priceUnit = servicePriceUnit(service.pricing)?.long ?? "per service";
   // Every real owner photo, cover first, no duplicates or placeholders.
@@ -204,6 +206,11 @@ export default function ServiceDetailsPage() {
                   {priceUnit}
                 </span>
               </p>
+              {baseFee != null && (
+                <p className="mt-1 text-xs text-slate-500" data-testid="service-fee">
+                  + reservation fee from {formatINRWithSymbol(baseFee)}, paid online when you book. The price above is paid to the host.
+                </p>
+              )}
             </div>
             {capacityLabel({ pricingUnit: service.pricing?.pricingUnit, capacity: service.capacity }) && (
               <p className="text-sm text-slate-600" data-testid="service-capacity">
@@ -278,7 +285,7 @@ export default function ServiceDetailsPage() {
                         <span className="block text-sm font-semibold leading-snug text-slate-900 line-clamp-2">{m.name}</span>
                         {typeof m.pricing?.unitPrice === "number" && (
                           <span className="text-xs text-slate-500">
-                            ₹{m.pricing.unitPrice.toLocaleString("en-IN")} {servicePriceUnit(m.pricing)?.short ?? ""}
+                            {formatINRWithSymbol(m.pricing.unitPrice)} {servicePriceUnit(m.pricing)?.short ?? ""}
                           </span>
                         )}
                       </span>

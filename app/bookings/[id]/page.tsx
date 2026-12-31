@@ -15,6 +15,8 @@ import { getPaymentStatus, type PaymentStatusView } from "@/services/paymentServ
 import { discoverServices, buildDiscoveryParams, mapServicesToVendors, EMPTY_VENDORS } from "@/services/vendorService";
 import DiscoveryDrawer from "../../components/molecules/DiscoveryDrawer";
 import SupportContact from "../../components/molecules/SupportContact";
+import PriceSplit from "../../components/molecules/PriceSplit";
+import { formatINRWithSymbol } from "@/utils/price";
 import type { Vendor } from "../../results/components/VendorSelectionCard";
 
 type BookingStatus =
@@ -292,6 +294,8 @@ export default function BookingDetailPage() {
   const rejectedItems = activeItems.filter((i) => i.status === 'REJECTED');
   const vendorPayTotal = Number(booking?.totalAmount || 0);
   const feeAmount = booking?.reservationFeeAmount != null ? Number(booking.reservationFeeAmount) : null;
+  // Fee captured: CONFIRMED onwards (REFUNDED shows its own status).
+  const feePaid = ['CONFIRMED', 'TRAVEL_IN_PROGRESS', 'COMPLETED'].includes(status);
 
   if (loading) {
     return (
@@ -384,7 +388,7 @@ export default function BookingDetailPage() {
                       )}
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-sm font-bold text-slate-900">₹{Number(item.vendorPrice).toLocaleString('en-IN')}</p>
+                      <p className="text-sm font-bold text-slate-900">{formatINRWithSymbol(item.vendorPrice)}</p>
                       <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${ITEM_STATUS_STYLE[item.status]}`}>
                         {item.status === 'PENDING' ? '⏳ Awaiting confirmation' : item.status === 'ACCEPTED' ? '✓ Confirmed' : '✕ Declined'}
                       </span>
@@ -419,33 +423,16 @@ export default function BookingDetailPage() {
           </section>
         )}
 
-        {/* Fee vs vendor-pay breakdown — never implies the full trip is already paid */}
+        {/* T2: one Total, then the fee (paid online) and the amount paid to the host — never implies the full trip is already paid */}
         {!isPartner && (vendorPayTotal > 0 || feeAmount != null) && (
-          <section className="mb-6 p-6 bg-slate-50 rounded-3xl border border-slate-100 space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-medium text-slate-500">Estimated services total</span>
-              <span className="text-sm font-bold text-slate-900">₹{vendorPayTotal.toLocaleString('en-IN')}</span>
-            </div>
-            {feeAmount != null && (
-              <div className="flex justify-between items-center pt-3 border-t border-slate-200">
-                <span className="text-xs font-medium text-slate-500">Platform reservation fee</span>
-                <span className="text-sm font-bold text-emerald-600">₹{feeAmount.toLocaleString('en-IN')}</span>
-              </div>
-            )}
-            <div className="pt-3 border-t border-slate-200 space-y-1.5">
-              <div className="flex justify-between items-center">
-                <span className="text-xs font-semibold text-slate-900">Pay now</span>
-                <span className="text-lg font-bold text-slate-900">{feeAmount != null ? `₹${feeAmount.toLocaleString('en-IN')}` : "—"}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-xs font-medium text-slate-400">Pay directly to local partners</span>
-                <span className="text-sm font-semibold text-slate-500">₹{vendorPayTotal.toLocaleString('en-IN')}</span>
-              </div>
-            </div>
-            <p className="text-xs text-slate-400 font-medium pt-2 leading-relaxed">
-              Your reservation fee confirms and manages your booking through the platform. Remaining service amounts are paid directly to the respective local partners.
-            </p>
-          </section>
+          <PriceSplit
+            className="mb-6"
+            serviceTotal={vendorPayTotal}
+            fee={feeAmount}
+            feePaid={feePaid}
+            hostLabel={new Set(activeItems.map((i) => i.vendor?.id).filter(Boolean)).size > 1 ? "Pay local partners directly" : "Pay your host directly"}
+            note="The reservation fee is paid online and is refunded in full if the host declines. The rest is paid directly to your host."
+          />
         )}
 
         {/* Payment verification in progress — never an endless spinner: a
@@ -482,7 +469,7 @@ export default function BookingDetailPage() {
                   : payDisplay === 'CANCELLED'
                     ? 'Pay again'
                     : feeAmount != null
-                    ? `Pay ₹${feeAmount.toLocaleString('en-IN')} reservation fee`
+                    ? `Pay ${formatINRWithSymbol(feeAmount)} reservation fee`
                     : 'Pay reservation fee'}
               </span>
             </button>

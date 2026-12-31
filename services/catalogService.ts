@@ -172,6 +172,12 @@ export interface ServiceQuote {
   nights: number;
   /** Rooms / vehicles / bikes still free on every held day (public quote, counted units only). */
   availableUnits?: number;
+  /** T1: the service's pricing unit and, for rooms, how many rooms the total charges. */
+  pricingUnit?: string;
+  rooms?: number;
+  extraBedAmount?: number;
+  /** Per-day rates the total summed (used only to mark an "avg" rate in the label). */
+  breakdown?: { date: string; unitPrice: number }[];
 }
 
 /**

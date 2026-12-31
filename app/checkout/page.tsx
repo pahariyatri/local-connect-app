@@ -16,6 +16,8 @@ import { nightsBetween } from "@/lib/tripDates";
 import { useAuth } from "@/contexts/AuthContext";
 import Link from "next/link";
 import SupportContact from "../components/molecules/SupportContact";
+import PriceSplit from "../components/molecules/PriceSplit";
+import { formatINRWithSymbol } from "@/utils/price";
 
 const RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
 
@@ -47,7 +49,7 @@ const failedMessage = (reason?: string | null) =>
   reason ? `Payment failed: ${reason.trim().replace(/\.+$/, '')}. No charge was made.` : 'Payment failed. No charge was made.';
 const PENDING_POLL_MS = 5000;
 
-const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const inr = (n: number) => formatINRWithSymbol(n);
 const fmtDate = (d?: string | null) => {
   if (!d) return '';
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d);
@@ -408,29 +410,23 @@ function CheckoutPageContent() {
           </section>
         )}
 
-        {/* Amounts — the fee is what is charged now; the services total is paid to the host */}
-        <section aria-label="Price breakdown" className="mb-4 p-5 rounded-3xl bg-slate-50 border border-slate-100 text-sm space-y-2">
-          {recap && (
-            <div className="flex justify-between">
-              <span className="text-slate-600">Booking total (paid to your host)</span>
-              <span className="font-semibold text-slate-900">{inr(recap.servicesTotal)}</span>
+        {/* Amounts (T2) — one Total, then the fee charged now and the amount paid to the host */}
+        {recap ? (
+          <PriceSplit
+            className="mb-4"
+            serviceTotal={recap.servicesTotal}
+            fee={amount}
+            hostLabel="Pay your host directly"
+            nowLabel="Pay now (reservation fee)"
+          />
+        ) : (
+          <section aria-label="Price breakdown" className="mb-4 p-5 rounded-3xl bg-slate-50 border border-slate-100 text-sm">
+            <div className="flex justify-between text-base">
+              <span className="font-black text-slate-900">Pay now (reservation fee)</span>
+              <span className="font-black text-slate-900">{inr(amount)}</span>
             </div>
-          )}
-          <div className="flex justify-between">
-            <span className="text-slate-600">Reservation fee (paid now)</span>
-            <span className="font-semibold text-slate-900">{inr(amount)}</span>
-          </div>
-          <div className="pt-2 mt-1 border-t border-slate-200 flex justify-between text-base">
-            <span className="font-black text-slate-900">Pay now</span>
-            <span className="font-black text-slate-900">{inr(amount)} <span className="text-xs font-semibold text-slate-400">{currency}</span></span>
-          </div>
-          {recap && (
-            <div className="flex justify-between text-slate-500">
-              <span>Pay your host directly</span>
-              <span>{inr(recap.servicesTotal)}</span>
-            </div>
-          )}
-        </section>
+          </section>
+        )}
 
         {recap?.cancellationPolicy && (
           <section aria-label="Cancellation policy" className="mb-4 px-1">

@@ -11,7 +11,8 @@ import { createDirectBooking } from "@/services/bookingService";
 import { getServiceQuote, ServiceQuote } from "@/services/catalogService";
 import { ApiClientError } from "@/lib/apiClient";
 import Link from "next/link";
-import { servicePriceUnit, guestCountLabel, capacityLabel, countNoun, requestHref, seatsUnknown } from "@/utils/price";
+import { servicePriceUnit, capacityLabel, requestHref, seatsUnknown, formatINRWithSymbol, quoteBreakdownLabel } from "@/utils/price";
+import PriceSplit from "../../../../components/molecules/PriceSplit";
 import StayCalendar, { formatShort } from "../../../../components/molecules/StayCalendar";
 
 interface BookingService {
@@ -550,49 +551,26 @@ function BookServicePageContent() {
           />
         </div>
 
-        {/* Price Summary — real quote from the pricing engine, not a guess */}
-        <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-900 text-white shadow-sm">
-          <div>
-            <span className="text-[9px] font-semibold uppercase text-emerald-400 tracking-wider block">
-              {travelDate ? "Estimated service total" : "Base rate"}
-            </span>
-            <p className="text-base font-black">
-              {!travelDate ? (
-                <>₹{service.price.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</>
-              ) : isQuoting && !quote ? (
-                <span className="text-slate-400 text-sm font-semibold">Calculating…</span>
-              ) : quote ? (
-                <>₹{quote.totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</>
-              ) : (
-                <span className="text-slate-400 text-sm font-semibold">Unavailable — try again</span>
-              )}
-            </p>
-            {!travelDate && (
-              <span className="text-[10px] text-slate-300">{service.unit}</span>
-            )}
+        {/* Price — real quote from the pricing engine, not a guess. T2: one Total,
+            then what is paid now (reservation fee) and what is paid to the host. */}
+        {!travelDate ? (
+          <div className="p-3 rounded-2xl border border-slate-200 bg-white text-sm" data-testid="base-rate">
+            <span className="font-black text-slate-900">{formatINRWithSymbol(service.price)}</span>{" "}
+            <span className="text-slate-500">{service.unit}</span>
+            <p className="text-[11px] text-slate-500 mt-0.5">Choose {hasEndDate ? "your dates" : "a date"} to see the total and the reservation fee.</p>
           </div>
-          {quote && (
-            <span className="text-[10px] font-bold text-slate-300 bg-white/10 px-2.5 py-1 rounded-lg">
-              {isBike
-                ? `₹${quote.unitPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })} × ${quote.nights} ${quote.nights === 1 ? "day" : "days"} × ${quote.quantity} ${countNoun(service.pricingUnit, quote.quantity)}`
-                : quote.nights > 0 && service.unit.includes("night")
-                ? `₹${quote.unitPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })} × ${quote.nights} night${quote.nights > 1 ? "s" : ""}`
-                : guestCountLabel({ pricingUnit: service.pricingUnit }, quote.guestCount)}
-            </span>
-          )}
-        </div>
-        {quote && typeof quote.reservationFeeAmount === "number" && (
-          <div className="p-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 text-sm space-y-1" data-testid="fee-breakdown">
-            <div className="flex justify-between font-semibold text-slate-800">
-              <span>Pay now (reservation fee)</span>
-              <span>₹{quote.reservationFeeAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
-            </div>
-            <div className="flex justify-between text-slate-600">
-              <span>Pay the host on arrival</span>
-              <span>₹{quote.totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
-            </div>
-            <p className="text-[11px] text-slate-500 pt-1">The reservation fee is a platform fee on top of the service amount. If the host declines your request, it is refunded.</p>
-          </div>
+        ) : isQuoting && !quote ? (
+          <div className="p-3 rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">Calculating…</div>
+        ) : quote ? (
+          <PriceSplit
+            serviceTotal={quote.totalAmount}
+            fee={typeof quote.reservationFeeAmount === "number" ? quote.reservationFeeAmount : null}
+            breakdown={quoteBreakdownLabel(quote, service.pricingUnit)}
+            hostLabel="Pay the host directly"
+            note="The reservation fee is added to the host's price. If the host declines your request, it is refunded in full."
+          />
+        ) : (
+          <div className="p-3 rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">Price unavailable. Try again.</div>
         )}
         <p className="text-xs text-slate-500">
           <Link href={requestHref(service.pricingUnit, host.hometown)} className="font-semibold text-emerald-700 underline underline-offset-2" data-testid="booking-request-link">

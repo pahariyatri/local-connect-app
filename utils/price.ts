@@ -1,24 +1,46 @@
 /**
- * Price DISPLAY formatting only.
+ * Price DISPLAY formatting only — the ONE rupee format for the app (T2).
  *
  * The pricing engine computes and persists exact decimal amounts (see the
  * PY-001 pricing-integrity work) — those values are canonical and must never
- * be rounded in the calculation or storage layers. Indian consumer travel
- * pricing is quoted in whole rupees though, so the rounding happens here, at
- * the render boundary, and nowhere else.
- *
- * `formatINR(8134.86)` → `"8,135"`.
+ * be rounded in the calculation or storage layers. The reservation fee is
+ * charged in paise, so a display that rounds it to whole rupees would show
+ * a different number from the one Razorpay charges. Rule:
+ *   whole rupees  → no decimals      `formatINR(6004)`    → "6,004"
+ *   paise present → exactly 2 places `formatINR(300.2)`   → "300.20"
+ * Never "300.2".
  */
 export function formatINR(amount: number | string | null | undefined): string {
     const n = typeof amount === "string" ? Number(amount) : amount;
     if (n == null || !Number.isFinite(n)) return "—";
-    return Math.round(n).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+    const paise = Math.round(n * 100);
+    const whole = paise % 100 === 0;
+    return (paise / 100).toLocaleString("en-IN", {
+        minimumFractionDigits: whole ? 0 : 2,
+        maximumFractionDigits: whole ? 0 : 2,
+    });
 }
 
 /** As `formatINR`, prefixed with the rupee sign. */
 export function formatINRWithSymbol(amount: number | string | null | undefined): string {
     const formatted = formatINR(amount);
     return formatted === "—" ? formatted : `₹${formatted}`;
+}
+
+/**
+ * T2: the one total a traveller sees, and how it splits. `serviceTotal` is
+ * paid to the host, `fee` is the reservation fee paid online now. Paise-exact
+ * so 6004 + 300.2 is 6304.2, never 6304.200000001. null when the fee is not
+ * known (then show the service total alone, never a guessed fee).
+ */
+export function priceSplit(
+    serviceTotal: number | string | null | undefined,
+    fee: number | string | null | undefined,
+): { total: number; payNow: number; payHost: number } | null {
+    const host = Number(serviceTotal);
+    const now = Number(fee);
+    if (serviceTotal == null || fee == null || !Number.isFinite(host) || !Number.isFinite(now)) return null;
+    return { total: (Math.round(host * 100) + Math.round(now * 100)) / 100, payNow: now, payHost: host };
 }
 
 const UNIT_LABELS: Record<string, { short: string; long: string }> = {
@@ -113,4 +135,64 @@ export function guestCountLabel(pricing: UnitLike, count: number, quantity?: num
         return Number.isFinite(q) && q > 0 ? plural(q, "bike", "bikes") : plural(count, "rider", "riders");
     }
     return `${count} ${countNoun(pricing?.pricingUnit, count)}`;
+}
+
+type QuoteLike = {
+    unitPrice: number;
+    totalAmount: number;
+    nights: number;
+    guestCount: number;
+    quantity: number;
+    rooms?: number;
+    pricingUnit?: string | null;
+    breakdown?: { unitPrice: number }[];
+};
+
+/**
+ * T1: the "how the total was made" line under a quote, per pricing unit —
+ * the multiplication the pricing engine actually did, so it always explains
+ * the total shown next to it.
+ *   per person per night → "₹1,501 × 2 guests × 2 nights"
+ *   per room per night   → "₹2,000 × 2 nights" (1 room) / "₹2,000 × 2 rooms × 2 nights"
+ *   per vehicle trip     → "₹4,500 per vehicle" (× vehicles when more than 1)
+ *   per bike per day     → "₹500 × 3 days × 2 bikes"
+ *   per person activity  → "₹800 × 3 guests"
+ *   fixed                → "Fixed price"
+ * When the day rates differ inside the stay, the rate is marked "avg".
+ * Display only: the total itself always comes from the server quote.
+ */
+export function quoteBreakdownLabel(quote: QuoteLike | null | undefined, pricingUnit?: string | null): string {
+    if (!quote) return "";
+    const unit = quote.pricingUnit || pricingUnit || "";
+    const rates = (quote.breakdown || []).map((b) => Number(b.unitPrice));
+    const varies = rates.length > 1 && rates.some((r) => r !== rates[0]);
+    const rate = `${varies ? "avg " : ""}${formatINRWithSymbol(quote.unitPrice)}`;
+    const nights = Math.max(1, Number(quote.nights) || 1);
+    const guests = Math.max(1, Number(quote.guestCount) || 1);
+    const qty = Math.max(1, Number(quote.quantity) || 1);
+    switch (unit) {
+        case "PER_PERSON_NIGHT":
+            return `${rate} × ${plural(guests, "guest", "guests")} × ${plural(nights, "night", "nights")}`;
+        case "PER_ROOM_NIGHT": {
+            let rooms = Number(quote.rooms);
+            if (!(rooms > 0)) {
+                // Older API without `rooms`: only claim a room count the total proves.
+                const r = quote.totalAmount / (quote.unitPrice * nights);
+                rooms = Number.isInteger(r) && r > 0 ? r : 1;
+            }
+            return rooms > 1
+                ? `${rate} × ${plural(rooms, "room", "rooms")} × ${plural(nights, "night", "nights")}`
+                : `${rate} × ${plural(nights, "night", "nights")}`;
+        }
+        case "PER_VEHICLE_TRIP":
+            return qty > 1 ? `${rate} × ${plural(qty, "vehicle", "vehicles")}` : `${rate} per vehicle`;
+        case "PER_VEHICLE_DAY":
+            return `${rate} × ${plural(nights, "day", "days")} × ${plural(qty, "bike", "bikes")}`;
+        case "PER_PERSON_ACTIVITY":
+            return `${rate} × ${plural(guests, "guest", "guests")}`;
+        case "FIXED":
+            return "Fixed price";
+        default:
+            return "";
+    }
 }
