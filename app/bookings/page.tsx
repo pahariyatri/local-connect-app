@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Typography from "../components/atoms/Typography";
 import Button from "../components/atoms/Button";
 import Card from "../components/molecules/Card";
@@ -97,6 +98,10 @@ export default function BookingsListPage() {
                             {res.subtitle.replace("{count}", String(bookings.length))}
                         </p>
                     )}
+                    {/* T14: trip requests ("we'll find it for you") live in /requests — reachable from here. */}
+                    <Link href="/requests" data-testid="trips-my-requests" className="mt-2 -ml-1 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-emerald-700 underline underline-offset-2">
+                        My trip requests →
+                    </Link>
                 </header>
 
                 {/* Status tabs */}
