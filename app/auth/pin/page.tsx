@@ -1,6 +1,7 @@
 'use client';
 
-import { rememberAuthPhone, recallAuthPhone } from '@/lib/authPhone';
+import { rememberAuthPhone, recallAuthPhone, recallAuthName, forgetPinTicket } from '@/lib/authPhone';
+import { updateUser } from '@/services/userService';
 import { useState, useRef, useEffect, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams, useParams } from 'next/navigation';
 import { loginWithPin, setupPin, signupWithPin, resetPin, forgotPinRequest, checkPhoneExists, requestOtp } from '@/services/authService';
@@ -41,10 +42,13 @@ function PinBoxes({
   autoFocus,
   autoComplete,
   label,
+  focusKey,
 }: {
   value: string[];
   onChange: (next: string[]) => void;
   autoFocus?: boolean;
+  /** Changes whenever the boxes were cleared after an error: focus goes back to the first box (T5). */
+  focusKey?: number;
   autoComplete: 'current-password' | 'new-password';
   label: string;
 }) {
@@ -53,6 +57,9 @@ function PinBoxes({
   useEffect(() => {
     if (autoFocus) refs.current[0]?.focus();
   }, [autoFocus]);
+  useEffect(() => {
+    if (focusKey) refs.current[0]?.focus();
+  }, [focusKey]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>, i: number) => {
     const digit = e.target.value.replace(/\D/g, '').slice(-1);
@@ -89,6 +96,8 @@ function PinBoxes({
           value={value[i] || ''}
           onChange={(e) => handleChange(e, i)}
           onKeyDown={(e) => handleKeyDown(e, i)}
+          // Typing over a filled box replaces its digit (maxLength would otherwise block it).
+          onFocus={(e) => e.currentTarget.select()}
           className={`w-[52px] h-[58px] sm:w-16 sm:h-16 text-center text-xl font-black rounded-2xl transition-all outline-none border-2 ${
             value[i]
               ? 'border-emerald-500 bg-emerald-50/30 text-slate-900 shadow-sm'
@@ -140,6 +149,18 @@ function PinPageContent() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const submitLockRef = useRef(false);
+  // T5: which screen a SUBMITTING state belongs to, so a new account never
+  // flashes the returning-user "Welcome back / Enter your PIN" title.
+  const [submitFrom, setSubmitFrom] = useState<FlowState | null>(null);
+  const [focusKey, setFocusKey] = useState(0);
+  /** Clear the boxes and put the cursor in the first one (T5). */
+  const resetBoxes = (which: 'pin' | 'confirm' | 'both') => {
+    if (which !== 'confirm') setPinDigits(empty());
+    if (which !== 'pin') setConfirm(empty());
+    setFocusKey((k) => k + 1);
+  };
+  // PIN added after a booking request (T3): not a sign-in, just "PIN saved".
+  const isLaterPin = searchParams.get('later') === '1';
 
   const clearPinState = () => {
     setPinDigits(empty());
@@ -178,7 +199,17 @@ function PinPageContent() {
     // the placeholder name — collect a real one before this session ever sees
     // the app, instead of letting "User" reach any screen or notification.
     const destination = destinationFor(profile.role);
-    const goNext = needsName(profile.firstName, profile.lastName)
+    // T3: the name typed on the booking page saves here instead of a separate name screen.
+    let missingName = needsName(profile.firstName, profile.lastName);
+    const typedName = recallAuthName();
+    if (missingName && typedName) {
+      const [first, ...rest] = typedName.split(/\s+/);
+      try {
+        await updateUser(profile.id, { firstName: first.slice(0, 50), lastName: rest.join(' ').slice(0, 50) } as any);
+        missingName = false;
+      } catch { /* fall back to the name screen */ }
+    }
+    const goNext = missingName
       ? () => router.replace(`/auth/name?redirectTo=${encodeURIComponent(destination)}`)
       : () => router.replace(destination);
     setTimeout(goNext, 700);
@@ -225,13 +256,14 @@ function PinPageContent() {
     const pinStr = pin.join('');
     if (pinStr.length < PIN_LENGTH) { setError(format(t.pinLogin.errorIncomplete, { length: PIN_LENGTH })); return; }
     submitLockRef.current = true;
+    setSubmitFrom('EXISTING_USER_PIN');
     setFlow('SUBMITTING');
     setError(null);
     try {
       await loginWithPin(phoneNumber, pinStr);
       await completeAuth(t.pinLogin.successWelcomeBack);
     } catch (err) {
-      setPinDigits(empty());
+      resetBoxes('pin');
       failWith(err, 'EXISTING_USER_PIN');
     }
   };
@@ -244,6 +276,8 @@ function PinPageContent() {
     }
     if (isWeakPin(pinStr)) {
       setError(t.pinSetup.errorTooSimple);
+      // T5: clear the rejected digits and start again from the first box.
+      resetBoxes('pin');
       return;
     }
     setError(null);
@@ -266,11 +300,12 @@ function PinPageContent() {
     if (validationError) {
       setError(validationError);
       if (pin.join('') !== confirm.join('')) {
-        setConfirm(empty());
+        resetBoxes('confirm');
       }
       return;
     }
     submitLockRef.current = true;
+    setSubmitFrom('NEW_USER_PIN');
     setFlow('SUBMITTING');
     setError(null);
     const pinStr = pin.join('');
@@ -278,10 +313,11 @@ function PinPageContent() {
     try {
       if (ticket) {
         await setupPin(ticket, pinStr, confirmStr);
+        forgetPinTicket();
       } else {
         await signupWithPin(phoneNumber, pinStr, confirmStr);
       }
-      await completeAuth(t.pinSetup.successAccountCreated);
+      await completeAuth(isLaterPin ? 'PIN saved. Use it to sign in next time.' : /\/book\//.test(safeRedirect(redirectTo)) ? 'Account created. Returning to your booking…' : t.pinSetup.successAccountCreated);
     } catch (err) {
       if (err instanceof ApiClientError && err.code === 'AUTH_USER_EXISTS') {
         clearPinState();
@@ -293,6 +329,8 @@ function PinPageContent() {
         }
         return;
       }
+      clearPinState();
+      setFocusKey((k) => k + 1);
       failWith(err, 'NEW_USER_PIN');
     }
   };
@@ -300,8 +338,9 @@ function PinPageContent() {
   const handleResetPin = async () => {
     if (submitLockRef.current) return;
     const validationError = validateNewPin();
-    if (validationError) { setError(validationError); return; }
+    if (validationError) { setError(validationError); resetBoxes(pin.join('') !== confirm.join('') ? 'confirm' : 'both'); return; }
     submitLockRef.current = true;
+    setSubmitFrom('RESET_PIN');
     setFlow('SUBMITTING');
     setError(null);
     try {
@@ -395,8 +434,9 @@ function PinPageContent() {
     );
   }
 
-  const isNewPinFlow = flow === 'NEW_USER_PIN' || flow === 'RESET_PIN';
   const busy = flow === 'SUBMITTING';
+  const shownFlow = busy && submitFrom ? submitFrom : flow;
+  const isNewPinFlow = shownFlow === 'NEW_USER_PIN' || shownFlow === 'RESET_PIN';
 
   // Dynamic titles and subtitles based on step
   let pageEyebrow = t.pinLogin.eyebrow;
@@ -405,20 +445,29 @@ function PinPageContent() {
 
   if (isNewPinFlow) {
     if (newPinStep === 1) {
-      pageEyebrow = flow === 'RESET_PIN' ? t.pinSetup.resetLabel : format(t.pinSetup.stepOfLabel, { current: 1, total: 2 });
+      pageEyebrow = shownFlow === 'RESET_PIN' ? t.pinSetup.resetLabel : isLaterPin ? 'Optional' : format(t.pinSetup.stepOfLabel, { current: 1, total: 2 });
       pageTitle = <>{t.pinSetup.titlePrefix} <span className="text-emerald-500">{t.pinSetup.titleHighlight}</span></>;
-      pageSubtitle = t.pinSetup.subtitle;
+      pageSubtitle = isLaterPin ? 'Sign in faster next time with a 4-digit PIN instead of a code.' : t.pinSetup.subtitle;
     } else {
-      pageEyebrow = flow === 'RESET_PIN' ? t.pinSetup.resetLabel : format(t.pinSetup.stepOfLabel, { current: 2, total: 2 });
+      pageEyebrow = shownFlow === 'RESET_PIN' ? t.pinSetup.resetLabel : isLaterPin ? 'Optional' : format(t.pinSetup.stepOfLabel, { current: 2, total: 2 });
       pageTitle = <>{t.pinSetup.confirmTitlePrefix} <span className="text-emerald-500">{t.pinSetup.confirmTitleHighlight}</span></>;
       pageSubtitle = t.pinSetup.confirmSubtitle;
     }
+  }
+
+  // T5: once done, the screen says only that — no PIN boxes, no "Enter your PIN" title.
+  if (success) {
+    pageEyebrow = '';
+    pageTitle = success;
+    pageSubtitle = '';
   }
 
   const handleBack = () => {
     if (isNewPinFlow && newPinStep === 2) {
       setNewPinStep(1);
       setError(null);
+    } else if (isLaterPin) {
+      router.replace(safeRedirect(redirectTo));
     } else {
       router.push(`/auth/login`);
     }
@@ -445,19 +494,15 @@ function PinPageContent() {
             {error}
           </p>
         )}
-        {success && (
-          <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl py-2.5 px-3 text-center font-semibold">
-            {success}
-          </p>
-        )}
 
-        {isNewPinFlow ? (
+        {success ? null : isNewPinFlow ? (
           <div>
             {newPinStep === 1 ? (
               <PinBoxes
                 key="step1-pin"
                 value={pin}
                 onChange={setPinDigits}
+                focusKey={focusKey}
                 autoFocus
                 autoComplete="new-password"
                 label="Set PIN"
@@ -467,6 +512,7 @@ function PinPageContent() {
                 key="step2-confirm"
                 value={confirm}
                 onChange={setConfirm}
+                focusKey={focusKey}
                 autoFocus
                 autoComplete="new-password"
                 label="Confirm PIN"
@@ -478,12 +524,14 @@ function PinPageContent() {
             key="login-pin"
             value={pin}
             onChange={setPinDigits}
+            focusKey={focusKey}
             autoFocus
             autoComplete="current-password"
             label="PIN"
           />
         )}
 
+        {!success && (
         <div className="space-y-4">
           <Button
             onClick={submit}
@@ -494,8 +542,10 @@ function PinPageContent() {
             {isNewPinFlow
               ? newPinStep === 1
                 ? t.pinSetup.continueButton
-                : flow === 'RESET_PIN'
+                : shownFlow === 'RESET_PIN'
                 ? t.pinSetup.saveNewPinButton
+                : isLaterPin
+                ? 'Save PIN'
                 : t.pinSetup.createAccountButton
               : t.pinLogin.signInButton}
           </Button>
@@ -527,7 +577,7 @@ function PinPageContent() {
             </div>
           )}
 
-          {(!isNewPinFlow || newPinStep === 1) && (
+          {(!isNewPinFlow || newPinStep === 1) && !isLaterPin && (
             <div className="text-center">
               <button
                 type="button"
@@ -540,6 +590,7 @@ function PinPageContent() {
             </div>
           )}
         </div>
+        )}
       </div>
     </AuthShell>
   );
