@@ -17,7 +17,8 @@ import {
 } from "@/services/adminService";
 import { toApiUiError } from "@/utils/apiErrors";
 import { formatINRWithSymbol } from "@/utils/price";
-import { bookingItemStatusLabel, bookingStatusLabel, externalDeliveryLabel, humanizeCode, paymentStatusLabel } from "@/lib/status-labels";
+import { bookingItemStatusLabel, bookingStateLabel, bookingStatusLabel, closeReasonOf, closeReasonShort, externalDeliveryLabel, humanizeCode, paymentStatusLabel } from "@/lib/status-labels";
+import { bookingMoneyLine } from "@/lib/adminMoney";
 import { formatDate, formatDateTime } from "@/utils/date";
 
 const PAGE_SIZE = 20;
@@ -151,10 +152,10 @@ export default function AdminBookings() {
                             <li key={b.id} className="rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3" data-testid="admin-booking-row">
                                 <div className="min-w-0">
                                     <p className="font-bold text-slate-900">#{b.id} <span className="font-normal text-slate-600">· {fmt(b.createdAt)} · {who}</span></p>
-                                    <p className="text-xs text-slate-600 mt-0.5">Total {rupees(b.totalAmount)} · Fee {rupees(b.reservationFeeAmount)}</p>
+                                    <p className="text-xs text-slate-600 mt-0.5" data-testid="admin-booking-money">{bookingMoneyLine(b.totalAmount, b.reservationFeeAmount, formatINRWithSymbol)}</p>
                                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                                         <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700" data-testid="admin-payment-status" title={payStatus}>{paymentStatusLabel(payStatus)}</span>
-                                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${b.status === "CONFIRMED" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"}`} data-testid="admin-booking-status" title={b.status}>{bookingStatusLabel(b.status)}</span>
+                                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${bookingStateLabel(b) === "Confirmed" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"}`} data-testid="admin-booking-status" title={b.status}>{bookingStateLabel(b)}</span>
                                     </div>
                                 </div>
                                 <Button type="button" onClick={() => openDetail(b.id)} className="min-h-[44px] px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">Details</Button>
@@ -174,7 +175,7 @@ export default function AdminBookings() {
                             <>
                                 <div>
                                     <Typography variant="h3" className="text-base font-black text-slate-900 pr-6">Booking #{detail.id}</Typography>
-                                    <p className="text-xs text-slate-600">{bookingStatusLabel(detail.status)} · {detail.source === "ADMIN_MANUAL" ? "created by admin" : String(detail.source || "").replace(/_/g, " ").toLowerCase()}</p>
+                                    <p className="text-xs text-slate-600" data-testid="admin-detail-status">{bookingStateLabel(detail)}{closeReasonShort(closeReasonOf(detail)) ? ` (${closeReasonShort(closeReasonOf(detail))})` : ""} · {detail.source === "ADMIN_MANUAL" ? "created by admin" : String(detail.source || "").replace(/_/g, " ").toLowerCase()}</p>
                                 </div>
                                 {notice && <p role="status" className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3">{notice}</p>}
                                 {error && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>}
@@ -184,7 +185,7 @@ export default function AdminBookings() {
                                     {!showPhone && detail.traveller?.phone && <button type="button" className="text-xs text-emerald-700 underline" onClick={() => setShowPhone(true)}>show</button>}
                                 </p>
                                 <p className="text-xs text-slate-600">
-                                    {fmt(detail.travelDate)}{detail.endDate ? ` – ${fmt(detail.endDate)}` : ""} · {detail.guestCount} guest{detail.guestCount === 1 ? "" : "s"} · Total {rupees(detail.totalAmount)} · Fee {rupees(detail.reservationFeeAmount)}
+                                    {fmt(detail.travelDate)}{detail.endDate ? ` – ${fmt(detail.endDate)}` : ""} · {detail.guestCount} guest{detail.guestCount === 1 ? "" : "s"} · {bookingMoneyLine(detail.totalAmount, detail.reservationFeeAmount, formatINRWithSymbol)}
                                 </p>
                                 {detail.notes && <p className="text-xs text-slate-600">Note: {detail.notes}</p>}
 
