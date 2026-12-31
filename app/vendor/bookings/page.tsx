@@ -14,15 +14,11 @@ import { HOST_STATUS_BADGE, HOST_STATUS_LABEL, HOST_TABS, HOST_TAB_LABEL, HostTa
 import PendingRequestCard from "../components/PendingRequestCard";
 import { toApiUiError } from "@/utils/apiErrors";
 import { guestCountLabel } from "@/utils/price";
-import { formatDate, formatDateRange } from "@/utils/date";
+import { MONTHS_LONG, dayInMonth, formatDate, formatDateRange, isoDateOf } from "@/utils/date";
 
 type FilterKey = "requests" | "all" | HostTab;
 type ViewMode = "list" | "calendar";
 
-const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December"
-];
 
 // Bookings are bucketed by the one host-side status (utils/vendorStage
 // hostStatus, round 2 NEW-6), built on the backend's vendorStage, not the raw
@@ -199,14 +195,12 @@ function ManageBookingsPageContent() {
 
   // Map bookings by date for active month
   const bookingsByDay: Record<number, any[]> = {};
+  // Calendar dates, never shifted by the device's timezone (H2).
   bookings.forEach((b) => {
-    if (!b.travelDate) return;
-    const d = new Date(b.travelDate);
-    if (d.getFullYear() === year && d.getMonth() === month) {
-      const dayNum = d.getDate();
-      if (!bookingsByDay[dayNum]) bookingsByDay[dayNum] = [];
-      bookingsByDay[dayNum].push(b);
-    }
+    const dayNum = dayInMonth(b.travelDate, year, month);
+    if (dayNum === null) return;
+    if (!bookingsByDay[dayNum]) bookingsByDay[dayNum] = [];
+    bookingsByDay[dayNum].push(b);
   });
 
   const selectedDayBookings = bookingsByDay[selectedDay] || [];
@@ -451,7 +445,7 @@ function ManageBookingsPageContent() {
           {/* Month Header Selector */}
           <div className="flex items-center justify-between bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
             <Typography variant="h2" className="text-lg font-bold text-slate-900">
-              {MONTH_NAMES[month]} {year}
+              {MONTHS_LONG[month]} {year}
             </Typography>
             <div className="flex gap-2">
               <button
@@ -512,8 +506,8 @@ function ManageBookingsPageContent() {
           <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <Typography variant="h3" className="text-xs font-semibold text-emerald-600">
-                  {MONTH_NAMES[month].substring(0, 3)} {selectedDay}, {year}
+                <Typography variant="h3" className="text-xs font-semibold text-emerald-600" data-testid="calendar-day-heading">
+                  {formatDate(isoDateOf(year, month, Math.min(selectedDay, daysInMonth)))}
                 </Typography>
                 <p className="text-base font-bold text-slate-900">
                   {selectedDayBookings.length ? `${selectedDayBookings.length} Scheduled Booking${selectedDayBookings.length === 1 ? "" : "s"}` : "No Scheduled Bookings"}
