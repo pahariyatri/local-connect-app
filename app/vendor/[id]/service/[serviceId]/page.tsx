@@ -19,6 +19,16 @@ import { capacityLabel, requestHref, servicePriceUnit, formatINRWithSymbol, seat
 import { getServiceQuote } from "@/services/catalogService";
 
 export default function ServiceDetailsPage() {
+  // T12: dates and guests chosen on Explore go on to the booking page.
+  const [carryQuery, setCarryQuery] = useState("");
+  useEffect(() => {
+    const from = new URLSearchParams(window.location.search);
+    const keep = new URLSearchParams();
+    for (const k of ["date", "endDate", "guests"]) { const v = from.get(k); if (v) keep.set(k, v); }
+    const q = keep.toString();
+    setCarryQuery(q ? `?${q}` : "");
+  }, []);
+
   const { id: vendorId, serviceId } = useParams<{
     id: string;
     serviceId: string
@@ -319,7 +329,7 @@ export default function ServiceDetailsPage() {
             ) : (
             <Link
               id="service-details-book-cta"
-              href={`/vendor/${vendorId}/book/${service.id}`}
+              href={`/vendor/${vendorId}/book/${service.id}${carryQuery}`}
               className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 sm:w-auto sm:min-w-56"
             >
               {isStay ? "Choose check-in & check-out" : service.pricing?.pricingUnit === "PER_VEHICLE_DAY" ? "Choose pickup & return" : "Choose a date"}
