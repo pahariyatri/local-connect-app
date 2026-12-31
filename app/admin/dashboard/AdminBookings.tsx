@@ -14,6 +14,7 @@ import {
     retryAdminRefund,
 } from "@/services/adminService";
 import { toApiUiError } from "@/utils/apiErrors";
+import { bookingItemStatusLabel, bookingStatusLabel, humanizeCode, paymentStatusLabel } from "@/lib/status-labels";
 
 const PAGE_SIZE = 20;
 const CLOSED = ["CANCELLED", "COMPLETED", "EXPIRED", "REFUNDED", "VENDOR_REJECTED"];
@@ -119,7 +120,7 @@ export default function AdminBookings() {
                     <label className="flex items-center gap-2 text-sm text-slate-700">
                         Status
                         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm">
-                            {STATUS_FILTER.map((s) => <option key={s} value={s}>{s ? s.replace(/_/g, " ").toLowerCase() : "All"}</option>)}
+                            {STATUS_FILTER.map((s) => <option key={s} value={s}>{s ? bookingStatusLabel(s) : "All"}</option>)}
                         </select>
                     </label>
                 </div>
@@ -144,8 +145,8 @@ export default function AdminBookings() {
                                     <p className="font-bold text-slate-900">#{b.id} <span className="font-normal text-slate-600">· {fmt(b.createdAt)} · {who}</span></p>
                                     <p className="text-xs text-slate-600 mt-0.5">Total {rupees(b.totalAmount)} · Fee {rupees(b.reservationFeeAmount)}</p>
                                     <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-slate-100 text-slate-700" data-testid="admin-payment-status">{payStatus}</span>
-                                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${b.status === "CONFIRMED" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"}`}>{b.status}</span>
+                                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700" data-testid="admin-payment-status" title={payStatus}>{paymentStatusLabel(payStatus)}</span>
+                                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${b.status === "CONFIRMED" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"}`} data-testid="admin-booking-status" title={b.status}>{bookingStatusLabel(b.status)}</span>
                                     </div>
                                 </div>
                                 <Button type="button" onClick={() => openDetail(b.id)} className="min-h-[44px] px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">Details</Button>
@@ -165,7 +166,7 @@ export default function AdminBookings() {
                             <>
                                 <div>
                                     <Typography variant="h3" className="text-base font-black text-slate-900 pr-6">Booking #{detail.id}</Typography>
-                                    <p className="text-xs text-slate-600">{detail.status} · {detail.source === "ADMIN_MANUAL" ? "created by admin" : String(detail.source || "").replace(/_/g, " ").toLowerCase()}</p>
+                                    <p className="text-xs text-slate-600">{bookingStatusLabel(detail.status)} · {detail.source === "ADMIN_MANUAL" ? "created by admin" : String(detail.source || "").replace(/_/g, " ").toLowerCase()}</p>
                                 </div>
                                 {notice && <p role="status" className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3">{notice}</p>}
                                 {error && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>}
@@ -184,7 +185,7 @@ export default function AdminBookings() {
                                     <ul className="space-y-1.5">
                                         {detail.items.map((i: any) => (
                                             <li key={i.id} className="text-sm text-slate-800">
-                                                {i.service?.name ?? i.category} · {i.vendor?.businessName ?? "vendor"} · <span className="font-semibold">{i.status}</span>
+                                                {i.service?.name ?? i.category} · {i.vendor?.businessName ?? "vendor"} · <span className="font-semibold">{bookingItemStatusLabel(i.status)}</span>
                                                 {i.vendor?.contacts?.[0] ? <span className="text-slate-500"> · {i.vendor.contacts[0].name} {i.vendor.contacts[0].phoneMasked ?? ""}</span> : null}
                                                 {i.rejectionReason ? <span className="text-slate-500"> · {i.rejectionReason}</span> : null}
                                             </li>
@@ -200,7 +201,7 @@ export default function AdminBookings() {
                                         <ul className="space-y-2">
                                             {detail.payments.map((p: any) => (
                                                 <li key={p.id} className="text-sm text-slate-800 flex flex-wrap items-center justify-between gap-2">
-                                                    <span>{rupees(p.amount)} · <span className="font-semibold">{p.status}</span>{p.failureReason ? ` · ${p.failureReason}` : ""}</span>
+                                                    <span>{rupees(p.amount)} · <span className="font-semibold">{paymentStatusLabel(p.status)}</span>{p.failureReason ? ` · ${p.failureReason}` : ""}</span>
                                                     {p.canRetryRefund && (
                                                         <Button
                                                             type="button"
@@ -225,7 +226,7 @@ export default function AdminBookings() {
                                         <ul className="space-y-1.5" data-testid="admin-notifications-panel">
                                             {detail.notifications.map((n: any) => (
                                                 <li key={n.id} className="text-xs text-slate-700">
-                                                    <span className="font-bold text-slate-900">{n.kind}</span> · {new Date(n.createdAt).toLocaleString("en-IN")} · {n.readAt ? "read" : "unread"} · external: {n.externalStatus}
+                                                    <span className="font-bold text-slate-900">{humanizeCode(n.kind)}</span> · {new Date(n.createdAt).toLocaleString("en-IN")} · {n.readAt ? "read" : "unread"} · external: {n.externalStatus}
                                                     <div className="text-slate-500">{n.title}</div>
                                                 </li>
                                             ))}

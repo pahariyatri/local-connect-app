@@ -7,6 +7,7 @@ import Select from "../../components/atoms/Select";
 import Typography from "../../components/atoms/Typography";
 import { getVendorDetail, type VendorDetail } from "@/services/adminService";
 import { toApiUiError } from "@/utils/apiErrors";
+import { vendorVerificationLabel } from "@/lib/status-labels";
 
 export const VENDOR_REJECT_REASONS = [
     "Documents missing or unreadable",
@@ -99,7 +100,7 @@ export default function AdminVendorReview({
                 {!detail && !error && <div className="h-24 rounded-2xl bg-slate-100 animate-pulse" />}
                 {detail && (
                     <>
-                        <p className="text-xs text-slate-600">{detail.types?.join(", ") || "Local partner"} · {detail.verificationStatus}</p>
+                        <p className="text-xs text-slate-600">{detail.types?.join(", ") || "Local partner"} · {vendorVerificationLabel(detail.verificationStatus)}</p>
                         {detail.description && <p className="text-sm text-slate-700">{detail.description}</p>}
                         {detail.verificationNotes && <p className="text-xs text-slate-600">Last note: {detail.verificationNotes}</p>}
 

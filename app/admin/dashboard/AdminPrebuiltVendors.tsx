@@ -5,6 +5,7 @@ import { adminCreateClaimLink, adminListPrebuiltVendors } from "@/services/prebu
 import Pagination from "../../components/molecules/Pagination";
 import { toApiUiError } from "@/utils/apiErrors";
 import { formatDate } from "@/utils/vendorStage";
+import { serviceReviewLabel } from "@/lib/status-labels";
 
 /**
  * Pre-built vendor profiles (DECISION_LOG 2026-12-14): researched businesses
@@ -92,7 +93,7 @@ export default function AdminPrebuiltVendors() {
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-slate-500">{r.leadRef} · {rs.route || rs.location || "—"}{rs.tier ? ` · tier ${rs.tier}` : ""}</p>
                   <p className="text-base font-bold text-slate-900 break-words">{r.businessName}</p>
-                  <p className="text-xs text-slate-600">{(r.services || []).map((s: any) => `${s.subcategory ?? "—"} · ${s.city ?? "—"} · ${s.reviewStatus}`).join(" | ")}</p>
+                  <p className="text-xs text-slate-600">{(r.services || []).map((s: any) => `${s.subcategory ?? "—"} · ${s.city ?? "—"} · ${serviceReviewLabel(s.reviewStatus)}`).join(" | ")}</p>
                 </div>
                 <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${r.claimedAt ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>
                   {r.claimedAt ? `Claimed ${formatDate(r.claimedAt)}` : "Unclaimed draft"}
