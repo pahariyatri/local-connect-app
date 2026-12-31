@@ -13,6 +13,8 @@ type CardProps = {
     subtitle?: ReactNode;
     imageSrc?: string;
     imageAlt?: string;
+    /** Rendered in the image slot when there is no imageSrc (e.g. CoverArt for a listing without photos). */
+    media?: ReactNode;
     /** Top-left overlay pill on the image — e.g. a category label. */
     badgeText?: string;
     /** Shows a compact VerifiedBadge as a top-right overlay on the image. Ignored when `cornerBadge` is set. */
@@ -39,6 +41,7 @@ export default function Card({
     subtitle,
     imageSrc,
     imageAlt,
+    media,
     badgeText,
     verified,
     cornerBadge,
@@ -58,9 +61,9 @@ export default function Card({
             className={`premium-card overflow-hidden ${onClick ? "cursor-pointer" : ""} ${className || ""}`}
             onClick={onClick}
         >
-            {imageSrc && (
+            {(imageSrc || media) && (
                 <div className="relative h-48 overflow-hidden group">
-                    <Image src={imageSrc} alt={imageAlt || title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                    {imageSrc ? <Image src={imageSrc} alt={imageAlt || title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" /> : media}
                     {(badgeText || verified || cornerBadge) && (
                         <div className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
                             {badgeText ? (
