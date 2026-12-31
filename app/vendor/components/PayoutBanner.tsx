@@ -37,7 +37,7 @@ export default function PayoutBanner() {
   if (!PAYOUT_FORM_EXISTS || !missing) return null;
   return (
     <div role="status" data-testid="payout-banner" className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200">
-      <p className="text-sm font-semibold text-amber-900 min-w-0">Add payout details to receive payments</p>
+      <p className="text-sm font-semibold text-amber-900 min-w-0">Add your bank details to get paid</p>
       <Link href="/vendor/payouts" className="shrink-0 inline-flex items-center min-h-[44px] px-4 rounded-xl bg-amber-700 text-white text-sm font-semibold">
         Add
       </Link>

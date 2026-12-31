@@ -118,9 +118,9 @@ function ServiceListPageContent() {
     return (
       <div className="max-w-md mx-auto text-center py-20 px-4">
         <Typography variant="h1" className="text-2xl font-black text-slate-900 mb-2">No vendor profile yet</Typography>
-        <p className="text-slate-400 text-sm mb-8">Complete vendor onboarding to start adding services.</p>
+        <p className="text-slate-400 text-sm mb-8">Finish setting up your business to add services.</p>
         <Link href={`/vendor/onboarding`}>
-          <Button className="h-14 px-8 rounded-2xl bg-slate-900 text-white font-bold text-sm">Start onboarding</Button>
+          <Button className="h-14 px-8 rounded-2xl bg-slate-900 text-white font-bold text-sm">Set up your business</Button>
         </Link>
       </div>
     );

@@ -366,7 +366,7 @@ export default function VendorOnboardingPage() {
         </div>
         <Typography variant="h1" className="text-2xl font-black text-slate-900 mb-3">Application received</Typography>
         <p className="text-sm text-slate-600 leading-relaxed mb-8">
-          It is pending review. Your listing is not public and travelers cannot see it until we verify you.
+          We are checking it. Travelers cannot see your business until we verify you.
         </p>
         {needsRelogin ? (
           <>
@@ -392,7 +392,7 @@ export default function VendorOnboardingPage() {
         <Typography variant="h1" className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
           Join <span className="text-emerald-500">Pahari Yatri.</span>
         </Typography>
-        <p className="text-slate-500 font-medium mt-1 text-xs sm:text-sm">One screen. Payout and documents come later.</p>
+        <p className="text-slate-500 font-medium mt-1 text-xs sm:text-sm">One screen. Bank details and documents come later.</p>
       </header>
 
       <div className="space-y-6">

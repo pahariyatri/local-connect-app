@@ -49,7 +49,7 @@ export default function VendorBookingDetailPage() {
     setBusyItem(itemId);
     setItemMsg((m) => ({ ...m, [itemId]: "" }));
     try {
-      const res: any = await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
+      const res: any = await respondToBookingItem(itemId, decision, decision === "reject" ? "Sorry, we cannot take this booking." : undefined);
       await load();
       // Say what happens next (H6), and keep it on screen under the item.
       setItemMsg((m) => ({ ...m, [itemId]: decision === "accept" ? acceptedMessage(res?.bookingStatus) : "Declined. The traveller has been told." }));
@@ -79,8 +79,8 @@ export default function VendorBookingDetailPage() {
     return (
       <div className="max-w-md mx-auto text-center py-20 px-4">
         <h1 className="text-xl font-bold text-slate-900 mb-2">No vendor profile</h1>
-        <p className="text-sm text-slate-500 mb-6">Only the vendor who received this booking can open it.</p>
-        <Link href="/vendor/dashboard" className="text-sm font-semibold text-emerald-700 underline">Back to dashboard</Link>
+        <p className="text-sm text-slate-500 mb-6">Only the host of this booking can open it.</p>
+        <Link href="/vendor/dashboard" className="text-sm font-semibold text-emerald-700 underline">Back to my home</Link>
       </div>
     );
   }
@@ -165,7 +165,7 @@ export default function VendorBookingDetailPage() {
       <section className="space-y-3" aria-labelledby="items-h">
         <h2 id="items-h" className="text-sm font-bold text-slate-900 px-1">Your services in this booking</h2>
         {(booking.items || []).length === 0 && (
-          <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-100 p-4">This is an older trip booking without per-service details.</p>
+          <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-100 p-4">This is an older booking. It has no details for each service.</p>
         )}
         {(booking.items || []).map((item: any) => {
           const busy = busyItem === item.id;

@@ -88,7 +88,7 @@ export default function VendorServiceDetailsPage() {
                         🏔️
                     </div>
                     <h2 className="text-slate-900 text-lg font-black mb-2">Service Unavailable</h2>
-                    <p className="text-slate-400 text-xs mb-6 font-medium">This service listing could not be found or has expired.</p>
+                    <p className="text-slate-400 text-xs mb-6 font-medium">We could not find this service. It may have been removed.</p>
                     <button
                         onClick={() => router.push(`/explore`)}
                         className="h-12 px-6 rounded-full bg-slate-950 text-white font-black text-xs uppercase tracking-widest hover:bg-black transition-all"
@@ -164,7 +164,7 @@ export default function VendorServiceDetailsPage() {
                     {/* Pricing & Capacity Header */}
                     <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
                         <div>
-                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Verified Rate</span>
+                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Your price</span>
                             <div className="flex items-baseline gap-2">
                                 <span className="text-2xl sm:text-3xl font-black text-slate-900">
                                     ₹{Math.round(basePrice).toLocaleString("en-IN")}
@@ -242,7 +242,7 @@ export default function VendorServiceDetailsPage() {
                                 href={`/vendor/${service.vendor.id}`}
                                 className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-[10px] font-black uppercase tracking-wider hover:bg-slate-100 transition-colors"
                             >
-                                All Listings
+                                All services
                             </Link>
                         </div>
                     )}

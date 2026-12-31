@@ -44,7 +44,7 @@ function Icon({ name, className = "" }: { name: IconName; className?: string }) 
 type Category = { id: number; name: string };
 
 const TOTAL_STEPS = 5;
-const STEP_LABELS = ["Basics", "Location", "Pricing & Unit", "Photos", "Review & Publish"];
+const STEP_LABELS = ["Basics", "Location", "Price", "Photos", "Check & send"];
 
 type FieldName = "name" | "subcategoryId" | "description" | "city" | "state" | "street" | "postalCode" | "weekdayPrice" | "capacity";
 
@@ -170,7 +170,7 @@ export default function NewServicePage() {
     street: street.trim().length < 1 ? "Street or area is required." : undefined,
     postalCode: postalCode.trim().length < 1 ? "Postal code is required." : undefined,
     weekdayPrice: !weekdayPrice || Number(weekdayPrice) <= 0 ? "Enter a base price." : undefined,
-    capacity: !capacity || Number(capacity) <= 0 ? "Enter a valid capacity." : undefined,
+    capacity: !capacity || Number(capacity) <= 0 ? "Enter how many people it takes." : undefined,
   };
 
   const isStepValid = (s: number) => {
@@ -257,8 +257,8 @@ export default function NewServicePage() {
     return (
       <div className="max-w-md mx-auto text-center py-20 px-4">
         <Typography variant="h1" className="text-2xl font-black text-slate-900 mb-2">No vendor profile yet</Typography>
-        <p className="text-slate-400 text-sm mb-8">Complete vendor onboarding before adding services.</p>
-        <Button onClick={() => router.push(`/vendor/onboarding`)} className="h-14 px-8 rounded-2xl bg-slate-900 text-white font-bold text-sm">Start onboarding</Button>
+        <p className="text-slate-400 text-sm mb-8">Finish setting up your business to add services.</p>
+        <Button onClick={() => router.push(`/vendor/onboarding`)} className="h-14 px-8 rounded-2xl bg-slate-900 text-white font-bold text-sm">Set up your business</Button>
       </div>
     );
   }
@@ -503,7 +503,7 @@ export default function NewServicePage() {
           <div key={step} className="animate-fade-in space-y-6">
             <div>
               <Typography variant="h3" className="text-sm font-bold text-slate-900 mb-1">
-                Listing Photos
+                Photos
               </Typography>
               <p className="text-xs text-slate-400 font-medium">
                 Upload clear images of your property, vehicle, or activity. First image will be used as the cover photo.
@@ -529,15 +529,15 @@ export default function NewServicePage() {
 
               <div className="pt-4 grid grid-cols-2 gap-4">
                 <div>
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Pricing Unit</span>
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Priced per</span>
                   <span className="text-xs font-bold text-slate-800">{selectedPricingOpt?.label}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Base Rate</span>
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Price</span>
                   <span className="text-sm font-black text-slate-900">₹{weekdayPrice}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Capacity</span>
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Up to</span>
                   <span className="text-xs font-bold text-slate-800">{capacity} {categoryConfig.capacityLabel.toLowerCase()}</span>
                 </div>
                 <div>
@@ -618,9 +618,9 @@ export default function NewServicePage() {
                   {submitting ? (
                     <div className="flex items-center justify-center gap-3">
                       <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-                      <span>Publishing…</span>
+                      <span>Sending…</span>
                     </div>
-                  ) : "Add & Publish Service"}
+                  ) : "Send for review"}
                 </Button>
               ) : (
                 <Button

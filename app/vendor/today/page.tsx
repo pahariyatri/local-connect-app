@@ -104,7 +104,7 @@ export default function VendorTodayPage() {
   const respond = async (itemId: number, decision: "accept" | "reject") => {
     setRespondingId(itemId);
     try {
-      const res: any = await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
+      const res: any = await respondToBookingItem(itemId, decision, decision === "reject" ? "Sorry, we cannot take this booking." : undefined);
       const bookingId = res?.bookingId ?? items.find((i) => i.id === itemId)?.booking?.id ?? null;
       setAnswered({ bookingId, text: decision === "accept" ? acceptedMessage(res?.bookingStatus) : "Declined. The traveller has been told." });
       setItems((prev) => prev.filter((i) => i.id !== itemId));
@@ -151,9 +151,9 @@ export default function VendorTodayPage() {
     return (
       <div className="max-w-md mx-auto text-center py-20 px-4">
         <Typography variant="h1" className="text-2xl font-black text-slate-900 mb-2">No vendor profile yet</Typography>
-        <p className="text-slate-500 text-sm mb-8">Complete vendor onboarding to start receiving bookings.</p>
+        <p className="text-slate-500 text-sm mb-8">Finish setting up your business to get bookings.</p>
         <Link href="/vendor/onboarding">
-          <Button className="h-14 px-8 rounded-2xl text-sm font-bold">Start onboarding</Button>
+          <Button className="h-14 px-8 rounded-2xl text-sm font-bold">Set up your business</Button>
         </Link>
       </div>
     );
@@ -261,7 +261,7 @@ export default function VendorTodayPage() {
         {rowsState === "ready" && rows.length === 0 && (
           <div className="p-6 rounded-2xl bg-white border border-dashed border-slate-200 text-center">
             <p className="text-sm font-semibold text-slate-900">No services to show</p>
-            <p className="text-xs text-slate-500 mt-1">Add a service to manage its availability here.</p>
+            <p className="text-xs text-slate-500 mt-1">Add a service to say here what you have free.</p>
             <Link href="/vendor/services/new" className="inline-block mt-3 text-xs font-semibold text-emerald-700 underline underline-offset-2">Add a service</Link>
           </div>
         )}

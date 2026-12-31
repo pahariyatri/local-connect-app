@@ -129,7 +129,7 @@ function ManageBookingsPageContent() {
     setRespondingId(itemId);
     try {
       setRespondError(null);
-      const res: any = await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
+      const res: any = await respondToBookingItem(itemId, decision, decision === "reject" ? "Sorry, we cannot take this booking." : undefined);
       const bookingId = res?.bookingId ?? pendingItems.find((i) => i.id === itemId)?.booking?.id ?? null;
       setAnswered({ bookingId, text: decision === "accept" ? acceptedMessage(res?.bookingStatus) : "Declined. The traveller has been told." });
       setPendingItems((prev) => prev.filter((i) => i.id !== itemId));
@@ -179,9 +179,9 @@ function ManageBookingsPageContent() {
     return (
       <div className="max-w-md mx-auto text-center py-20">
         <Typography variant="h1" className="text-2xl font-black text-slate-900 mb-2">No vendor profile yet</Typography>
-        <p className="text-slate-400 text-sm mb-8">Complete vendor onboarding to start receiving bookings.</p>
+        <p className="text-slate-400 text-sm mb-8">Finish setting up your business to get bookings.</p>
         <Link href={`/vendor/onboarding`}>
-          <Button className="h-14 px-8 rounded-2xl bg-slate-900 text-white font-bold text-sm">Start onboarding</Button>
+          <Button className="h-14 px-8 rounded-2xl bg-slate-900 text-white font-bold text-sm">Set up your business</Button>
         </Link>
       </div>
     );
@@ -209,7 +209,7 @@ function ManageBookingsPageContent() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6">
       <header className="mb-6 animate-in fade-in slide-in-from-bottom-5 duration-700">
         <Typography variant="h1" className="text-2xl sm:text-3xl font-bold text-slate-900">
-          Booking Requests
+          Bookings
         </Typography>
         <p className="text-slate-500 text-sm mt-1">{res.subtitle}</p>
       </header>
@@ -222,7 +222,7 @@ function ManageBookingsPageContent() {
             viewMode === "list" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
           }`}
         >
-          List View
+          List
         </button>
         <button
           onClick={() => setViewMode("calendar")}
@@ -230,13 +230,13 @@ function ManageBookingsPageContent() {
             viewMode === "calendar" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
           }`}
         >
-          Calendar View
+          Calendar
         </button>
       </div>
 
       <div className="grid grid-cols-2 gap-4 mb-8">
         <div className="p-6 bg-white rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between h-28">
-          <p className="text-xs font-medium text-slate-400">{res.stats.total_rev}</p>
+          <p className="text-xs font-medium text-slate-400">Earned</p>
           <p className="text-2xl font-bold text-slate-900">₹{totalRevenue.toLocaleString()}</p>
         </div>
         <div className="p-6 bg-white rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between h-28">
@@ -265,7 +265,7 @@ function ManageBookingsPageContent() {
                   filter === key ? "bg-slate-900 text-white" : "bg-white text-slate-500 border border-slate-100 hover:bg-slate-50"
                 }`}
               >
-                {key === "all" ? bookingRes.filters.all : HOST_TAB_LABEL[key]} <span className="ml-1 opacity-60">({filterCounts[key]})</span>
+                {key === "all" ? "All" : HOST_TAB_LABEL[key]} <span className="ml-1 opacity-60">({filterCounts[key]})</span>
               </button>
             ))}
           </div>
@@ -303,7 +303,7 @@ function ManageBookingsPageContent() {
 
               {itemsState === "ready" && toDeliver.length > 0 && (
                 <section aria-label="Confirmed bookings to deliver" className="pt-6 space-y-4" data-testid="vendor-to-deliver">
-                  <h2 className="text-sm font-black text-slate-900">Confirmed — to deliver</h2>
+                  <h2 className="text-sm font-black text-slate-900">Confirmed: still to do</h2>
                   {toDeliver.map((item) => {
                     const busy = fulfilBusy === item.id;
                     const draft = pickupDrafts[item.id] ?? item.pickupDetails ?? "";
@@ -385,7 +385,7 @@ function ManageBookingsPageContent() {
                           <PackageIcon className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-emerald-600 mb-0.5">{res.card.id} #{booking.id}</p>
+                          <p className="text-xs font-semibold text-emerald-600 mb-0.5">Booking #{booking.id}</p>
                           <h3 className="text-base font-bold text-slate-900 leading-tight truncate">{booking.directService?.name || booking.package?.name || "Trip request"}</h3>
                         </div>
                       </div>
@@ -408,7 +408,7 @@ function ManageBookingsPageContent() {
                         <p className="text-sm font-semibold text-slate-900" data-testid="vendor-booking-dates">{formatDateRange(booking.travelDate, booking.endDate)}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-xs font-medium text-slate-400 mb-0.5">{res.card.earnings}</p>
+                        <p className="text-xs font-medium text-slate-400 mb-0.5">Your amount</p>
                         <p className={`text-base font-bold ${hostTabOf(status) === "closed" ? "text-slate-500" : "text-emerald-600"}`}>{bookingAmountLabel(booking)}</p>
                       </div>
                     </div>
@@ -418,7 +418,7 @@ function ManageBookingsPageContent() {
                       data-testid="vendor-booking-details-link"
                       className="flex items-center justify-center w-full min-h-[44px] rounded-xl bg-slate-50 hover:bg-white hover:border-emerald-200 text-slate-900 font-semibold text-sm border border-slate-200 transition-all"
                     >
-                      {res.card.details}
+                      View details
                     </Link>
                   </div>
                 );
@@ -510,7 +510,7 @@ function ManageBookingsPageContent() {
                   {formatDate(isoDateOf(year, month, Math.min(selectedDay, daysInMonth)))}
                 </Typography>
                 <p className="text-base font-bold text-slate-900">
-                  {selectedDayBookings.length ? `${selectedDayBookings.length} Scheduled Booking${selectedDayBookings.length === 1 ? "" : "s"}` : "No Scheduled Bookings"}
+                  {selectedDayBookings.length ? `${selectedDayBookings.length} booking${selectedDayBookings.length === 1 ? "" : "s"} on this day` : "No bookings on this day"}
                 </p>
               </div>
             </div>
@@ -540,7 +540,7 @@ function ManageBookingsPageContent() {
               </div>
             ) : (
               <div className="py-10 text-center border-2 border-dashed border-slate-100 rounded-2xl bg-slate-50/50">
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">No bookings on this date</p>
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Nothing booked on this day</p>
               </div>
             )}
           </div>

@@ -63,7 +63,7 @@ export default function VendorPayouts() {
   if (!vendorId) {
     return (
       <div className="max-w-md mx-auto px-4 sm:px-6 text-center py-16">
-        <p className="text-sm font-medium text-slate-500">Complete vendor onboarding to see your earnings here.</p>
+        <p className="text-sm font-medium text-slate-500">Finish setting up your business to see your earnings here.</p>
       </div>
     );
   }
@@ -76,7 +76,7 @@ export default function VendorPayouts() {
             <Typography variant="h1" className="text-2xl sm:text-3xl font-bold text-slate-900">
                 Earnings
             </Typography>
-            <p className="text-slate-500 text-sm mt-1">Manage your earnings &amp; payouts</p>
+            <p className="text-slate-500 text-sm mt-1">What you earned and what we paid you</p>
         </header>
 
         {/* Balance card — real totals from the payout ledger */}
@@ -102,12 +102,12 @@ export default function VendorPayouts() {
             (a Payout is a ledger entry, not tied to a specific trip name). */}
         <div className="space-y-3">
           <Typography variant="h3" className="text-base font-bold text-slate-900 px-1">
-            Payout History
+            Payments to you
           </Typography>
 
           {payouts.length === 0 ? (
             <div className="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center">
-              <p className="text-sm font-medium text-slate-400">No payouts yet. They&apos;ll show up here once your bookings are settled.</p>
+              <p className="text-sm font-medium text-slate-400">No payments yet. They show here after your bookings are done and paid.</p>
             </div>
           ) : (
             <div className="space-y-2.5">
