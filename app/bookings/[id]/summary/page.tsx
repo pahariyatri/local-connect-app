@@ -8,6 +8,7 @@ import Button from "../../../components/atoms/Button";
 import LocalImage from "../../../components/atoms/Image";
 import { getBooking } from "@/services/bookingService";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
+import { formatDate } from "@/utils/date";
 
 export default function BookingSummaryPage() {
     const { id } = useParams();
@@ -40,7 +41,7 @@ export default function BookingSummaryPage() {
     const pendingAmount = totalAmount - paidAmount;
 
     const displayDestination = booking?.trip?.name || destinations.join(" & ") || "Your Himalayan Trip";
-    const displayDates = booking?.travelDate ? new Date(booking.travelDate).toLocaleDateString() : "Upcoming";
+    const displayDates = formatDate(booking?.travelDate, "Upcoming");
 
     return (
         <div className="min-h-screen bg-slate-50 pb-32">

@@ -9,6 +9,8 @@ import { useLocalizationContext } from '@/contexts/LocalizationContext';
 import { BRAND_CONFIG } from '@/config/brandConfig';
 import AccountMenu from '../molecules/AccountMenu';
 import { isTravelerBookingRoute } from '@/utils/routeChrome';
+import { useVendorKind } from '@/hooks/useVendorKind';
+import { vendorNav } from '@/utils/vendorHome';
 
 export default function Header() {
   const pathname = usePathname();
@@ -53,6 +55,10 @@ export default function Header() {
 
   const isVendor = !!user && /vendor|host|broker/i.test(user.role || '');
   const isAdmin = user?.role === 'Admin';
+  // Host or travel agent: same tabs as the bottom bar (H5 / A1).
+  const { kind: vendorKind } = useVendorKind(isVendor);
+  // A travel agent has no services to add.
+  const showPlanCta = !isAdmin && !(isVendor && vendorKind === 'agency');
 
   const navLinks = isAdmin
     ? [
@@ -60,11 +66,7 @@ export default function Header() {
         { href: `/explore`, label: 'Explore' },
       ]
     : isVendor
-    ? [
-        { href: `/vendor/dashboard`, label: 'Dashboard' },
-        { href: `/vendor/services`, label: 'Services' },
-        { href: `/vendor/bookings`, label: 'Bookings' },
-      ]
+    ? vendorNav(vendorKind).map(({ href, label }) => ({ href, label }))
     : [
         { href: `/explore`, label: 'Book directly' },
         // No vendor sign-up link while a traveller is mid-booking (UX audit M7).
@@ -116,7 +118,7 @@ export default function Header() {
           ))}
 
           {/* Contextual CTA in Nav (not for admins: they don't plan trips here) */}
-          {!isAdmin && <Link
+          {showPlanCta && <Link
             href={planTripHref}
             className={`ml-1 flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold transition-all shadow-sm ${
               isPlanActive
@@ -186,7 +188,7 @@ export default function Header() {
                     </Link>
                   ))}
 
-                  {!isAdmin && <Link
+                  {showPlanCta && <Link
                     href={planTripHref}
                     className="block mx-3 my-1.5 px-3 py-2 rounded-xl text-center text-sm font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80"
                   >

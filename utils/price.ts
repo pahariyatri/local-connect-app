@@ -60,6 +60,26 @@ export function countNoun(pricingUnit: string | null | undefined, count = 2): st
 }
 
 /**
+ * What a host's stock is counted in on Today / Calendar (UX audit H9): never
+ * the word "units". Room stays = rooms, hostels = beds, taxis = vehicles
+ * (seats per vehicle are the separate "Set seats" value), bikes = bikes,
+ * activities = places. A custom label the host saved wins, except the old
+ * generic "units"/"unit", which is replaced by the category word.
+ */
+export function inventoryNoun(pricingUnit: string | null | undefined, label?: string | null, count = 2): string {
+    const many = count !== 1;
+    const custom = (label ?? "").trim();
+    if (custom && !/^units?$/i.test(custom)) return custom;
+    switch (pricingUnit) {
+        case "PER_ROOM_NIGHT": return many ? "rooms" : "room";
+        case "PER_PERSON_NIGHT": return many ? "beds" : "bed";
+        case "PER_VEHICLE_TRIP": return many ? "vehicles" : "vehicle";
+        case "PER_VEHICLE_DAY": return many ? "bikes" : "bike";
+        default: return many ? "places" : "place";
+    }
+}
+
+/**
  * A taxi whose seats were never set (capacity <= 1, the old onboarding
  * default) must not read "Up to 1 guest" or cap passengers at 1.
  */

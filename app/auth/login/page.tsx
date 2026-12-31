@@ -12,6 +12,7 @@ import { getTravelerDictionary } from "@/lib/travelerDictionary";
 import { AUTH_MODE } from "@/utils/constants";
 import { requestOtp } from "@/services/authService";
 import { toAuthUiError } from "@/utils/authErrors";
+import { postLoginDestination } from "@/utils/vendorHome";
 
 /** Only ever follow a same-site relative path — never an absolute/external URL. */
 const safeRedirect = (raw: string | null): string => {
@@ -39,7 +40,7 @@ function LoginPageContent() {
     // established by /auth/pin/signup): don't ask for the PIN a second time.
     useEffect(() => {
         // Already signed in: same role-aware landing as a fresh PIN login.
-        if (user) router.replace(user.role === "Admin" && (!redirectTo || safeRedirect(redirectTo) === "/") ? "/admin/dashboard" : safeRedirect(redirectTo));
+        if (user) router.replace(postLoginDestination(user.role, redirectTo));
     }, [user, redirectTo, router]);
 
     // While we're still determining auth state (loading user_meta + backend

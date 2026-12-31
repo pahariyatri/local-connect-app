@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Typography from "../../components/atoms/Typography";
 import { getMyVendor } from "@/services/vendorService";
 import { getVendorAccountingSummary, getVendorPayouts, Payout, VendorAccountingSummary } from "@/services/payoutService";
+import { formatDate } from "@/utils/date";
 
 const STATUS_STYLE: Record<string, string> = {
   paid: "bg-emerald-600 text-white",
@@ -114,7 +115,7 @@ export default function VendorPayouts() {
                 <div key={tx.id} className="flex items-center justify-between p-4 rounded-2xl bg-white border border-slate-100 shadow-sm">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-900">
-                      {new Date(tx.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                      {formatDate(tx.createdAt)}
                     </p>
                     {tx.transactionReference && (
                       <p className="text-xs text-slate-400 mt-0.5 truncate">Ref: {tx.transactionReference}</p>

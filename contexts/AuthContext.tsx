@@ -104,12 +104,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(userData);
     localStorage.setItem('user_meta', JSON.stringify(userData));
     localStorage.removeItem('vendorId');
+    localStorage.removeItem('vendorKind');
   };
 
   const logout = () => {
     setUser(null);
     localStorage.removeItem('user_meta');
     localStorage.removeItem('vendorId');
+    localStorage.removeItem('vendorKind');
     // Single logout path: revokes the server session + clears cookies + cache.
     void logoutApi();
   };

@@ -9,10 +9,12 @@ import { useLocalizationContext } from "@/contexts/LocalizationContext";
 import Loading from "@/app/components/atoms/Loading";
 import { getVendorBookings, getVendorItems, respondToBookingItem, updateBookingItemFulfilment } from "@/services/bookingService";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
-import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, VendorStage, formatInr, stageOf } from "@/utils/vendorStage";
+import AnsweredNote from "../components/AnsweredNote";
+import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, VendorStage, acceptedMessage, bookingAmountLabel, countActiveBookings, securedEarnings, stageOf } from "@/utils/vendorStage";
 import PendingRequestCard from "../components/PendingRequestCard";
 import { toApiUiError } from "@/utils/apiErrors";
 import { guestCountLabel } from "@/utils/price";
+import { formatDate } from "@/utils/date";
 
 type FilterKey = "requests" | "all" | Exclude<VendorStage, "needs_response">;
 type ViewMode = "list" | "calendar";
@@ -76,7 +78,6 @@ function ManageBookingsPageContent() {
   const userPickedFilter = useRef(false);
   const setFilter = (f: FilterKey) => { userPickedFilter.current = true; setFilterState(f); };
   const [bookings, setBookings] = useState<any[]>([]);
-  const [total, setTotal] = useState(0);
   const [state, setState] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -87,7 +88,6 @@ function ManageBookingsPageContent() {
     try {
       const result = await getVendorBookings(vendorId, { limit: 50 });
       setBookings(result.bookings);
-      setTotal(result.total);
       setState("ready");
     } catch (err) {
       setErrorMessage(toApiUiError(err, "We could not load your bookings.").message);
@@ -101,6 +101,8 @@ function ManageBookingsPageContent() {
   const [itemsState, setItemsState] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [respondingId, setRespondingId] = useState<number | null>(null);
   const [respondError, setRespondError] = useState<string | null>(null);
+  // What happens next after Accept / Decline (H6), kept on screen.
+  const [answered, setAnswered] = useState<{ bookingId: number | null; text: string } | null>(null);
   // Accepted + paid items the vendor still has to deliver (owner-driver flow).
   const [toDeliver, setToDeliver] = useState<any[]>([]);
   const [pickupDrafts, setPickupDrafts] = useState<Record<number, string>>({});
@@ -130,7 +132,9 @@ function ManageBookingsPageContent() {
     setRespondingId(itemId);
     try {
       setRespondError(null);
-      await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
+      const res: any = await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
+      const bookingId = res?.bookingId ?? pendingItems.find((i) => i.id === itemId)?.booking?.id ?? null;
+      setAnswered({ bookingId, text: decision === "accept" ? acceptedMessage(res?.bookingStatus) : "Declined. The traveller has been told." });
       setPendingItems((prev) => prev.filter((i) => i.id !== itemId));
       loadItems();
     } catch (err: any) {
@@ -168,9 +172,9 @@ function ManageBookingsPageContent() {
 
   const filtered = filter === "all" ? bookings : bookings.filter((b) => stageOf(b) === filter);
   // Only money the vendor has actually secured: confirmed (fee paid + accepted) or delivered.
-  const totalRevenue = bookings
-    .filter((b) => ["confirmed", "completed"].includes(stageOf(b)))
-    .reduce((sum, b) => sum + Number(b.vendorAmount ?? b.totalAmount ?? 0), 0);
+  const totalRevenue = securedEarnings(bookings);
+  // "Active" = still needs the host or is confirmed; never cancelled/expired/declined (H7).
+  const activeCount = countActiveBookings(bookings);
 
   if (resolvingVendor) return <Loading />;
 
@@ -242,7 +246,7 @@ function ManageBookingsPageContent() {
         </div>
         <div className="p-6 bg-white rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between h-28">
           <p className="text-xs font-medium text-slate-400">{res.stats.active}</p>
-          <p className="text-2xl font-bold text-emerald-600">{total}</p>
+          <p className="text-2xl font-bold text-emerald-600" data-testid="bookings-active-count">{activeCount}</p>
         </div>
       </div>
 
@@ -286,6 +290,7 @@ function ManageBookingsPageContent() {
                   <Button onClick={loadItems} variant="outline" className="h-11 px-6 rounded-xl text-xs font-bold">Try again</Button>
                 </div>
               )}
+              {answered && <AnsweredNote {...answered} />}
               {respondError && (
                 <p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-2xl p-3" role="alert">{respondError}</p>
               )}
@@ -313,7 +318,7 @@ function ManageBookingsPageContent() {
                           <p className="text-xs font-semibold text-emerald-600">Booking #{item.booking?.id} · Day {item.day} · {item.category}</p>
                           <h3 className="text-base font-bold text-slate-900">{item.service?.name || "Service"}</h3>
                           <p className="text-xs text-slate-400 mt-1">
-                            {guestCountLabel(item.service, Number(item.booking?.guestCount ?? 0), item.quantity)} · {item.booking?.travelDate ? new Date(item.booking.travelDate).toLocaleDateString("en-IN") : "—"} · paid
+                            {guestCountLabel(item.service, Number(item.booking?.guestCount ?? 0), item.quantity)} · {formatDate(item.booking?.travelDate)} · paid
                           </p>
                         </div>
                         <label className="block">
@@ -405,11 +410,11 @@ function ManageBookingsPageContent() {
                       </div>
                       <div>
                         <p className="text-xs font-medium text-slate-400 mb-0.5">{res.card.date}</p>
-                        <p className="text-sm font-semibold text-slate-900">{booking.travelDate ? new Date(booking.travelDate).toLocaleDateString() : "—"}</p>
+                        <p className="text-sm font-semibold text-slate-900">{formatDate(booking.travelDate)}</p>
                       </div>
                       <div className="text-right">
                         <p className="text-xs font-medium text-slate-400 mb-0.5">{res.card.earnings}</p>
-                        <p className="text-base font-bold text-emerald-600">{formatInr(booking.vendorAmount ?? booking.totalAmount)}</p>
+                        <p className={`text-base font-bold ${stage === "cancelled" ? "text-slate-500" : "text-emerald-600"}`}>{bookingAmountLabel(booking)}</p>
                       </div>
                     </div>
 
@@ -532,7 +537,7 @@ function ManageBookingsPageContent() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-black text-emerald-600">{formatInr(booking.vendorAmount ?? booking.totalAmount)}</p>
+                        <p className={`text-sm font-black ${stage === "cancelled" ? "text-slate-500" : "text-emerald-600"}`}>{bookingAmountLabel(booking)}</p>
                       </div>
                     </Link>
                   );

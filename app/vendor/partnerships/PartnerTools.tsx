@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import Modal from "@/app/components/atoms/Modal";
 import Input from "@/app/components/atoms/Input";
@@ -12,14 +13,13 @@ import {
   setMyRateNote,
 } from "@/services/partnershipService";
 import { toApiUiError } from "@/utils/apiErrors";
+import { inventoryNoun } from "@/utils/price";
+import { addDaysToDateString, todayInIST } from "@/lib/travelDate";
 
 const btn = "min-h-[44px] px-4 rounded-xl text-sm font-semibold disabled:opacity-50";
-const today = () => new Date().toLocaleDateString("en-CA");
-const addDays = (ymd: string, n: number) => {
-  const d = new Date(`${ymd}T00:00:00`);
-  d.setDate(d.getDate() + n);
-  return d.toLocaleDateString("en-CA");
-};
+// Date-input values (YYYY-MM-DD) in India time, same as the API.
+const today = () => todayInIST();
+const addDays = (ymd: string, n: number) => addDaysToDateString(ymd, n);
 
 /** Rate notes for one active partner: what I offer them, and what they offer me. Plain text, nothing computed. */
 export function RateNotes({ p, onSaved }: { p: Partnership; onSaved: (next: Partnership) => void }) {
@@ -153,7 +153,17 @@ export function PartnerBooking({ p }: { p: Partnership }) {
               <button type="button" disabled={busy || !date} onClick={check} data-testid="partner-check" className={`${btn} border border-emerald-700 text-emerald-800`}>
                 {busy && rows === null ? "Checking..." : "Show what they have"}
               </button>
-              {rows && rows.length === 0 && <p className="text-sm text-slate-600">They have no services open for booking right now.</p>}
+              {rows && rows.length === 0 && (
+                // Not a dead end (A4). There is no message-a-partner path in the app yet, so offer the
+                // next real step: another partner.
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3" data-testid="partner-no-services">
+                  <p className="text-sm font-semibold text-slate-900">They have no services open for booking right now.</p>
+                  <p className="text-xs text-slate-600 mt-1">Ask them to add or reopen a service, or find another partner who serves this place.</p>
+                  <Link href="/vendor/partnerships/add" className="mt-2 inline-flex min-h-[44px] items-center px-4 rounded-xl bg-emerald-700 text-white text-sm font-semibold" data-testid="partner-find-another">
+                    Find another partner
+                  </Link>
+                </div>
+              )}
               {rows && rows.length > 0 && (
                 <ul className="grid gap-2" aria-label="Their services">
                   {rows.map((s) => {
@@ -165,7 +175,7 @@ export function PartnerBooking({ p }: { p: Partnership }) {
                           <input type="radio" name="pb-service" disabled={!ok} checked={pick === s.serviceId} onChange={() => setPick(s.serviceId)} className="mt-1" />
                           <span className="min-w-0">
                             <span className="block text-sm font-semibold text-slate-900 break-words">{s.name}</span>
-                            <span className="block text-xs text-slate-600">{ok ? `${n} ${s.inventory.label || "left"} free for these dates` : "Full or closed on these dates"}</span>
+                            <span className="block text-xs text-slate-600">{ok ? `${n} ${inventoryNoun(s.pricingUnit, s.inventory.label, n)} free for these dates` : "Full or closed on these dates"}</span>
                           </span>
                         </label>
                       </li>

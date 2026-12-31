@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { toLocalDateString } from "@/lib/travelDate";
+import { formatMonthYear, formatWeekdayDayMonth } from "@/utils/date";
 
 /**
  * One calendar for every date choice in the app (Request to Book, the trip
@@ -41,7 +42,7 @@ function parse(d: string): Date | null {
 
 export function formatShort(d: string): string {
   const date = parse(d);
-  return date ? date.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) : "";
+  return date ? formatWeekdayDayMonth(toLocalDateString(date)) : "";
 }
 
 export function nightsBetween(start: string, end: string): number {
@@ -155,7 +156,7 @@ export default function StayCalendar({
           ←
         </button>
         <h3 className="text-base font-bold text-slate-900">
-          {month.toLocaleString("en-IN", { month: "long", year: "numeric" })}
+          {formatMonthYear(toLocalDateString(month))}
         </h3>
         <button
           type="button"

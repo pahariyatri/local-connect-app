@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { adminCreateClaimLink, adminListPrebuiltVendors } from "@/services/prebuiltVendorService";
 import Pagination from "../../components/molecules/Pagination";
 import { toApiUiError } from "@/utils/apiErrors";
-import { formatDate } from "@/utils/vendorStage";
+import { formatDate } from "@/utils/date";
 import { serviceReviewLabel } from "@/lib/status-labels";
 
 /**

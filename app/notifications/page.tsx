@@ -5,9 +5,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { getMyNotifications, markNotificationRead, type InAppNotification } from "@/services/notificationService";
+import { formatDayMonthTime } from "@/utils/date";
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  formatDayMonthTime(iso);
 
 export default function NotificationsPage() {
   const router = useRouter();

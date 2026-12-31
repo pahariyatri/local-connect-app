@@ -14,6 +14,7 @@ import { PIN_LENGTH, isWeakPin } from '@/utils/validation';
 import Button from '../../components/atoms/Button';
 import AuthShell from '../components/AuthShell';
 import { getTravelerDictionary, format } from '@/lib/travelerDictionary';
+import { postLoginDestination } from '@/utils/vendorHome';
 
 /**
  * Explicit state machine — the backend's phone/check result (or an OTP-
@@ -106,14 +107,6 @@ const empty = () => Array(PIN_LENGTH).fill('');
 /** Mask all but the last 4 digits for display. */
 const maskPhone = (p: string) => (p.length > 4 ? '•'.repeat(p.length - 4) + p.slice(-4) : p);
 
-/** Only ever follow a same-site relative path — never an absolute/external URL. */
-const safeRedirect = (raw: string | null): string => {
-  if (!raw) return '/';
-  const decoded = decodeURIComponent(raw);
-  if (!decoded.startsWith('/') || decoded.startsWith('//')) return '/';
-  return decoded;
-};
-
 function PinPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -147,10 +140,10 @@ function PinPageContent() {
     setNewPinStep(1);
   };
 
-  // With no explicit destination, an Admin lands on their dashboard rather than
-  // the traveler home page. An explicit redirectTo (e.g. from middleware) wins.
-  const destinationFor = (role?: string) =>
-    role === 'Admin' && (!redirectTo || safeRedirect(redirectTo) === '/') ? '/admin/dashboard' : safeRedirect(redirectTo);
+  // With no explicit destination: Admin → dashboard, host → Today, travel
+  // agent → Requests (utils/vendorHome.ts, UX audit H1). An explicit
+  // redirectTo (booking in progress, middleware) wins.
+  const destinationFor = (role?: string) => postLoginDestination(role, redirectTo);
 
   /** findOrCreateVerifiedUser's placeholder sentinel — never a real traveler's actual name. */
   const needsName = (firstName?: string, lastName?: string) => firstName === 'User' && !lastName;

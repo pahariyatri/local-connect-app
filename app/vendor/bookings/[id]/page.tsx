@@ -7,7 +7,8 @@ import Loading from "@/app/components/atoms/Loading";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { getVendorBookingDetail, respondToBookingItem, updateBookingItemFulfilment } from "@/services/bookingService";
 import { toApiUiError } from "@/utils/apiErrors";
-import { ITEM_STATUS_LABEL, VENDOR_STAGE_BADGE, VENDOR_STAGE_LABEL, formatDate, formatInr, stageOf } from "@/utils/vendorStage";
+import { ITEM_STATUS_LABEL, VENDOR_STAGE_BADGE, VENDOR_STAGE_LABEL, acceptedMessage, bookingAmountLabel, formatInr, phoneHiddenReason, stageOf } from "@/utils/vendorStage";
+import { formatDate } from "@/utils/date";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -48,8 +49,10 @@ export default function VendorBookingDetailPage() {
     setBusyItem(itemId);
     setItemMsg((m) => ({ ...m, [itemId]: "" }));
     try {
-      await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
+      const res: any = await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
       await load();
+      // Say what happens next (H6), and keep it on screen under the item.
+      setItemMsg((m) => ({ ...m, [itemId]: decision === "accept" ? acceptedMessage(res?.bookingStatus) : "Declined. The traveller has been told." }));
     } catch (err: any) {
       setItemMsg((m) => ({ ...m, [itemId]: err?.message || "Could not save your answer. Please try again." }));
     } finally {
@@ -138,7 +141,7 @@ export default function VendorBookingDetailPage() {
           <div className="rounded-2xl bg-slate-50 p-3"><p className="text-[11px] text-slate-500">Travel date</p><p className="text-sm font-bold text-slate-900">{formatDate(booking.travelDate)}</p></div>
           <div className="rounded-2xl bg-slate-50 p-3"><p className="text-[11px] text-slate-500">Until</p><p className="text-sm font-bold text-slate-900">{formatDate(booking.endDate)}</p></div>
           <div className="rounded-2xl bg-slate-50 p-3"><p className="text-[11px] text-slate-500">Guests</p><p className="text-sm font-bold text-slate-900">{booking.guestCount}</p></div>
-          <div className="rounded-2xl bg-emerald-50 p-3"><p className="text-[11px] text-emerald-800">Your amount</p><p className="text-sm font-bold text-emerald-700">{formatInr(booking.vendorAmount)}</p></div>
+          <div className="rounded-2xl bg-emerald-50 p-3"><p className="text-[11px] text-emerald-800">Your amount</p><p className="text-sm font-bold text-emerald-700">{bookingAmountLabel(booking)}</p></div>
         </div>
       </header>
 
@@ -150,7 +153,7 @@ export default function VendorBookingDetailPage() {
             label="Phone"
             value={traveler.contactUnlocked && traveler.phone
               ? <a href={`tel:${traveler.phone}`} className="text-emerald-700 underline" data-testid="traveler-phone">{traveler.phone}</a>
-              : <span className="text-slate-500 font-medium">Shown after you accept this request</span>}
+              : <span className="text-slate-500 font-medium" data-testid="traveler-phone-hidden">{phoneHiddenReason(stage)}</span>}
           />
           <Row label="Reservation fee" value={paid ? <span className="text-emerald-700">Paid</span> : <span className="text-amber-700">Not paid yet</span>} />
           {booking.notes && <Row label="Traveler's note" value={<span className="font-medium whitespace-pre-line">{booking.notes}</span>} />}

@@ -8,10 +8,18 @@ import Loading from "@/app/components/atoms/Loading";
 import PayoutBanner from "../components/PayoutBanner";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { useNotification } from "@/contexts/NotificationContext";
-import { getVendorItems, respondToBookingItem } from "@/services/bookingService";
+import { getVendorBookings, getVendorItems, respondToBookingItem } from "@/services/bookingService";
 import { getMyAvailability, setDayAvailability, setServiceInventory, type ServiceDayAvailability } from "@/services/availabilityService";
 import { addDaysToDateString, todayInIST } from "@/lib/travelDate";
 import PendingRequestCard from "../components/PendingRequestCard";
+import AnsweredNote from "../components/AnsweredNote";
+import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, acceptedMessage, guestsArrivingOn, stageOf } from "@/utils/vendorStage";
+import { useRouter } from "next/navigation";
+import { useVendorKind } from "@/hooks/useVendorKind";
+import { vendorHome } from "@/utils/vendorHome";
+import { inventoryNoun } from "@/utils/price";
+import { SERVICE_STATUS_BADGE, SERVICE_STATUS_LABEL, serviceStatus, serviceStatusHint } from "@/utils/serviceStatus";
+import { formatLongWeekdayDate, formatMonthShort, formatWeekdayShort } from "@/utils/date";
 
 const DAYS_IN_STRIP = 14;
 const MAX_UNITS = 500;
@@ -21,30 +29,35 @@ function buildStrip(): { iso: string; weekday: string; day: number; month: strin
   const today = todayInIST();
   return Array.from({ length: DAYS_IN_STRIP }, (_, i) => {
     const iso = addDaysToDateString(today, i);
-    const d = parseLocal(iso);
     return {
       iso,
-      weekday: i === 0 ? "Today" : d.toLocaleDateString("en-IN", { weekday: "short" }),
-      day: d.getDate(),
-      month: d.toLocaleDateString("en-IN", { month: "short" }),
+      weekday: i === 0 ? "Today" : formatWeekdayShort(iso),
+      day: Number(iso.slice(8, 10)),
+      month: formatMonthShort(iso),
     };
   });
 }
 
-function parseLocal(iso: string) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
 export default function VendorTodayPage() {
   const { vendorId, resolving } = useMyVendorId();
+  const router = useRouter();
+  // A travel agent has no rooms or seats to manage: their home is Requests (A1).
+  const { kind } = useVendorKind(!!vendorId);
+  useEffect(() => { if (kind === "agency") router.replace(vendorHome(kind)); }, [kind, router]);
   const { showNotification } = useNotification();
   const strip = useMemo(buildStrip, []);
+  const today = strip[0].iso;
   const [date, setDate] = useState(strip[0].iso);
 
   const [items, setItems] = useState<any[]>([]);
   const [itemsState, setItemsState] = useState<"loading" | "error" | "ready">("loading");
   const [respondingId, setRespondingId] = useState<number | null>(null);
+  // What happens next after Accept / Decline (H6), kept on screen.
+  const [answered, setAnswered] = useState<{ bookingId: number | null; text: string } | null>(null);
+
+  // Today's guests (H5): bookings arriving today that are still on.
+  const [guests, setGuests] = useState<any[]>([]);
+  const [guestsState, setGuestsState] = useState<"loading" | "error" | "ready">("loading");
 
   const [rows, setRows] = useState<ServiceDayAvailability[]>([]);
   const [rowsState, setRowsState] = useState<"loading" | "error" | "ready">("loading");
@@ -72,15 +85,29 @@ export default function VendorTodayPage() {
     }
   }, [date]);
 
+  const loadGuests = useCallback(async () => {
+    if (!vendorId) return;
+    setGuestsState("loading");
+    try {
+      const { bookings } = await getVendorBookings(vendorId, { limit: 100 });
+      setGuests(guestsArrivingOn(bookings, today));
+      setGuestsState("ready");
+    } catch {
+      setGuestsState("error");
+    }
+  }, [vendorId, today]);
+
   useEffect(() => { loadItems(); }, [loadItems]);
+  useEffect(() => { loadGuests(); }, [loadGuests]);
   useEffect(() => { if (vendorId) loadRows(); }, [vendorId, loadRows]);
 
   const respond = async (itemId: number, decision: "accept" | "reject") => {
     setRespondingId(itemId);
     try {
-      await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
+      const res: any = await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
+      const bookingId = res?.bookingId ?? items.find((i) => i.id === itemId)?.booking?.id ?? null;
+      setAnswered({ bookingId, text: decision === "accept" ? acceptedMessage(res?.bookingStatus) : "Declined. The traveller has been told." });
       setItems((prev) => prev.filter((i) => i.id !== itemId));
-      showNotification(decision === "accept" ? "Request accepted" : "Request declined", "success");
       loadRows();
     } catch (err: any) {
       showNotification(err?.message || "Could not save your response. Please try again.", "error");
@@ -118,7 +145,7 @@ export default function VendorTodayPage() {
     }
   };
 
-  if (resolving) return <Loading />;
+  if (resolving || kind === "agency") return <Loading />;
 
   if (vendorId === null) {
     return (
@@ -132,14 +159,13 @@ export default function VendorTodayPage() {
     );
   }
 
-  const chosen = parseLocal(date);
-  const chosenLabel = chosen.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+  const chosenLabel = formatLongWeekdayDate(date);
 
   return (
     <div className="max-w-2xl mx-auto px-4 pb-24 space-y-8">
       <header>
         <Typography variant="h1" className="text-2xl sm:text-3xl font-bold text-slate-900 leading-tight">Today</Typography>
-        <p className="text-slate-500 text-sm mt-1">Answer requests and tell travelers what you have left.</p>
+        <p className="text-slate-500 text-sm mt-1">Answer requests, see who arrives today, and say what you have left.</p>
       </header>
 
       <PayoutBanner />
@@ -152,6 +178,7 @@ export default function VendorTodayPage() {
             <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">{items.length}</span>
           )}
         </div>
+        {answered && <AnsweredNote {...answered} />}
         {itemsState === "loading" && <div className="h-24 rounded-2xl bg-white border border-slate-100 animate-pulse" />}
         {itemsState === "error" && (
           <div className="p-5 rounded-2xl bg-white border border-red-100 text-center">
@@ -168,6 +195,35 @@ export default function VendorTodayPage() {
         {itemsState === "ready" && items.map((item) => (
           <PendingRequestCard key={item.id} item={item} busy={respondingId === item.id} onRespond={respond} />
         ))}
+      </section>
+
+      {/* Guests arriving today */}
+      <section aria-label="Today's guests" className="space-y-3" data-testid="today-guests">
+        <h2 className="text-base font-bold text-slate-900">Today&apos;s guests</h2>
+        {guestsState === "loading" && <div className="h-16 rounded-2xl bg-white border border-slate-100 animate-pulse" />}
+        {guestsState === "error" && (
+          <div className="p-5 rounded-2xl bg-white border border-red-100 text-center">
+            <p className="text-sm text-red-600 mb-3">Could not load today&apos;s guests.</p>
+            <Button variant="outline" onClick={loadGuests} className="min-h-[44px] px-6 rounded-xl text-xs font-bold">Try again</Button>
+          </div>
+        )}
+        {guestsState === "ready" && guests.length === 0 && (
+          <p className="p-4 rounded-2xl bg-white border border-dashed border-slate-200 text-sm text-slate-600">No guests arriving today.</p>
+        )}
+        {guestsState === "ready" && guests.map((b) => {
+          const stage = stageOf(b);
+          const name = [b.user?.firstName, b.user?.lastName].filter(Boolean).join(" ") || "Guest";
+          return (
+            <Link key={b.id} href={`/vendor/bookings/${b.id}`} data-testid="today-guest"
+              className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-100 shadow-sm hover:border-emerald-200">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-900 truncate">{name}</p>
+                <p className="text-xs text-slate-500 truncate">#{b.id} · {b.directService?.name || b.package?.name || "Booking"} · {b.guestCount} guest{b.guestCount === 1 ? "" : "s"}</p>
+              </div>
+              <span className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold ${VENDOR_STAGE_BADGE[stage]}`}>{VENDOR_STAGE_CHIP[stage]}</span>
+            </Link>
+          );
+        })}
       </section>
 
       {/* Availability for the chosen day */}
@@ -218,19 +274,21 @@ export default function VendorTodayPage() {
             <div key={row.serviceId} className="p-4 rounded-2xl bg-white border border-slate-100 shadow-sm" data-testid="today-service" data-service-id={row.serviceId}>
               <div className="flex items-start justify-between gap-2">
                 <h3 className="text-base font-bold text-slate-900 break-words min-w-0">{row.serviceName}</h3>
-                <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${row.isOpen ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
-                  {row.isOpen ? "Open" : "Closed"}
+                {/* Service status, same word as Services and Edit (H4). */}
+                <span data-testid="today-service-status" className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${SERVICE_STATUS_BADGE[serviceStatus(row)]}`}>
+                  {SERVICE_STATUS_LABEL[serviceStatus(row)]}
                 </span>
               </div>
-              {row.reviewStatus && row.reviewStatus !== "APPROVED" && (
-                <p className="text-xs font-semibold text-amber-700 mt-1" data-testid="today-review-status">
-                  {row.reviewStatus.charAt(0) + row.reviewStatus.slice(1).toLowerCase().replace(/_/g, " ")} review
-                </p>
+              {serviceStatus(row) !== "live" && (
+                <p className="text-xs font-semibold text-amber-700 mt-1" data-testid="today-review-status">{serviceStatusHint(row)}</p>
+              )}
+              {!row.isOpen && (
+                <p className="text-xs font-semibold text-red-700 mt-1" data-testid="today-day-closed">Day closed: no new bookings for this date.</p>
               )}
               {row.inventory.units === null && (
                 <div className="mt-3" data-testid="today-set-units">
                   <label htmlFor={`units-${row.serviceId}`} className="text-sm font-medium text-slate-700 block mb-2">
-                    Set how many {row.inventory.label} you have
+                    Set how many {inventoryNoun(row.pricingUnit, row.inventory.label)} you have
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -262,15 +320,15 @@ export default function VendorTodayPage() {
               )}
               {unitsSet ? (
                 <p className="text-sm text-slate-600 mt-1">
-                  <span className="font-bold text-slate-900">{row.remaining}</span> of {row.totalCapacity} {row.inventory.label} left
+                  <span className="font-bold text-slate-900">{row.remaining}</span> of {row.totalCapacity} {inventoryNoun(row.pricingUnit, row.inventory.label, row.totalCapacity)} left
                   {row.bookedCapacity > 0 ? ` · ${row.bookedCapacity} booked` : ""}
                 </p>
               ) : (
-                <p className="text-sm text-slate-600 mt-1">{row.bookedCapacity} {row.inventory.label} booked</p>
+                <p className="text-sm text-slate-600 mt-1">{row.bookedCapacity} {inventoryNoun(row.pricingUnit, row.inventory.label, row.bookedCapacity)} booked</p>
               )}
               <div className="flex items-center justify-between gap-3 mt-3">
                 {unitsSet ? (
-                  <div className="flex items-center gap-2" role="group" aria-label={`Total ${row.inventory.label} for ${row.serviceName}`}>
+                  <div className="flex items-center gap-2" role="group" aria-label={`Total ${inventoryNoun(row.pricingUnit, row.inventory.label)} for ${row.serviceName}`}>
                     <button
                       type="button"
                       aria-label="One fewer"

@@ -64,3 +64,16 @@ test('countNoun and request link', () => {
   assert.equal(requestHref('PER_VEHICLE_TRIP', 'Kasol'), '/request?category=transport&source=service_page&place=Kasol');
   assert.equal(requestHref('PER_ROOM_NIGHT'), '/request?category=stay&source=service_page');
 });
+
+test('H9: host stock is counted in rooms / beds / vehicles / bikes / places, never "units"', async () => {
+  const { inventoryNoun } = await import('../../utils/price.ts');
+  assert.equal(inventoryNoun('PER_ROOM_NIGHT'), 'rooms');
+  assert.equal(inventoryNoun('PER_ROOM_NIGHT', 'units', 1), 'room');
+  assert.equal(inventoryNoun('PER_PERSON_NIGHT', null), 'beds');
+  assert.equal(inventoryNoun('PER_VEHICLE_TRIP', 'Units'), 'vehicles');
+  assert.equal(inventoryNoun('PER_VEHICLE_DAY', ''), 'bikes');
+  assert.equal(inventoryNoun('PER_PERSON_ACTIVITY'), 'places');
+  assert.equal(inventoryNoun(undefined, 'unit', 1), 'place');
+  // a host's own word is kept
+  assert.equal(inventoryNoun('PER_ROOM_NIGHT', 'cottages'), 'cottages');
+});

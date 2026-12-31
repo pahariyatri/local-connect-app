@@ -27,6 +27,7 @@ import { getPackage } from "@/services/packageService";
 import Link from "next/link";
 import { toLocalDateStringSafe } from "@/lib/travelDate";
 import { tripShape } from "@/lib/tripDates";
+import { formatDayMonth } from "@/utils/date";
 
 function parsePlanFromUrl(searchParams: URLSearchParams) {
   try {
@@ -459,7 +460,7 @@ function ResultsPageContent() {
                 <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300 font-bold">
                   {startDate && endDate && (
                     <span className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-xl border border-white/10">
-                      📅 {new Date(startDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} – {new Date(endDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                      📅 {formatDayMonth(startDate)} – {formatDayMonth(endDate)}
                     </span>
                   )}
                   <span className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-xl border border-white/10">

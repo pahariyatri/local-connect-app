@@ -5,9 +5,13 @@ import { useCallback, useEffect, useState } from "react";
 import Loading from "@/app/components/atoms/Loading";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { REQUEST_CATEGORY_LABEL, answerServiceRequest, getVendorOpenRequests } from "@/services/serviceRequestService";
-import { REGIONS } from "@/services/partnershipService";
+import { REGIONS, getMyPartnerships, type Partnership } from "@/services/partnershipService";
+import { useVendorKind } from "@/hooks/useVendorKind";
+import { agentHomeCounts } from "@/utils/vendorHome";
 import { toApiUiError } from "@/utils/apiErrors";
-import { formatDate } from "@/utils/vendorStage";
+import { formatDate } from "@/utils/date";
+import { formatInr } from "@/utils/vendorStage";
+import { parseOfferPrice } from "@/utils/requestStatus";
 
 /**
  * Traveler requests in the vendor's own service cities (for a travel agency,
@@ -17,12 +21,25 @@ import { formatDate } from "@/utils/vendorStage";
  */
 export default function VendorRequestsPage() {
   const { vendorId, resolving } = useMyVendorId();
+  // A travel agent's home (A1): requests, partners and replies.
+  const { kind } = useVendorKind(!!vendorId);
+  const [partnerships, setPartnerships] = useState<Partnership[] | null>(null);
+  useEffect(() => {
+    if (kind !== "agency") return;
+    let cancelled = false;
+    getMyPartnerships().then((p) => { if (!cancelled) setPartnerships(p); }).catch(() => { if (!cancelled) setPartnerships(null); });
+    return () => { cancelled = true; };
+  }, [kind]);
   const [rows, setRows] = useState<any[]>([]);
   const [cities, setCities] = useState<string[]>([]);
   const [regions, setRegions] = useState<string[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
+  // "I can serve this" opens a small form: optional price + one line (A3).
+  const [openForm, setOpenForm] = useState<number | null>(null);
+  const [priceDraft, setPriceDraft] = useState("");
+  const [noteDraft, setNoteDraft] = useState("");
 
   const load = useCallback(async () => {
     setState("loading");
@@ -40,12 +57,25 @@ export default function VendorRequestsPage() {
 
   useEffect(() => { if (vendorId) load(); }, [vendorId, load]);
 
+  const startServe = (r: any) => {
+    setOpenForm(r.id);
+    setPriceDraft(r.myAnswer?.price ? String(r.myAnswer.price) : "");
+    setNoteDraft(r.myAnswer?.note ?? "");
+    setError(null);
+  };
+
   const answer = async (id: number, canServe: boolean) => {
+    const price = canServe ? parseOfferPrice(priceDraft) : null;
+    if (canServe && priceDraft.trim() && price === null) {
+      setError("Price: enter whole rupees, for example 4500, or leave it empty.");
+      return;
+    }
     setBusy(id);
     setError(null);
     try {
-      const out = await answerServiceRequest(id, canServe);
-      setRows((r) => r.map((x) => (x.id === id ? { ...x, myAnswer: { canServe: out.canServe, note: out.note } } : x)));
+      const out = await answerServiceRequest(id, canServe, canServe ? noteDraft.trim() || undefined : undefined, price);
+      setRows((r) => r.map((x) => (x.id === id ? { ...x, myAnswer: { canServe: out.canServe, note: out.note, price: out.price ?? null } } : x)));
+      setOpenForm(null);
     } catch (err) {
       setError(toApiUiError(err, "Could not save your answer.").message);
     } finally {
@@ -79,6 +109,27 @@ export default function VendorRequestsPage() {
         </p>
       </header>
 
+      {kind === "agency" && (() => {
+        const c = agentHomeCounts(partnerships ?? [], rows);
+        const tile = "flex flex-col justify-between min-h-[72px] p-3 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300";
+        return (
+          <nav aria-label="Your network" className="grid grid-cols-3 gap-2 mb-6" data-testid="agent-home-strip">
+            <Link href="/vendor/partnerships" className={tile}>
+              <span className="text-xl font-bold text-slate-900">{partnerships ? c.partners : "…"}</span>
+              <span className="text-xs font-semibold text-slate-600">Partners</span>
+            </Link>
+            <Link href="/vendor/partnerships" className={tile}>
+              <span className="text-xl font-bold text-slate-900">{partnerships ? c.waiting : "…"}</span>
+              <span className="text-xs font-semibold text-slate-600">Waiting for you</span>
+            </Link>
+            <a href="#requests-list" className={tile}>
+              <span className="text-xl font-bold text-slate-900">{state === "ready" ? c.replies : "…"}</span>
+              <span className="text-xs font-semibold text-slate-600">Your replies</span>
+            </a>
+          </nav>
+        );
+      })()}
+
       {error && <p role="alert" className="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>}
       {state === "loading" && <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="h-28 rounded-2xl bg-white border border-slate-100 animate-pulse" />)}</div>}
 
@@ -102,7 +153,7 @@ export default function VendorRequestsPage() {
         </div>
       )}
 
-      <ul className="space-y-3 pb-16">
+      <ul id="requests-list" className="space-y-3 pb-16">
         {rows.map((r) => {
           const d = r.details || {};
           const ans = r.myAnswer;
@@ -119,11 +170,45 @@ export default function VendorRequestsPage() {
                 {d.rooms ? ` · ${d.rooms} room${d.rooms === 1 ? "" : "s"}` : ""}
                 {d.plan?.destinations?.length ? ` · trip: ${d.plan.destinations.join(" → ")}` : ""}
               </p>
+              {ans?.canServe === true && openForm !== r.id && (
+                <p className="mt-2 text-xs text-slate-700" data-testid="vendor-reply-summary">
+                  Your reply{ans.price ? `: ${formatInr(ans.price)}` : ""}{ans.note ? ` · “${ans.note}”` : ""}. The Pahari Yatri team will contact you.
+                </p>
+              )}
+              {openForm === r.id && (
+                <form
+                  className="mt-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3"
+                  data-testid="vendor-serve-form"
+                  onSubmit={(e) => { e.preventDefault(); answer(r.id, true); }}
+                >
+                  <div>
+                    <label htmlFor={`price-${r.id}`} className="block text-xs font-semibold text-slate-700 mb-1">Your price in ₹ (optional)</label>
+                    <input id={`price-${r.id}`} type="text" inputMode="numeric" autoComplete="off" value={priceDraft} maxLength={9}
+                      onChange={(e) => setPriceDraft(e.target.value)} placeholder="e.g. 4500"
+                      className="min-h-[44px] w-40 px-3 rounded-xl border border-slate-200 bg-white text-base text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+                  </div>
+                  <div>
+                    <label htmlFor={`note-${r.id}`} className="block text-xs font-semibold text-slate-700 mb-1">One line for our team (optional)</label>
+                    <input id={`note-${r.id}`} type="text" value={noteDraft} maxLength={140}
+                      onChange={(e) => setNoteDraft(e.target.value)} placeholder="e.g. Innova, 7 seats, pickup at Bhuntar"
+                      className="min-h-[44px] w-full px-3 rounded-xl border border-slate-200 bg-white text-base text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+                    <p className="text-[11px] text-slate-500 mt-1">Do not add phone numbers. We share your reply with the traveller only through a verified listing.</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="submit" disabled={busy === r.id} data-testid="vendor-serve-send" className="min-h-[44px] px-4 rounded-xl bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50">
+                      {busy === r.id ? "Sending…" : "Send reply"}
+                    </button>
+                    <button type="button" onClick={() => setOpenForm(null)} className="min-h-[44px] px-4 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700">Cancel</button>
+                  </div>
+                </form>
+              )}
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button type="button" disabled={busy === r.id} onClick={() => answer(r.id, true)} data-testid="vendor-can-serve"
+                {openForm !== r.id && (
+                <button type="button" disabled={busy === r.id} onClick={() => startServe(r)} data-testid="vendor-can-serve"
                   className={`min-h-[44px] px-4 rounded-xl text-sm font-semibold ${ans?.canServe === true ? "bg-emerald-700 text-white" : "border border-emerald-600 text-emerald-800"} disabled:opacity-50`}>
-                  {ans?.canServe === true ? "✓ You can serve this" : "I can serve this"}
+                  {ans?.canServe === true ? "✓ You can serve this · edit" : "I can serve this"}
                 </button>
+                )}
                 <button type="button" disabled={busy === r.id} onClick={() => answer(r.id, false)}
                   className={`min-h-[44px] px-4 rounded-xl text-sm font-semibold ${ans?.canServe === false ? "bg-slate-800 text-white" : "border border-slate-300 text-slate-700"} disabled:opacity-50`}>
                   Not me

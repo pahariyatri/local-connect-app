@@ -35,6 +35,7 @@ import {
 import { toApiUiError } from "@/utils/apiErrors";
 import { vendorVerificationLabel } from "@/lib/status-labels";
 import { buildReviewGroups } from "@/lib/reviewQueue";
+import { formatDate } from "@/utils/date";
 
 type Tab = "overview" | "vendors" | "prebuilt" | "requests" | "payouts" | "growth" | "campaigns" | "supply_demand" | "referrals";
 
@@ -706,7 +707,7 @@ function AdminDashboard() {
                                             <div className="min-w-0">
                                                 <p className="font-bold text-slate-900">{vendor.businessName}</p>
                                                 <p className="text-xs text-slate-600 mt-0.5">
-                                                    <span className="uppercase tracking-wider text-[10px]">{vendor.type || "Local Partner"}</span> · Registered {new Date(vendor.createdAt).toLocaleDateString()}
+                                                    <span className="uppercase tracking-wider text-[10px]">{vendor.type || "Local Partner"}</span> · Registered {formatDate(vendor.createdAt)}
                                                 </p>
                                                 <span className={`mt-1.5 inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${vendor.isVerified ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
                                                     {vendorVerificationLabel(vendor.isVerified ? "VERIFIED" : vendor.verificationStatus || "UNVERIFIED")}

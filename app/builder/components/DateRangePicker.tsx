@@ -7,6 +7,7 @@ import React from "react";
 // ended up reintroducing the UTC day-shift after this was fixed once.
 import { toLocalDateString } from "@/lib/travelDate";
 import StayCalendar from "../../components/molecules/StayCalendar";
+import { formatDayMonth } from "@/utils/date";
 
 interface DateRangePickerProps {
   startDate: string | null;
@@ -152,11 +153,11 @@ export default function DateRangePicker({
                   <span className="text-[7px] sm:text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1 block">{p.trip_timeline || "Trip Timeline"}</span>
                   <div className="flex items-center gap-2 sm:gap-4">
                       <div className="text-base sm:text-xl font-black text-slate-900 tracking-tight">
-                          {startDate ? new Date(startDate).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : (p.arriving || "Arriving")}
+                          {startDate ? formatDayMonth(startDate) : (p.arriving || "Arriving")}
                       </div>
                       <div className="w-3 sm:w-6 h-[1.5px] bg-slate-100" />
                       <div className="text-base sm:text-xl font-black text-slate-900 tracking-tight opacity-40">
-                          {endDate ? new Date(endDate).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : (p.leaving || "Leaving")}
+                          {endDate ? formatDayMonth(endDate) : (p.leaving || "Leaving")}
                       </div>
                   </div>
               </div>

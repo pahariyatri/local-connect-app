@@ -14,7 +14,7 @@ import {
   respondPartnership,
 } from "@/services/partnershipService";
 import { toApiUiError } from "@/utils/apiErrors";
-import { formatDate } from "@/utils/vendorStage";
+import { formatDate } from "@/utils/date";
 
 /**
  * My network: partner requests received and sent, and active partners.
