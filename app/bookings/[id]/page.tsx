@@ -337,6 +337,10 @@ export default function BookingDetailPage() {
   const feeAmount = booking?.reservationFeeAmount != null ? Number(booking.reservationFeeAmount) : null;
   // Fee captured: CONFIRMED onwards (REFUNDED shows its own status).
   const feePaid = ['CONFIRMED', 'TRAVEL_IN_PROGRESS', 'COMPLETED'].includes(status);
+  // Closed (expired / abandoned / declined / cancelled) or an unpaid request whose
+  // trip date has passed: never offer a payment (server-side sweep: see report).
+  const datePassed = !!startDate && (endDate || startDate) < today && isUnpaid;
+  const isClosed = isDeadEnd || status === 'REFUNDED' || datePassed;
 
   if (loading) {
     return (
@@ -373,11 +377,12 @@ export default function BookingDetailPage() {
                 : partnerAccepted ? 'Partner request – settled directly with your partner. Your partner accepted.'
                 : 'Partner request – settled directly with your partner. Waiting for your partner to accept or decline.'
               )}
-              {!isPartner && status === 'CREATED' && !hostAcceptedUnpaid && "Pay the reservation fee to confirm your booking. Your host has been sent the request."}
-              {!isPartner && (status === 'CREATED' || status === 'VENDOR_ACCEPTED') && hostAcceptedUnpaid && "Host accepted. Pay the reservation fee to confirm."}
+              {!isPartner && datePassed && 'The trip date has passed, so this request can no longer be paid. Nothing has been charged.'}
+              {!isPartner && !isClosed && status === 'CREATED' && !hostAcceptedUnpaid && "Pay the reservation fee to confirm your booking. Your host has been sent the request."}
+              {!isPartner && !isClosed && (status === 'CREATED' || status === 'VENDOR_ACCEPTED') && hostAcceptedUnpaid && "Host accepted. Pay the reservation fee to confirm."}
               {!isPartner && status === 'PAYMENT_FAILED' && "Your payment didn't go through. No charge was made — try again below."}
               {status === 'REPLACEMENT_REQUIRED' && 'One or more partners couldn\'t confirm — pick a replacement below to continue.'}
-              {!isPartner && status === 'VENDOR_ACCEPTED' && !hostAcceptedUnpaid && 'Your host accepted. Pay the reservation fee to confirm.'}
+              {!isPartner && !isClosed && status === 'VENDOR_ACCEPTED' && !hostAcceptedUnpaid && 'Your host accepted. Pay the reservation fee to confirm.'}
               {!isPartner && status === 'PAYMENT_PENDING' && payDisplay === 'CANCELLED' && 'Payment cancelled. Your booking has not been charged.'}
               {!isPartner && status === 'PAYMENT_PENDING' && payDisplay === 'FAILED' && "Your payment didn't go through. No charge was made — try again below."}
               {!isPartner && status === 'PAYMENT_PENDING' && (payDisplay === 'AWAITING_PAYMENT' || payDisplay === 'NOT_STARTED' || payDisplay === 'EXPIRED') && "Your payment hasn't been completed yet — no charge was made."}
@@ -437,7 +442,7 @@ export default function BookingDetailPage() {
                       <p className="text-sm font-bold text-slate-900">{formatINRWithSymbol(item.vendorPrice)}</p>
                       {/* T7: while the fee is unpaid the booking has ONE status (Payment due);
                           the item only shows the host's answer once there is one. */}
-                      {!(isUnpaid && item.status === 'PENDING') && (
+                      {!((isUnpaid || isClosed) && item.status === 'PENDING') && (
                         <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${ITEM_STATUS_STYLE[item.status]}`}>
                           {item.status === 'PENDING' ? '⏳ Waiting for host' : item.status === 'ACCEPTED' ? (isUnpaid ? '✓ Host accepted' : '✓ Confirmed') : '✕ Declined'}
                         </span>
@@ -480,8 +485,10 @@ export default function BookingDetailPage() {
             serviceTotal={vendorPayTotal}
             fee={feeAmount}
             feePaid={feePaid}
-            hostLabel={new Set(activeItems.map((i) => i.vendor?.id).filter(Boolean)).size > 1 ? "Pay local partners directly" : "Pay your host directly"}
-            note="The reservation fee is paid online and is refunded in full if the host declines. The rest is paid directly to your host."
+            // Closed bookings: amounts for reference only — no "Pay now" wording.
+            nowLabel={isClosed ? "Reservation fee" : undefined}
+            hostLabel={isClosed ? "Host's price" : new Set(activeItems.map((i) => i.vendor?.id).filter(Boolean)).size > 1 ? "Pay local partners directly" : "Pay your host directly"}
+            note={isClosed ? "This booking is closed. Nothing more is due." : "The reservation fee is paid online and is refunded in full if the host declines. The rest is paid directly to your host."}
           />
         )}
 
@@ -506,7 +513,7 @@ export default function BookingDetailPage() {
         {/* Pay CTA — payment-first: available immediately (CREATED),
             retryable after a failed attempt (PAYMENT_FAILED), or the legacy
             manual-approval path's own payable state (VENDOR_ACCEPTED). */}
-        {isPayable && (
+        {isPayable && !isClosed && (
           <div className="mb-6 space-y-2">
             <button
               onClick={handlePayNow}
