@@ -204,16 +204,15 @@ function ServiceListPageContent() {
                     )}
                   </>
                 }
-                cornerBadge={
-                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold shadow-sm ${SERVICE_STATUS_BADGE[status]}`} data-testid="service-status">
-                    {SERVICE_STATUS_LABEL[status]}
-                  </span>
-                }
                 priceLabel={price !== null ? `₹${price.toLocaleString()}` : undefined}
                 className="hover:shadow-lg transition-all"
               >
                 {summary && <p className="text-xs text-slate-600 line-clamp-2 mb-2">{summary}</p>}
                 <div className="flex flex-wrap items-center gap-2">
+                  {/* Always visible (the image corner badge only showed when the service had a photo). */}
+                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ${SERVICE_STATUS_BADGE[status]}`} data-testid="service-status">
+                    {SERVICE_STATUS_LABEL[status]}
+                  </span>
                   <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                     <Icon name="users" className="w-3.5 h-3.5" />
                     {capacityLabel(service, "short") ?? `${service.capacity} guest${service.capacity === 1 ? "" : "s"}`}
