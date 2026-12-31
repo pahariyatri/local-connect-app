@@ -14,6 +14,8 @@ import Link from "next/link";
 import { servicePriceUnit, capacityLabel, requestHref, seatsUnknown, formatINRWithSymbol, quoteBreakdownLabel } from "@/utils/price";
 import PriceSplit from "../../../../components/molecules/PriceSplit";
 import StayCalendar, { formatShort } from "../../../../components/molecules/StayCalendar";
+import PhoneSignInFields, { usePhoneSignIn } from "../../../../components/organisms/PhoneSignIn";
+import { rememberAuthPhone } from "@/lib/authPhone";
 
 interface BookingService {
   id: string;
@@ -239,7 +241,7 @@ function BookServicePageContent() {
 
   // Same selections carried along so signing in resumes exactly where the
   // traveler left off, via the URL instead of a sessionStorage side-channel.
-  const currentUrlWithSelections = () => {
+  const currentUrlWithSelections = (opts: { send?: boolean } = {}) => {
     const qs = new URLSearchParams();
     if (travelDate) qs.set("date", travelDate);
     if (endDate && hasEndDate) qs.set("endDate", endDate);
@@ -248,6 +250,8 @@ function BookServicePageContent() {
     if (isTrip && pickup) qs.set("pickup", pickup);
     if (isTrip && drop) qs.set("drop", drop);
     if (notes) qs.set("notes", notes);
+    // T3: coming back from the PIN screen sends the request straight away.
+    if (opts.send) qs.set("send", "1");
     const qsStr = qs.toString();
     return `${window.location.pathname}${qsStr ? `?${qsStr}` : ""}`;
   };
@@ -261,21 +265,23 @@ function BookServicePageContent() {
     router.push(`/auth/login?redirectTo=${encodeURIComponent(here)}`);
   };
 
-  const handleSubmit = async () => {
-    if (!service) return;
-    if (!user) {
-      handleSignIn();
-      return;
-    }
+  /** Date and (taxi) pickup are needed before anything else, signed in or not. */
+  const selectionsReady = (): boolean => {
     if (!travelDate) {
       showNotification("Please choose a travel date", "error");
-      return;
+      setIsCalendarOpen(true);
+      return false;
     }
     if (needsPickup) {
       setPickupTouched(true);
       document.getElementById("booking-pickup")?.focus();
-      return;
+      return false;
     }
+    return true;
+  };
+
+  const sendRequest = async () => {
+    if (!service || !selectionsReady()) return;
     if (submittingRef.current) return;
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -293,7 +299,7 @@ function BookServicePageContent() {
         metadata: isTrip ? { pickup: pickup.trim().slice(0, 120), ...(drop.trim() ? { drop: drop.trim().slice(0, 120) } : {}) } : undefined,
         idempotencyKey: idempotencyKeyFor(JSON.stringify([service.id, travelDate, sendEnd, guestCount, sendQty, composedNotes])),
       }, { destination: host?.hometown });
-      showNotification(result.message || "Booking request sent successfully!", "success");
+      showNotification("Request sent to your host. Pay the reservation fee to confirm.", "success");
       // PAYMENT-FIRST MODEL (2026-09, see DECISION_LOG.md): pay immediately
       // rather than waiting on the local partner to confirm first.
       router.push(`/checkout?bookingId=${result.bookingId}`);
@@ -310,6 +316,45 @@ function BookServicePageContent() {
       setIsSubmitting(false);
     }
   };
+
+  // T3: sign-in happens on this page. After the code is verified the server
+  // says what is next; a new traveller is signed in and the request goes out.
+  const signIn = usePhoneSignIn((outcome) => {
+    const back = currentUrlWithSelections({ send: true });
+    if (outcome.kind === "signed_in") { sendRequest(); return; }
+    if (outcome.kind === "pin_setup") {
+      router.push(`/auth/pin?mode=signup&ticket=${encodeURIComponent(outcome.ticket)}&redirectTo=${encodeURIComponent(back)}`);
+      return;
+    }
+    // This number already has a PIN: one PIN screen, then straight back here and the request is sent.
+    window.history.replaceState(window.history.state, "", currentUrlWithSelections());
+    router.push(`/auth/pin?mode=login&redirectTo=${encodeURIComponent(back)}`);
+  });
+
+  const handleSubmit = async () => {
+    if (!service) return;
+    if (!user) {
+      if (!selectionsReady()) return;
+      if (signIn.step === "details") {
+        const sent = await signIn.start();
+        if (!sent && signIn.detailsError) document.getElementById(signIn.phoneValid ? "booking-name" : "booking-phone")?.focus();
+      } else {
+        signIn.verify();
+      }
+      return;
+    }
+    sendRequest();
+  };
+
+  // T3: back from the PIN screen with ?send=1 — send the request once, then drop the flag.
+  const autoSentRef = useRef(false);
+  useEffect(() => {
+    if (autoSentRef.current || !user || !service || searchParams.get("send") !== "1") return;
+    autoSentRef.current = true;
+    window.history.replaceState(window.history.state, "", currentUrlWithSelections());
+    sendRequest();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, service]);
 
   if (isLoading) {
     return (
@@ -575,6 +620,20 @@ function BookServicePageContent() {
           />
         </div>
 
+        {/* T3: not signed in — phone + name here, the code appears in place. */}
+        {!user && (
+          <PhoneSignInFields
+            s={signIn}
+            onPinSignIn={() => {
+              // Number already typed: straight to the PIN boxes; otherwise the sign-in page.
+              if (!signIn.phoneValid) { handleSignIn(); return; }
+              rememberAuthPhone(signIn.phone);
+              window.history.replaceState(window.history.state, "", currentUrlWithSelections());
+              router.push(`/auth/pin?mode=login&redirectTo=${encodeURIComponent(currentUrlWithSelections({ send: !!travelDate }))}`);
+            }}
+          />
+        )}
+
         {/* Price — real quote from the pricing engine, not a guess. T2: one Total,
             then what is paid now (reservation fee) and what is paid to the host. */}
         {!travelDate ? (
@@ -627,7 +686,7 @@ function BookServicePageContent() {
           )}
           <button
             onClick={handleSubmit}
-            disabled={isSubmitting || (!!user && !travelDate)}
+            disabled={isSubmitting || signIn.busy || (!!user && !travelDate)}
             className="w-full h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-xs uppercase tracking-widest shadow-lg shadow-emerald-600/25 active:scale-95 transition-all flex items-center justify-center gap-2"
           >
             {user ? (
@@ -642,9 +701,14 @@ function BookServicePageContent() {
                   <span>→</span>
                 </>
               )
+            ) : signIn.busy || isSubmitting ? (
+              <>
+                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                {signIn.step === "code" ? "Checking code…" : isSubmitting ? "Sending request…" : "Sending code…"}
+              </>
             ) : (
               <>
-                <span>Sign in to continue</span>
+                <span>{signIn.step === "code" ? "Verify code" : "Continue"}</span>
                 <span>→</span>
               </>
             )}

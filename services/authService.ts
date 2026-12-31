@@ -26,7 +26,7 @@
 import { api } from '@/lib/apiClient';
 import { sessionTracker } from './sessionService';
 
-export type OtpNextStep = 'pin_setup' | 'pin_login';
+export type OtpNextStep = 'pin_setup' | 'pin_login' | 'signed_in';
 
 export interface OtpChallenge {
   challengeId: string;
@@ -42,13 +42,21 @@ export const requestOtp = async (phone: string): Promise<OtpChallenge> => {
   return dataOf(result);
 };
 
-/** Verify the registration OTP. Backend directs the verified flow. */
+/**
+ * Verify the registration OTP. Backend directs the verified flow.
+ * `startSession` (booking page, T3): a number with no PIN account is signed
+ * in right away (session cookies) — nextStep 'signed_in' — and the returned
+ * setupTicket lets the traveller add a PIN afterwards.
+ */
 export const verifyOtp = async (
   challengeId: string,
   otp: string,
+  opts: { startSession?: boolean } = {},
 ): Promise<{ nextStep: OtpNextStep; setupTicket?: string }> => {
-  const result = await api.post('/auth/otp/verify', { challengeId, otp });
-  return dataOf(result);
+  const result = await api.post('/auth/otp/verify', opts.startSession ? { challengeId, otp, startSession: true } : { challengeId, otp });
+  const data = dataOf(result);
+  if (data?.nextStep === 'signed_in') sessionTracker.track('login_completed', { metadata: { method: 'otp_session' } });
+  return data;
 };
 
 /** Complete first registration: create the 4-digit PIN. Session cookies are set. */

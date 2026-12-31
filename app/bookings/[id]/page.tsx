@@ -21,6 +21,7 @@ import { formatINRWithSymbol, guestCountLabel } from "@/utils/price";
 import { tripStatusLabel, UNPAID_STATUSES } from "@/utils/travelerTrips";
 import { formatShort } from "../../components/molecules/StayCalendar";
 import { nightsBetween } from "@/lib/tripDates";
+import { recallPinTicket } from "@/lib/authPhone";
 import type { Vendor } from "../../results/components/VendorSelectionCard";
 
 type BookingStatus =
@@ -122,6 +123,9 @@ export default function BookingDetailPage() {
   // T7: traveller can cancel an unpaid request (nothing charged). Two taps: ask, then confirm.
   const [cancelStep, setCancelStep] = useState<'idle' | 'confirm' | 'busy'>('idle');
   const [cancelError, setCancelError] = useState<string | null>(null);
+  // T3: PIN offered AFTER the request is sent (signed in with a code on the booking page).
+  const [pinTicket, setPinTicket] = useState<string | null>(null);
+  useEffect(() => { setPinTicket(recallPinTicket()); }, []);
   const [replaceDrawer, setReplaceDrawer] = useState<{ item: BookingItemData | null; vendors: Vendor[]; loading: boolean }>({ item: null, vendors: [], loading: false });
 
   // Server-side payment view (GET /payments/status) — the only source for what
@@ -573,6 +577,17 @@ export default function BookingDetailPage() {
               </div>
             )}
           </section>
+        )}
+
+        {pinTicket && (
+          <Link
+            href={`/auth/pin?mode=signup&later=1&ticket=${encodeURIComponent(pinTicket)}&redirectTo=${encodeURIComponent(`/bookings/${id}`)}`}
+            data-testid="offer-pin"
+            className="mb-6 block p-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 text-sm"
+          >
+            <span className="font-semibold text-slate-900 block">Sign in faster next time</span>
+            <span className="text-slate-600">Set a 4-digit PIN instead of waiting for a code. Optional. →</span>
+          </Link>
         )}
 
         {isReserved && user && (user.name === 'User' || user.name === 'Traveller') && (
