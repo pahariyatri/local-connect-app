@@ -203,3 +203,40 @@ export function closeReasonShort(reason?: string | null): string | null {
         default: return null;
     }
 }
+
+// ── UX round 3 (R3-ADM): payment label in the context of its booking ──
+
+/**
+ * Booking statuses from which the traveller can still pay the fee: the API
+ * creates a fresh Razorpay order for any status not in
+ * PaymentService.NOT_PAYABLE_STATUSES (payment.service.ts:192-201, checked at
+ * :242), even after the last order EXPIRED (not reusable at :276, new order
+ * at :314/:317).
+ */
+export const PAYABLE_BOOKING_STATUSES = ["CREATED", "REPLACEMENT_REQUIRED", "VENDOR_ACCEPTED", "PAYMENT_PENDING", "PAYMENT_FAILED"];
+
+/**
+ * Payment label that does not sound final while the fee can still be paid:
+ * an EXPIRED order on a payable booking (#59, #60) is "Previous payment
+ * attempt expired · fee still due", not "Payment window ended".
+ * `isLatest` = false for older payment rows of the same booking.
+ */
+export function paymentStateLabel(paymentStatus: string | null | undefined, booking: BookingLike, isLatest = true): string {
+    const ps = String(paymentStatus ?? "NONE").toUpperCase() || "NONE";
+    const bs = String(booking.status ?? "").toUpperCase();
+    const stillDue = feeDue(booking) && PAYABLE_BOOKING_STATUSES.includes(bs);
+    if (!isLatest) {
+        if (ps === "EXPIRED") return "Earlier attempt expired";
+        if (ps === "CANCELLED") return "Earlier checkout closed";
+        if (ps === "FAILED") return "Earlier attempt failed";
+        return paymentStatusLabel(ps);
+    }
+    if (ps === "NONE") return !feeDue(booking) ? "No online fee" : stillDue ? "Fee due, not paid yet" : paymentStatusLabel(ps);
+    if (!stillDue) return paymentStatusLabel(ps);
+    switch (ps) {
+        case "EXPIRED": return "Previous payment attempt expired · fee still due";
+        case "CANCELLED": return "Checkout closed · fee still due";
+        case "FAILED": return "Payment failed · fee still due";
+        default: return paymentStatusLabel(ps);
+    }
+}

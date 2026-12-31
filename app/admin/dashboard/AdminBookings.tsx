@@ -17,7 +17,7 @@ import {
 } from "@/services/adminService";
 import { toApiUiError } from "@/utils/apiErrors";
 import { formatINRWithSymbol } from "@/utils/price";
-import { bookingItemStatusLabel, bookingStateLabel, bookingStatusLabel, closeReasonOf, closeReasonShort, externalDeliveryLabel, humanizeCode, paymentStatusLabel } from "@/lib/status-labels";
+import { bookingItemStatusLabel, bookingStateLabel, bookingStatusLabel, closeReasonOf, closeReasonShort, externalDeliveryLabel, humanizeCode, paymentStateLabel } from "@/lib/status-labels";
 import { bookingMoneyLine } from "@/lib/adminMoney";
 import { formatDate, formatDateTime } from "@/utils/date";
 
@@ -154,7 +154,7 @@ export default function AdminBookings() {
                                     <p className="font-bold text-slate-900">#{b.id} <span className="font-normal text-slate-600">· {fmt(b.createdAt)} · {who}</span></p>
                                     <p className="text-xs text-slate-600 mt-0.5" data-testid="admin-booking-money">{bookingMoneyLine(b.totalAmount, b.reservationFeeAmount, formatINRWithSymbol)}</p>
                                     <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700" data-testid="admin-payment-status" title={payStatus}>{paymentStatusLabel(payStatus)}</span>
+                                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700" data-testid="admin-payment-status" title={payStatus}>{paymentStateLabel(payments[0]?.status ?? null, b)}</span>
                                         <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${bookingStateLabel(b) === "Confirmed" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"}`} data-testid="admin-booking-status" title={b.status}>{bookingStateLabel(b)}</span>
                                     </div>
                                 </div>
@@ -210,7 +210,7 @@ export default function AdminBookings() {
                                         <ul className="space-y-2">
                                             {detail.payments.map((p: any) => (
                                                 <li key={p.id} className="text-sm text-slate-800 flex flex-wrap items-center justify-between gap-2" data-testid="admin-payment-row">
-                                                    <span>{rupees(p.amount)} · <span className="font-semibold">{paymentStatusLabel(p.status)}</span>{p.failureReason && !["SUCCESS", "REFUNDED"].includes(p.status) ? ` · ${p.failureReason}` : ""}</span>
+                                                    <span>{rupees(p.amount)} · <span className="font-semibold">{paymentStateLabel(p.status, detail, p.id === detail.payments[0]?.id)}</span>{p.failureReason && !["SUCCESS", "REFUNDED"].includes(p.status) ? ` · ${p.failureReason}` : ""}</span>
                                                     {p.canRetryRefund && confirm !== `refund-${p.id}` && (
                                                         <Button
                                                             type="button"
