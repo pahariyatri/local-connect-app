@@ -1,8 +1,8 @@
 // Run: npm run test:unit
-// Round 2 NEW-6: one host-side status on Today, Bookings cards, tabs, calendar and detail.
+// Round 2 NEW-6 / H9: one host-side status on Today, Bookings cards, tabs, calendar and detail.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hostStatus, hostItemStatus, hostTabOf, HOST_STATUS_LABEL, HOST_TAB_LABEL, HOST_STATUSES, feePaid } from '../../utils/vendorStage.ts';
+import { hostStatus, hostItemStatus, hostTabOf, HOST_STATUS_LABEL, HOST_TAB_LABEL, HOST_STATUSES, feePaid, itemHeading, tripDayLabel } from '../../utils/vendorStage.ts';
 import { formatDateRange } from '../../utils/date.ts';
 
 test('NEW-6: an unanswered request is "Needs your answer", never "Awaiting payment"', () => {
@@ -59,4 +59,11 @@ test('NEW-6: host cards show check-in to check-out', () => {
   assert.equal(formatDateRange('2027-01-12T00:00:00.000Z', null), '12 Jan 2027');
   assert.equal(formatDateRange('2027-01-12', '2027-01-12'), '12 Jan 2027');
   assert.equal(formatDateRange(null, '2027-01-12'), '—');
+});
+
+test('H9: no "Day 1 · Homestays" on a direct booking; day only for a trip plan', () => {
+  assert.equal(itemHeading(43, 'DIRECT_SEARCH', 1), 'Booking #43');
+  assert.equal(itemHeading(43, 'PARTNER', 1), 'Booking #43');
+  assert.equal(itemHeading(50, 'TRIP_PLANNER', 2), 'Booking #50 · Day 2 of the trip');
+  assert.equal(tripDayLabel('DIRECT_SEARCH', 1), null);
 });

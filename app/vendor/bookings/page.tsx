@@ -10,7 +10,7 @@ import Loading from "@/app/components/atoms/Loading";
 import { getVendorBookings, getVendorItems, respondToBookingItem, updateBookingItemFulfilment } from "@/services/bookingService";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import AnsweredNote from "../components/AnsweredNote";
-import { HOST_STATUS_BADGE, HOST_STATUS_LABEL, HOST_TABS, HOST_TAB_LABEL, HostTab, acceptedMessage, bookingAmountLabel, countActiveBookings, hostStatus, hostTabOf, securedEarnings } from "@/utils/vendorStage";
+import { HOST_STATUS_BADGE, HOST_STATUS_LABEL, HOST_TABS, HOST_TAB_LABEL, HostTab, acceptedMessage, bookingAmountLabel, countActiveBookings, hostStatus, hostTabOf, itemHeading, securedEarnings } from "@/utils/vendorStage";
 import PendingRequestCard from "../components/PendingRequestCard";
 import { toApiUiError } from "@/utils/apiErrors";
 import { guestCountLabel } from "@/utils/price";
@@ -316,7 +316,7 @@ function ManageBookingsPageContent() {
                     return (
                       <div key={item.id} className="premium-card p-5 bg-white space-y-3">
                         <div>
-                          <p className="text-xs font-semibold text-emerald-600">Booking #{item.booking?.id} · Day {item.day} · {item.category}</p>
+                          <p className="text-xs font-semibold text-emerald-600">{itemHeading(item.booking?.id, item.booking?.source, item.day)}</p>
                           <h3 className="text-base font-bold text-slate-900">{item.service?.name || "Service"}</h3>
                           <p className="text-xs text-slate-400 mt-1">
                             {guestCountLabel(item.service, Number(item.booking?.guestCount ?? 0), item.quantity)} · {formatDate(item.booking?.travelDate)} · paid

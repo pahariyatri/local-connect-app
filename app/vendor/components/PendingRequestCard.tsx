@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { HOST_STATUS_BADGE, HOST_STATUS_LABEL, feePaid, formatInr, hostItemStatus } from "@/utils/vendorStage";
+import { HOST_STATUS_BADGE, HOST_STATUS_LABEL, feePaid, formatInr, hostItemStatus, itemHeading } from "@/utils/vendorStage";
 import { guestCountLabel } from "@/utils/price";
 import { partnerSourceLabel } from "@/utils/partnerBooking";
 import { formatDateRange } from "@/utils/date";
@@ -28,7 +28,7 @@ export default function PendingRequestCard({
   return (
     <div className="premium-card p-5 bg-white" data-testid="vendor-request" data-booking-id={item.booking?.id}>
       <div className="flex items-center justify-between gap-2 mb-1">
-        <p className="text-xs font-semibold text-emerald-600" data-testid="vendor-request-heading">Booking #{item.booking?.id} · Day {item.day} · {item.category}</p>
+        <p className="text-xs font-semibold text-emerald-600" data-testid="vendor-request-heading">{itemHeading(item.booking?.id, item.booking?.source, item.day)}</p>
         <span data-testid="vendor-request-status" className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${HOST_STATUS_BADGE[status]}`}>
           {HOST_STATUS_LABEL[status]}
         </span>

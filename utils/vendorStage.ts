@@ -193,3 +193,18 @@ export function feePaid(bookingStatus: string | null | undefined): boolean {
   return PAID_STATUSES.includes(String(bookingStatus ?? ""));
 }
 
+/**
+ * The header line of a request or booking item (round 2, H9). "Day 1 ·
+ * Homestays" told a host nothing: a direct booking is one stay or one ride,
+ * and the service name is right below. The day is only shown for a booking
+ * made from a multi-day trip plan.
+ */
+export function itemHeading(bookingId: number | string | null | undefined, source: string | null | undefined, day: number | null | undefined): string {
+  const dayLabel = tripDayLabel(source, day);
+  return dayLabel ? `Booking #${bookingId ?? "—"} · ${dayLabel}` : `Booking #${bookingId ?? "—"}`;
+}
+
+/** "Day 2 of the trip" for a trip-plan booking, otherwise null. */
+export function tripDayLabel(source: string | null | undefined, day: number | null | undefined): string | null {
+  return source === "TRIP_PLANNER" && day ? `Day ${day} of the trip` : null;
+}

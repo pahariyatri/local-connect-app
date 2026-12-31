@@ -7,7 +7,7 @@ import Loading from "@/app/components/atoms/Loading";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { getVendorBookingDetail, respondToBookingItem, updateBookingItemFulfilment } from "@/services/bookingService";
 import { toApiUiError } from "@/utils/apiErrors";
-import { HOST_STATUS_BADGE, HOST_STATUS_LABEL, acceptedMessage, bookingAmountLabel, formatInr, hostItemStatus, hostStatus, phoneHiddenReason, stageOf } from "@/utils/vendorStage";
+import { HOST_STATUS_BADGE, HOST_STATUS_LABEL, acceptedMessage, bookingAmountLabel, formatInr, hostItemStatus, hostStatus, phoneHiddenReason, stageOf, tripDayLabel } from "@/utils/vendorStage";
 import { formatDate } from "@/utils/date";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
@@ -175,7 +175,7 @@ export default function VendorBookingDetailPage() {
           return (
             <article key={item.id} className="bg-white rounded-3xl border border-slate-100 shadow-sm p-5" data-testid="vendor-booking-item">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <p className="text-xs font-semibold text-slate-500">Day {item.day} · {item.category}{item.service?.city ? ` · ${item.service.city}` : ""}</p>
+                <p className="text-xs font-semibold text-slate-500" data-testid="vendor-item-heading">{[tripDayLabel(booking.source, item.day), item.service?.city].filter(Boolean).join(" · ") || "Your service"}</p>
                 <span className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold ${HOST_STATUS_BADGE[itemStatus]}`} data-testid="vendor-item-status">{HOST_STATUS_LABEL[itemStatus]}</span>
               </div>
               <h3 className="mt-1 text-base font-bold text-slate-900 [overflow-wrap:anywhere]">{item.service?.name || "Service"}</h3>
