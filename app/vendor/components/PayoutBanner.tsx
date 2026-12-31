@@ -9,10 +9,19 @@ import { getMyVendor } from "@/services/vendorService";
  * during onboarding. Renders nothing until the vendor record has loaded, so it
  * never flashes for vendors who already have payout details.
  */
+/**
+ * UX audit H3: the banner's "Add" opened Earnings, which has nowhere to add
+ * payout details, so a host hit a dead end. It stays hidden until a real
+ * payout-details form exists; then point the link at that form and set this
+ * to true.
+ */
+export const PAYOUT_FORM_EXISTS = false;
+
 export default function PayoutBanner() {
   const [missing, setMissing] = useState(false);
 
   useEffect(() => {
+    if (!PAYOUT_FORM_EXISTS) return;
     let cancelled = false;
     getMyVendor()
       .then((vendor: any) => {
@@ -25,7 +34,7 @@ export default function PayoutBanner() {
     return () => { cancelled = true; };
   }, []);
 
-  if (!missing) return null;
+  if (!PAYOUT_FORM_EXISTS || !missing) return null;
   return (
     <div role="status" data-testid="payout-banner" className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200">
       <p className="text-sm font-semibold text-amber-900 min-w-0">Add payout details to receive payments</p>
