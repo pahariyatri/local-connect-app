@@ -62,8 +62,9 @@ export const getVendorOpenRequests = async (): Promise<{ cities: string[]; regio
   };
 };
 
-export const answerServiceRequest = async (id: number, canServe: boolean, note?: string) =>
-  unwrap(await api.post(`/service-requests/${id}/vendor-answer`, { canServe, note }));
+/** "I can serve this" may carry an optional price (whole rupees) and one line for the team (A3). */
+export const answerServiceRequest = async (id: number, canServe: boolean, note?: string, price?: number | null) =>
+  unwrap(await api.post(`/service-requests/${id}/vendor-answer`, { canServe, note, ...(canServe && price ? { price } : {}) }));
 
 export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = {
   new: 'Received',

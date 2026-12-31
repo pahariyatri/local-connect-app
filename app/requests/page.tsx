@@ -12,6 +12,7 @@ import {
 } from "@/services/serviceRequestService";
 import { toApiUiError } from "@/utils/apiErrors";
 import { formatDate } from "@/utils/date";
+import { PARTNER_REPLIED_BADGE, PARTNER_REPLIED_LABEL, partnerReplied } from "@/utils/requestStatus";
 
 const OPEN: RequestStatus[] = ["new", "reviewing", "checking_vendors"];
 
@@ -82,8 +83,8 @@ export default function MyRequestsPage() {
                       {r.flexibleDates ? " · flexible" : ""}
                     </p>
                   </div>
-                  <span className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold ${REQUEST_STATUS_BADGE[status] || "bg-slate-100 text-slate-700"}`} data-testid="my-request-status">
-                    {REQUEST_STATUS_LABEL[status] || status}
+                  <span className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold ${partnerReplied(r) ? PARTNER_REPLIED_BADGE : REQUEST_STATUS_BADGE[status] || "bg-slate-100 text-slate-700"}`} data-testid="my-request-status">
+                    {partnerReplied(r) ? PARTNER_REPLIED_LABEL : REQUEST_STATUS_LABEL[status] || status}
                   </span>
                 </div>
                 {r.matchedService && (
