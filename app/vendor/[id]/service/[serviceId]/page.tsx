@@ -6,7 +6,6 @@ import { useParams } from "next/navigation";
 import LocalImage from "../../../../components/atoms/Image";
 import CoverArt, { realPhoto } from "../../../../components/atoms/CoverArt";
 import StarRating from "../../../../components/atoms/StarRating";
-import TopNavigation from "../../../../components/organisms/TopNavigation";
 import VerifiedBadge from "../../../../components/atoms/VerifiedBadge";
 import { Icon } from "../../../../components/atoms/Icon";
 import {
@@ -83,8 +82,7 @@ export default function ServiceDetailsPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-white">
-        <TopNavigation title="Service details" />
-        <main className="mx-auto max-w-3xl px-4 pt-24 sm:px-6">
+        <main className="mx-auto max-w-3xl px-4 pt-6 sm:px-6">
           <div className="h-56 animate-pulse rounded-2xl bg-slate-100 sm:h-80" />
           <div className="mt-6 h-7 w-2/3 animate-pulse rounded bg-slate-100" />
           <div className="mt-3 h-4 w-1/2 animate-pulse rounded bg-slate-100" />
@@ -96,8 +94,7 @@ export default function ServiceDetailsPage() {
   if (failed || notFound || !service) {
     return (
       <div className="min-h-screen bg-white">
-        <TopNavigation title="Service details" />
-        <main className="mx-auto max-w-xl px-4 pt-28 text-center sm:px-6">
+        <main className="mx-auto max-w-xl px-4 pt-12 text-center sm:px-6">
           <h1 className="text-xl font-bold text-slate-900">
             {notFound ? "This service is no longer available." : "Could not load this service."}
           </h1>
@@ -134,9 +131,8 @@ export default function ServiceDetailsPage() {
 
   return (
     <div className="min-h-screen bg-white pb-10">
-      <TopNavigation title="Service details" />
 
-      <main className="mx-auto max-w-3xl px-4 pb-10 pt-24 sm:px-6 sm:pt-28">
+      <main className="mx-auto max-w-3xl px-4 pb-10 pt-4 sm:px-6 sm:pt-6">
         <Link
           href="/explore"
           className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-950"

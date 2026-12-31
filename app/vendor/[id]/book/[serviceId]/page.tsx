@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState, Suspense } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import LocalImage from "../../../../components/atoms/Image";
-import TopNavigation from "../../../../components/organisms/TopNavigation";
 import { useNotification } from "@/contexts/NotificationContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { getVendorById } from "@/services/vendorService";
@@ -293,8 +292,7 @@ function BookServicePageContent() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-50 pb-32 animate-pulse">
-        <TopNavigation title="Loading…" />
-        <main className="max-w-lg mx-auto px-4 pt-24 space-y-4">
+        <main className="max-w-lg mx-auto px-4 pt-6 space-y-4">
           <div className="h-24 bg-slate-200 rounded-2xl" />
           <div className="h-11 bg-slate-100 rounded-2xl" />
           <div className="h-16 bg-slate-100 rounded-2xl" />
@@ -306,8 +304,7 @@ function BookServicePageContent() {
   if (loadError || !service || !host) {
     return (
       <div className="min-h-screen bg-slate-50 pb-32">
-        <TopNavigation title="Request to Book" />
-        <main className="max-w-md mx-auto px-4 pt-24 text-center">
+        <main className="max-w-md mx-auto px-4 pt-12 text-center">
           <p className="text-slate-900 text-lg font-black mb-2">This service is currently unavailable.</p>
           <p className="text-slate-400 text-xs mb-6 font-medium">The listing may have been updated or moved.</p>
           <button
@@ -323,9 +320,8 @@ function BookServicePageContent() {
 
   return (
     <div className="min-h-screen bg-slate-50 pb-[calc(8rem+env(safe-area-inset-bottom))]">
-      <TopNavigation title="Request to Book" />
 
-      <main className="max-w-lg mx-auto px-4 pt-20 sm:pt-24 space-y-4">
+      <main className="max-w-lg mx-auto px-4 pt-4 sm:pt-6 space-y-4">
         {/* Service Summary */}
         <div className="bg-slate-900 text-white rounded-3xl p-4 sm:p-5 flex items-center gap-3 shadow-lg">
           <div className="w-14 h-14 rounded-2xl overflow-hidden bg-slate-800 shrink-0 border border-slate-700">

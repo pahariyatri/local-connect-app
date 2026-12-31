@@ -12,16 +12,13 @@ export default function RouteChrome({
 }) {
   const pathname = usePathname() ?? "";
   const isAuthRoute = isAuthPath(pathname);
-  const hasOwnTopNav =
-    /^\/(bookings|results)(\/|$)/.test(pathname) ||
-    /^\/vendor\/(?!dashboard|bookings|calendar|today|onboarding|partnerships|payouts|requests|services)[^/]+(\/|$)/.test(
-      pathname,
-    );
   const showBottomNav = showBottomNavFor(pathname);
 
   return (
     <>
-      {!isAuthRoute && !hasOwnTopNav && <Header />}
+      {/* One header everywhere (UX audit M7): the slanted "SERVICE DETAILS /
+          REQUEST TO BOOK" and "← BOOKINGS" bars (TopNavigation) are gone. */}
+      {!isAuthRoute && <Header />}
       {/* flex-1: the root wrapper is a min-h-screen flex column with
           justify-between, which pushed short pages (My requests,
           Notifications) to the bottom and left a big blank area under the

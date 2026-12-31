@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import LocalImage from "../../../components/atoms/Image";
-import TopNavigation from "../../../components/organisms/TopNavigation";
 import SupportContact from "../../../components/molecules/SupportContact";
 import { getServiceById } from "@/services/catalogService";
 import { useNotification } from "@/contexts/NotificationContext";
@@ -69,7 +68,6 @@ export default function VendorServiceDetailsPage() {
     if (isLoading) {
         return (
             <div className="min-h-screen bg-slate-50 pb-32 animate-pulse">
-                <TopNavigation title="Loading Service..." />
                 <div className="h-72 sm:h-96 w-full bg-slate-200" />
                 <main className="max-w-3xl mx-auto px-4 -mt-12 relative z-10 space-y-6">
                     <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-xl border border-slate-100 space-y-4">
@@ -85,8 +83,7 @@ export default function VendorServiceDetailsPage() {
     if (error || !service) {
         return (
             <div className="min-h-screen bg-slate-50 pb-32">
-                <TopNavigation title="Service Details" />
-                <main className="max-w-md mx-auto px-4 pt-20 text-center">
+                <main className="max-w-md mx-auto px-4 pt-12 text-center">
                     <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-4 text-2xl">
                         🏔️
                     </div>
@@ -120,7 +117,6 @@ export default function VendorServiceDetailsPage() {
 
     return (
         <div className="min-h-screen bg-slate-50 pb-28">
-            <TopNavigation title={service.name} />
 
             {/* ── HERO BANNER ────────────────────────────────────────── */}
             <div className="h-72 sm:h-96 w-full relative overflow-hidden bg-slate-900">

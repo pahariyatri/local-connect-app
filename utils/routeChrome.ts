@@ -17,6 +17,15 @@ export function isTransactionRoute(pathname: string): boolean {
     );
 }
 
+/**
+ * The traveller booking flow: service detail, booking request, payment,
+ * checkout and the traveller's own bookings. The header hides its
+ * "Become a Partner" vendor link here (UX audit M7).
+ */
+export function isTravelerBookingRoute(pathname: string): boolean {
+    return isTransactionRoute(pathname) || /^\/bookings(\/|$)/.test(pathname);
+}
+
 export function isAuthRoute(pathname: string): boolean {
     return /^\/auth(\/|$)/.test(pathname);
 }

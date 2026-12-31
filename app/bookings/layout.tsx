@@ -1,18 +1,7 @@
-"use client";
-
 import { ReactNode } from "react";
-import TopNavigation from "../components/organisms/TopNavigation";
-import { useRouter } from "next/navigation";
 
+// The shared site Header (RouteChrome) is the only top bar; this route used
+// to add its own fixed "← BOOKINGS" bar (UX audit M7).
 export default function BookingLayout({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  return (
-    <div className="">
-      <TopNavigation
-        title="Bookings"
-        leftButton={{ label: "Home", onClick: () => router.push("/") }}
-      />
-      <main className="pt-20 sm:pt-24">{children}</main>
-    </div>
-  );
+  return <main>{children}</main>;
 }

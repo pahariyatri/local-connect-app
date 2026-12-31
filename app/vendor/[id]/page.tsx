@@ -7,7 +7,6 @@ import LocalImage from "../../components/atoms/Image";
 import { realPhoto } from "../../components/atoms/CoverArt";
 import { useNotification } from "@/contexts/NotificationContext";
 import { useAuth } from "@/contexts/AuthContext";
-import TopNavigation from "../../components/organisms/TopNavigation";
 import SupportContact from "../../components/molecules/SupportContact";
 import { getVendorById } from "@/services/vendorService";
 import { ApiClientError } from "@/lib/apiClient";
@@ -205,7 +204,6 @@ export default function VendorProfilePage() {
     if (isLoading || redirecting) {
         return (
             <div className="min-h-screen bg-slate-50 pb-32 animate-pulse">
-                <TopNavigation title="Loading Partner..." />
                 <div className="h-72 sm:h-96 w-full bg-slate-200" />
                 <main className="max-w-3xl mx-auto px-4 -mt-12 relative z-10">
                     <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-xl border border-slate-100 space-y-6">
@@ -222,8 +220,7 @@ export default function VendorProfilePage() {
     if (loadError === "not_found") {
         return (
             <div className="min-h-screen bg-slate-50 pb-32">
-                <TopNavigation title="Partner Profile" />
-                <main className="max-w-md mx-auto px-4 pt-20 text-center">
+                <main className="max-w-md mx-auto px-4 pt-12 text-center">
                     <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-4 text-2xl">
                         🏔️
                     </div>
@@ -243,8 +240,7 @@ export default function VendorProfilePage() {
     if (loadError === "error" || !profile) {
         return (
             <div className="min-h-screen bg-slate-50 pb-32">
-                <TopNavigation title="Partner Profile" />
-                <main className="max-w-md mx-auto px-4 pt-20 text-center">
+                <main className="max-w-md mx-auto px-4 pt-12 text-center">
                     <p className="text-slate-900 text-base font-black mb-2">Unable to load profile</p>
                     <p className="text-slate-400 text-xs mb-6 font-medium">Please check your internet connection.</p>
                     <button
@@ -271,10 +267,9 @@ export default function VendorProfilePage() {
 
     return (
         <div className="min-h-screen bg-slate-50 pb-28">
-            <TopNavigation title="Partner profile" transparent={true} />
 
             {/* ── HERO BANNER ────────────────────────────────────────── */}
-            <div className="w-full relative overflow-hidden bg-slate-950 pt-20 sm:pt-24 pb-8 sm:pb-12 px-4 sm:px-8">
+            <div className="w-full relative overflow-hidden bg-slate-950 pt-6 sm:pt-8 pb-8 sm:pb-12 px-4 sm:px-8">
                 {profile.image && (
                     <LocalImage
                         src={profile.image}

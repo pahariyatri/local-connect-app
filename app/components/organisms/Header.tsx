@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLocalizationContext } from '@/contexts/LocalizationContext';
 import { BRAND_CONFIG } from '@/config/brandConfig';
 import AccountMenu from '../molecules/AccountMenu';
+import { isTravelerBookingRoute } from '@/utils/routeChrome';
 
 export default function Header() {
   const pathname = usePathname();
@@ -66,7 +67,10 @@ export default function Header() {
       ]
     : [
         { href: `/explore`, label: 'Book directly' },
-        { href: `/vendor/onboarding`, label: navDict.partner || 'Become a Partner' },
+        // No vendor sign-up link while a traveller is mid-booking (UX audit M7).
+        ...(isTravelerBookingRoute(pathname ?? '')
+          ? []
+          : [{ href: `/vendor/onboarding`, label: navDict.partner || 'Become a Partner' }]),
       ];
 
   const planTripHref = isVendor ? `/vendor/services/new` : `/builder`;

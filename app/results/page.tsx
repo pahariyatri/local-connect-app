@@ -401,7 +401,7 @@ function ResultsPageContent() {
     return (
       <div className="min-h-screen bg-slate-50/50">
         <Header />
-        <main className="max-w-xl mx-auto px-4 pt-28 pb-20 text-center text-slate-900">
+        <main className="max-w-xl mx-auto px-4 pt-10 pb-20 text-center text-slate-900">
           <h1 className="text-2xl font-black">No trip plan yet</h1>
           <p className="mt-2 text-sm text-slate-500">Pick where and when you&apos;re going and we&apos;ll show the stays, rides and guides listed there.</p>
           <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
@@ -417,7 +417,7 @@ function ResultsPageContent() {
     <div className="min-h-screen bg-slate-50/50 pb-44">
       <Header />
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-24 text-slate-900">
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 text-slate-900">
         {/* Corrected 2026-08: badge was "SECRET GROUP ACCESS 🤫" — a false
             exclusivity/scarcity claim (see CLAUDE.md banned-language rules). */}
         {/* ── 1 · HERO HEADER BANNER ───────────────────────────────────────── */}

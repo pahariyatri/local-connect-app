@@ -5,7 +5,6 @@ import { useParams, useRouter } from "next/navigation";
 import { useTripPlanner } from "@/contexts/TripPlannerContext";
 import Typography from "../../../components/atoms/Typography";
 import Button from "../../../components/atoms/Button";
-import TopNavigation from "../../../components/organisms/TopNavigation";
 import LocalImage from "../../../components/atoms/Image";
 import { getBooking } from "@/services/bookingService";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
@@ -45,9 +44,8 @@ export default function BookingSummaryPage() {
 
     return (
         <div className="min-h-screen bg-slate-50 pb-32">
-            <TopNavigation title={`Booking Summary`} />
 
-            <main className="max-w-md mx-auto px-6 pt-24">
+            <main className="max-w-md mx-auto px-6 pt-6">
                 
                 {/* Hero Image Card */}
                 <div className="relative h-64 rounded-[2.5rem] overflow-hidden shadow-2xl mb-8 group">

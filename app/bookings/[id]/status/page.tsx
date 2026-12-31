@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Typography from "../../../components/atoms/Typography";
-import TopNavigation from "../../../components/organisms/TopNavigation";
 import Button from "../../../components/atoms/Button";
 import { getBooking } from "@/services/bookingService";
 
@@ -63,9 +62,8 @@ export default function BookingStatusPage() {
 
     return (
         <div className="min-h-screen bg-slate-900 pb-32">
-            <TopNavigation title="Booking status" transparent />
 
-            <main className="max-w-md mx-auto px-6 pt-24">
+            <main className="max-w-md mx-auto px-6 pt-6">
                 {loading && <div className="h-40 rounded-3xl bg-white/5 animate-pulse" />}
 
                 {!loading && (error || !booking) && (
