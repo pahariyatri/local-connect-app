@@ -22,7 +22,7 @@ import { formatINRWithSymbol, guestCountLabel } from "@/utils/price";
 import { tripStatusLabel, UNPAID_STATUSES } from "@/utils/travelerTrips";
 import { formatShort } from "../../components/molecules/StayCalendar";
 import { nightsBetween } from "@/lib/tripDates";
-import { recallPinTicket } from "@/lib/authPhone";
+import PinOffer from "../../components/molecules/PinOffer";
 import type { Vendor } from "../../results/components/VendorSelectionCard";
 
 type BookingStatus =
@@ -125,8 +125,6 @@ export default function BookingDetailPage() {
   const [cancelStep, setCancelStep] = useState<'idle' | 'confirm' | 'busy'>('idle');
   const [cancelError, setCancelError] = useState<string | null>(null);
   // T3: PIN offered AFTER the request is sent (signed in with a code on the booking page).
-  const [pinTicket, setPinTicket] = useState<string | null>(null);
-  useEffect(() => { setPinTicket(user?.id ? recallPinTicket(user.id) : null); }, [user?.id]);
   const [replaceDrawer, setReplaceDrawer] = useState<{ item: BookingItemData | null; vendors: Vendor[]; loading: boolean }>({ item: null, vendors: [], loading: false });
 
   // Server-side payment view (GET /payments/status) — the only source for what
@@ -303,11 +301,20 @@ export default function BookingDetailPage() {
   const partnerAccepted = isPartner && activeItems.length > 0 && activeItems.every((i) => i.status === 'ACCEPTED');
   // T7: ONE status for the whole booking, the same words as My Trips.
   const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+  // R2-T7: "Payment in progress" only while Razorpay is verifying a payment.
   const headline = status === 'UNKNOWN' ? STATUS_LABELS.UNKNOWN
-    : status === 'PAYMENT_PENDING' && payDisplay !== 'AWAITING_PAYMENT' && payDisplay !== 'NOT_STARTED' && payDisplay !== 'EXPIRED' ? pendingLabel
-    : booking ? tripStatusLabel(booking, today) : STATUS_LABELS[status];
+    : booking ? tripStatusLabel(booking, today, { paymentVerifying: isVerifying }) : STATUS_LABELS[status];
+  void pendingLabel;
   const isUnpaid = !isPartner && UNPAID_STATUSES.includes(status);
   const hostAcceptedUnpaid = isUnpaid && activeItems.length > 0 && activeItems.every((i) => i.status === 'ACCEPTED');
+  // R2-T7: ONE next step for an unpaid request (the headline is the one status).
+  const feeText = booking?.reservationFeeAmount != null ? `${formatINRWithSymbol(Number(booking.reservationFeeAmount))} ` : '';
+  const unpaidNextStep: string | null = !isUnpaid || status === 'REPLACEMENT_REQUIRED' ? null
+    : status === 'PAYMENT_PENDING' && isVerifying ? "We're confirming your payment with Razorpay. Please don't pay again. If money left your account, this page updates by itself."
+    : status === 'PAYMENT_PENDING' && payDisplay === null ? 'Checking your payment…'
+    : status === 'PAYMENT_FAILED' || payDisplay === 'FAILED' || payDisplay === 'CANCELLED' ? `Your last payment didn't go through. Pay the ${feeText}reservation fee to confirm.`
+    : hostAcceptedUnpaid ? `Your host accepted. Pay the ${feeText}reservation fee to confirm.`
+    : `Pay the ${feeText}reservation fee to confirm. Your host already has your request.`;
   // Unpaid requests can be cancelled by the traveller: nothing has been charged.
   // Never while a payment is being verified (money may have moved).
   const canCancel = isUnpaid && (status !== 'PAYMENT_PENDING' || !!pay?.retryable);
@@ -379,16 +386,8 @@ export default function BookingDetailPage() {
                 : 'Partner request – settled directly with your partner. Waiting for your partner to accept or decline.'
               )}
               {!isPartner && datePassed && 'The trip date has passed, so this request can no longer be paid. Nothing has been charged.'}
-              {!isPartner && !isClosed && status === 'CREATED' && !hostAcceptedUnpaid && "Pay the reservation fee to confirm your booking. Your host has been sent the request."}
-              {!isPartner && !isClosed && (status === 'CREATED' || status === 'VENDOR_ACCEPTED') && hostAcceptedUnpaid && "Host accepted. Pay the reservation fee to confirm."}
-              {!isPartner && status === 'PAYMENT_FAILED' && "Your payment didn't go through. No charge was made — try again below."}
+              {!isClosed && unpaidNextStep}
               {status === 'REPLACEMENT_REQUIRED' && 'One or more partners couldn\'t confirm — pick a replacement below to continue.'}
-              {!isPartner && !isClosed && status === 'VENDOR_ACCEPTED' && !hostAcceptedUnpaid && 'Your host accepted. Pay the reservation fee to confirm.'}
-              {!isPartner && status === 'PAYMENT_PENDING' && payDisplay === 'CANCELLED' && 'Payment cancelled. Your booking has not been charged.'}
-              {!isPartner && status === 'PAYMENT_PENDING' && payDisplay === 'FAILED' && "Your payment didn't go through. No charge was made — try again below."}
-              {!isPartner && status === 'PAYMENT_PENDING' && (payDisplay === 'AWAITING_PAYMENT' || payDisplay === 'NOT_STARTED' || payDisplay === 'EXPIRED') && "Your payment hasn't been completed yet — no charge was made."}
-              {!isPartner && status === 'PAYMENT_PENDING' && isVerifying && "We're confirming your payment with Razorpay. Please don't pay again — if money left your account, this booking will update automatically."}
-              {!isPartner && status === 'PAYMENT_PENDING' && payDisplay === null && 'Checking with Razorpay...'}
               {!isPartner && waitingForHost && "Your reservation fee is paid. The host has not accepted yet — if they decline, the fee is refunded."}
               {!isPartner && status === 'CONFIRMED' && !waitingForHost && "Payment completed — we're handling the confirmations for you. Local partner contacts appear below as they confirm."}
               {status === 'VENDOR_REJECTED' && 'This booking could not be confirmed by local partners.'}
@@ -443,9 +442,9 @@ export default function BookingDetailPage() {
                       <p className="text-sm font-bold text-slate-900">{formatINRWithSymbol(item.vendorPrice)}</p>
                       {/* T7: while the fee is unpaid the booking has ONE status (Payment due);
                           the item only shows the host's answer once there is one. */}
-                      {!((isUnpaid || isClosed) && item.status === 'PENDING') && (
+                      {!(isUnpaid || (isClosed && item.status === 'PENDING')) && (
                         <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${ITEM_STATUS_STYLE[item.status]}`}>
-                          {item.status === 'PENDING' ? '⏳ Waiting for host' : item.status === 'ACCEPTED' ? (isUnpaid ? '✓ Host accepted' : '✓ Confirmed') : '✕ Declined'}
+                          {item.status === 'PENDING' ? '⏳ Waiting for host' : item.status === 'ACCEPTED' ? '✓ Confirmed' : '✕ Declined'}
                         </span>
                       )}
                     </div>
@@ -515,7 +514,8 @@ export default function BookingDetailPage() {
             retryable after a failed attempt (PAYMENT_FAILED), or the legacy
             manual-approval path's own payable state (VENDOR_ACCEPTED). */}
         {isPayable && !isClosed && (
-          <div className="mb-6 space-y-2">
+          // R2 sweep: reachable without scrolling on small phones (sticks above the bottom bar).
+          <div className="mb-6 sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4 z-30" data-testid="booking-pay-bar">
             <button
               onClick={handlePayNow}
               disabled={busyItemId !== null}
@@ -531,9 +531,6 @@ export default function BookingDetailPage() {
                     : 'Pay reservation fee'}
               </span>
             </button>
-            <p className="text-center text-xs text-slate-400 font-medium">
-              Your host has the request. You don&apos;t need to wait for them to pay.
-            </p>
           </div>
         )}
 
@@ -587,16 +584,7 @@ export default function BookingDetailPage() {
           </section>
         )}
 
-        {pinTicket && (
-          <Link
-            href={`/auth/pin?mode=add&redirectTo=${encodeURIComponent(`/bookings/${id}`)}`}
-            data-testid="offer-pin"
-            className="mb-6 block p-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 text-sm"
-          >
-            <span className="font-semibold text-slate-900 block">Sign in faster next time</span>
-            <span className="text-slate-600">Set a 4-digit PIN instead of waiting for a code. Optional. →</span>
-          </Link>
-        )}
+        <PinOffer returnTo={`/bookings/${id}`} className="mb-6" />
 
         {isReserved && user && (user.name === 'User' || user.name === 'Traveller') && (
           <Link

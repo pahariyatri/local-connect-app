@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import PinOffer from "../components/molecules/PinOffer";
 import Typography from "../components/atoms/Typography";
 import Button from "../components/atoms/Button";
 import Card from "../components/molecules/Card";
@@ -106,6 +107,8 @@ export default function BookingsListPage() {
                         My trip requests →
                     </Link>
                 </header>
+
+                <PinOffer returnTo="/bookings" className="mb-6" />
 
                 {/* Status tabs */}
                 <div className="flex items-center gap-1.5 mb-6 bg-slate-100 rounded-full p-1">

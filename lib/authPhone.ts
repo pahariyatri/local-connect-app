@@ -54,12 +54,21 @@ export function recallAuthName(): string {
  * leftover copy is useless to anyone else. Never put in a URL.
  */
 const PIN_TICKET_KEY = 'py_pin_ticket';
-const PIN_TICKET_MS = 9 * 60 * 1000;
+/** R2-T3: a little under the server's 24 h. localStorage so a new tab (or a later visit) still offers it. */
+const PIN_TICKET_MS = 23 * 60 * 60 * 1000;
+
+function store(): Storage | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
 
 export function rememberPinTicket(ticket: string | null | undefined, userId: string | null | undefined): void {
   if (!ticket || !userId) return;
   try {
-    sessionStorage.setItem(PIN_TICKET_KEY, JSON.stringify({ ticket, userId, exp: Date.now() + PIN_TICKET_MS }));
+    store()?.setItem(PIN_TICKET_KEY, JSON.stringify({ ticket, userId, exp: Date.now() + PIN_TICKET_MS }));
   } catch {
     /* storage blocked: the PIN offer just doesn't show */
   }
@@ -67,11 +76,11 @@ export function rememberPinTicket(ticket: string | null | undefined, userId: str
 
 export function recallPinTicket(userId: string | null | undefined): string | null {
   try {
-    const raw = sessionStorage.getItem(PIN_TICKET_KEY);
+    const raw = store()?.getItem(PIN_TICKET_KEY);
     if (!raw) return null;
     const { ticket, userId: owner, exp } = JSON.parse(raw);
     if (typeof ticket !== 'string' || !(Number(exp) > Date.now()) || !userId || owner !== userId) {
-      sessionStorage.removeItem(PIN_TICKET_KEY);
+      store()?.removeItem(PIN_TICKET_KEY);
       return null;
     }
     return ticket;
@@ -82,7 +91,7 @@ export function recallPinTicket(userId: string | null | undefined): string | nul
 
 export function forgetPinTicket(): void {
   try {
-    sessionStorage.removeItem(PIN_TICKET_KEY);
+    store()?.removeItem(PIN_TICKET_KEY);
   } catch {
     /* ignore */
   }
