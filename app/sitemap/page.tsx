@@ -40,7 +40,7 @@ const SECTIONS: { title: string; links: { name: string; path: string }[] }[] = [
 
 export default function SitemapPage() {
   return (
-    <main className="max-w-md mx-auto px-4 pt-24 pb-32">
+    <main className="max-w-md mx-auto px-4 pt-6 sm:pt-10 pb-32">
       <h1 className="text-2xl font-black text-slate-900">Sitemap</h1>
       <div className="mt-6 space-y-8">
         {SECTIONS.map((s) => (

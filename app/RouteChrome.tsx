@@ -22,7 +22,11 @@ export default function RouteChrome({
   return (
     <>
       {!isAuthRoute && !hasOwnTopNav && <Header />}
-      <div className={`page-fade-in ${showBottomNav ? "pb-24 md:pb-0" : ""}`}>
+      {/* flex-1: the root wrapper is a min-h-screen flex column with
+          justify-between, which pushed short pages (My requests,
+          Notifications) to the bottom and left a big blank area under the
+          header (UX audit M5). Growing this block keeps content at the top. */}
+      <div className={`page-fade-in flex-1 ${showBottomNav ? "pb-24 md:pb-0" : ""}`}>
         {children}
       </div>
       {showBottomNav && <BottomNavigation />}

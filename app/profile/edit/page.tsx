@@ -90,7 +90,7 @@ export default function EditProfilePage() {
     }
 
     return (
-        <div className="min-h-screen bg-slate-50 pt-24 sm:pt-32 pb-12 px-4">
+        <div className="min-h-screen bg-slate-50 pt-6 sm:pt-10 pb-12 px-4">
             <div className="max-w-xl mx-auto bg-white shadow-xl rounded-3xl overflow-hidden border border-slate-100">
                 <div className="px-6 pt-8 pb-4 text-center border-b border-slate-100">
                     <Typography variant="h2" className="text-2xl font-black text-slate-900 tracking-tight uppercase">

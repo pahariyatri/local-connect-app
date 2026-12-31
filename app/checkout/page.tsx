@@ -347,7 +347,7 @@ function CheckoutPageContent() {
 
   if (state === 'not-ready') {
     return (
-      <main className="min-h-screen bg-white flex flex-col items-center justify-center px-6 pt-28 pb-12">
+      <main className="min-h-screen bg-white flex flex-col items-center justify-center px-6 pt-10 pb-12">
         <div className="w-full max-w-md text-center">
           <div className="w-14 h-14 rounded-2xl bg-emerald-50 flex items-center justify-center mx-auto mb-4 border border-emerald-100">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-600">
@@ -382,7 +382,7 @@ function CheckoutPageContent() {
   }
 
   return (
-    <main className="min-h-screen bg-white flex flex-col items-center px-4 sm:px-6 pt-24 sm:pt-32 pb-32 sm:pb-12">
+    <main className="min-h-screen bg-white flex flex-col items-center px-4 sm:px-6 pt-6 sm:pt-10 pb-32 sm:pb-12">
       <div className="w-full max-w-md">
 
         <div className="mb-5">

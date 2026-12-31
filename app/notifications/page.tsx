@@ -35,7 +35,7 @@ export default function NotificationsPage() {
   };
 
   return (
-    <main className="max-w-xl mx-auto px-4 pt-24 pb-32">
+    <main className="max-w-xl mx-auto px-4 pt-6 sm:pt-10 pb-32">
       <h1 className="text-2xl font-black text-slate-900">Notifications</h1>
       {error ? (
         <p className="mt-6 text-sm text-slate-500" role="alert">Couldn&apos;t load notifications. Please try again.</p>
