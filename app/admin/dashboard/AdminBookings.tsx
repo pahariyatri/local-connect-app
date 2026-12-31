@@ -14,7 +14,7 @@ import {
     retryAdminRefund,
 } from "@/services/adminService";
 import { toApiUiError } from "@/utils/apiErrors";
-import { bookingItemStatusLabel, bookingStatusLabel, humanizeCode, paymentStatusLabel } from "@/lib/status-labels";
+import { bookingItemStatusLabel, bookingStatusLabel, externalDeliveryLabel, humanizeCode, paymentStatusLabel } from "@/lib/status-labels";
 
 const PAGE_SIZE = 20;
 const CLOSED = ["CANCELLED", "COMPLETED", "EXPIRED", "REFUNDED", "VENDOR_REJECTED"];
@@ -226,7 +226,7 @@ export default function AdminBookings() {
                                         <ul className="space-y-1.5" data-testid="admin-notifications-panel">
                                             {detail.notifications.map((n: any) => (
                                                 <li key={n.id} className="text-xs text-slate-700">
-                                                    <span className="font-bold text-slate-900">{humanizeCode(n.kind)}</span> · {new Date(n.createdAt).toLocaleString("en-IN")} · {n.readAt ? "read" : "unread"} · external: {n.externalStatus}
+                                                    <span className="font-bold text-slate-900">{humanizeCode(n.kind)}</span> · {new Date(n.createdAt).toLocaleString("en-IN")} · {n.readAt ? "read" : "unread"} · <span data-testid="admin-notification-external" title={n.externalStatus}>{externalDeliveryLabel(n.externalStatus)}</span>
                                                     <div className="text-slate-500">{n.title}</div>
                                                 </li>
                                             ))}
