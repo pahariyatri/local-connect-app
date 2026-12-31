@@ -205,6 +205,8 @@ export interface OnboardFirstService {
   capacity?: number;
   address?: { city: string; latitude?: number; longitude?: number };
   imageUrls?: string[];
+  /** R4-T13: required details for stays / taxis / bikes (utils/listingDetails.ts). */
+  listingDetails?: Record<string, unknown>;
 }
 
 export interface VendorOnboardRequest {
@@ -239,6 +241,7 @@ export interface VendorOnboardInput {
     latitude?: number;
     longitude?: number;
     imageUrl?: string;
+    listingDetails?: Record<string, unknown>;
   };
 }
 
@@ -275,6 +278,7 @@ export const buildVendorOnboardRequest = (input: VendorOnboardInput): VendorOnbo
                 }
               : {}),
             ...(fs.imageUrl ? { imageUrls: [fs.imageUrl] } : {}),
+            ...(fs.listingDetails && Object.keys(fs.listingDetails).length ? { listingDetails: fs.listingDetails } : {}),
           },
         }
       : {}),

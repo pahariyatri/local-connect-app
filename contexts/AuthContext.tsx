@@ -11,6 +11,8 @@ interface User {
   phone: string;
   role: string;
   phoneVerified?: boolean;
+  /** R4-PIN: false = signed in without a PIN (the optional PIN offer applies); undefined = unknown. */
+  hasPin?: boolean;
 }
 
 type AuthStatus = 'hydrating' | 'authenticated' | 'unauthenticated';
@@ -44,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           phone: userProfile.phone || '',
           role: userProfile.role || 'Guest',
           phoneVerified: userProfile.phoneVerified === true,
+          hasPin: Boolean(userProfile.pinSetAt),
         };
         setUser(mappedUser);
         localStorage.setItem('user_meta', JSON.stringify(mappedUser));
@@ -85,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           phone: userProfile.phone || '',
           role: userProfile.role || 'Guest',
           phoneVerified: userProfile.phoneVerified === true,
+          hasPin: Boolean(userProfile.pinSetAt),
         };
         setUser(mappedUser);
         localStorage.setItem('user_meta', JSON.stringify(mappedUser));

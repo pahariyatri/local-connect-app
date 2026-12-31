@@ -29,6 +29,8 @@ export interface DiscoveryService {
     capacity: number;
     /** Stays only: most guests one booking can take (R2-NEW-2). */
     maxGuests?: number | null;
+    /** R4-T13: the host's check-in/out, road access, amenities (or taxi/bike details); null when not given. */
+    listingDetails?: import('@/utils/listingDetails').ListingDetails | null;
     isAvailable: boolean;
     serviceArea: string;
     vendor: {

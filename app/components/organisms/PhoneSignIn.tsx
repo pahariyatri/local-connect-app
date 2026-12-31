@@ -105,7 +105,7 @@ export function usePhoneSignIn(onOutcome: (o: PhoneSignInOutcome) => void) {
           displayName = name.trim();
         }
         if (profile?.id) sessionTracker.linkUser(profile.id);
-        login({ id: profile?.id, name: displayName || "User", email: profile?.email || "", phone: profile?.phone || "", role: profile?.role || "User" } as any);
+        login({ id: profile?.id, name: displayName || "User", email: profile?.email || "", phone: profile?.phone || "", role: profile?.role || "User", hasPin: Boolean(profile?.pinSetAt) } as any);
         // After login() (which clears any older offer): keep this one for this user only.
         rememberPinTicket(result.addPinTicket, profile?.id);
         outcomeRef.current({ kind: "signed_in" });

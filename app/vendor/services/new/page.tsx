@@ -16,6 +16,8 @@ import Loading from "@/app/components/atoms/Loading";
 import { useTouchedFields } from "@/hooks/useTouchedFields";
 import FieldError from "../../../components/atoms/FieldError";
 import { PRICING_UNIT_OPTIONS, capacityFieldFor, defaultsForCategory, type PricingUnit } from "@/lib/vendorServiceDefaults";
+import ListingDetailsFields from "../../../components/molecules/ListingDetailsFields";
+import { listingDetailsPayload, missingListingDetails, type ListingDetails } from "@/utils/listingDetails";
 
 // ─── Icon system — standard inline SVG ───
 
@@ -146,6 +148,10 @@ export default function NewServicePage() {
   const [inclusionsText, setInclusionsText] = useState("");
   const [exclusionsText, setExclusionsText] = useState("");
   const [cancellationPolicy, setCancellationPolicy] = useState("");
+  // R4-T13: required details for this kind of listing.
+  const [listingDetails, setListingDetails] = useState<ListingDetails>({});
+  const [showDetailErrors, setShowDetailErrors] = useState(false);
+  const detailsMissing = missingListingDetails(listingDetails, pricingUnit);
 
   // Step 4 — Media / Photos: store {url, key} pairs so deletion can use the key
   const [images, setImages] = useState<MediaItem[]>([]);
@@ -177,7 +183,7 @@ export default function NewServicePage() {
     switch (s) {
       case 1: return !errors.name && !errors.subcategoryId && !errors.description;
       case 2: return !errors.city && !errors.state && !errors.street && !errors.postalCode;
-      case 3: return !errors.weekdayPrice && !errors.capacity;
+      case 3: return !errors.weekdayPrice && !errors.capacity && detailsMissing.length === 0;
       case 4: return true;
       case 5: return true;
       default: return false;
@@ -186,6 +192,7 @@ export default function NewServicePage() {
 
   const handleNext = () => {
     markAllTouched(STEP_FIELDS[step] ?? []);
+    if (step === 3) setShowDetailErrors(true);
     if (!isStepValid(step)) return;
     if (step < TOTAL_STEPS) setStep(step + 1);
   };
@@ -224,6 +231,7 @@ export default function NewServicePage() {
         subcategoryId,
         capacity: Number(capacity),
         pricingUnit,
+        listingDetails: listingDetailsPayload(listingDetails, pricingUnit),
         ...(images.length > 0 ? { thumbnail: images[0].url, images: images.map((i) => i.url) } : {}),
         ...(inclusionsList.length > 0 ? { inclusions: inclusionsList } : {}),
         ...(exclusionsList.length > 0 ? { exclusions: exclusionsList } : {}),
@@ -249,7 +257,7 @@ export default function NewServicePage() {
       isSubmittingRef.current = false;
       setSubmitting(false);
     }
-  }, [vendorId, subcategoryId, name, description, shortDescription, capacity, pricingUnit, images, inclusionsText, exclusionsText, cancellationPolicy, city, state, street, postalCode, latitude, longitude, weekdayPrice, weekendPrice, router]);
+  }, [vendorId, subcategoryId, name, description, shortDescription, capacity, pricingUnit, images, inclusionsText, exclusionsText, cancellationPolicy, city, state, street, postalCode, latitude, longitude, weekdayPrice, weekendPrice, listingDetails, router]);
 
   if (resolvingVendor) return <Loading />;
 
@@ -467,6 +475,8 @@ export default function NewServicePage() {
               </div>
               <div className="mt-2"><FieldError message={touched.capacity ? errors.capacity : undefined} /></div>
             </div>
+
+            <ListingDetailsFields pricingUnit={pricingUnit} value={listingDetails} onChange={setListingDetails} showErrors={showDetailErrors} />
 
             <div className="pt-4 border-t border-slate-100 space-y-4">
               <Textarea

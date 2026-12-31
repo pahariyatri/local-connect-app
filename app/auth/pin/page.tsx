@@ -14,6 +14,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { PIN_LENGTH, isWeakPin } from '@/utils/validation';
 import Button from '../../components/atoms/Button';
 import AuthShell from '../components/AuthShell';
+import AddPinReverify from '../components/AddPinReverify';
 import { getTravelerDictionary, format } from '@/lib/travelerDictionary';
 import { postLoginDestination, safeRedirect } from '@/utils/vendorHome';
 
@@ -119,7 +120,7 @@ const maskPhone = (p: string) => (p.length > 4 ? '•'.repeat(p.length - 4) + p.
 function PinPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { login, user, authStatus } = useAuth();
+  const { login, user, authStatus, refreshUser } = useAuth();
   const t = getTravelerDictionary().auth;
 
   const rawMode = searchParams.get('mode');
@@ -312,9 +313,10 @@ function PinPageContent() {
     const confirmStr = confirm.join('');
     try {
       if (isLaterPin) {
-        if (!addTicket) throw new Error('This offer has expired. You can set a PIN next time you sign in.');
+        if (!addTicket) throw new Error('This offer has expired. Open it again to get a new code.');
         await addPin(addTicket, pinStr, confirmStr);
         forgetPinTicket();
+        void refreshUser(); // R4-PIN: hasPin → true, the offer disappears
         clearPinState();
         setSuccess('PIN saved. Use it to sign in next time.');
         setTimeout(() => router.replace(safeRedirect(redirectTo)), 700);
@@ -404,7 +406,20 @@ function PinPageContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flow, newPinStep, pin, confirm, phoneNumber, ticket, addTicket]);
 
-  // SEC-M1: the add-a-PIN offer only works in the tab and session it was made in.
+  // R4-PIN: after the 30-min window a signed-in, PIN-less traveller confirms
+  // with a fresh SMS code first, then sets the PIN as usual.
+  if (isLaterPin && addTicket === null && user?.id && user.hasPin !== true) {
+    return (
+      <AddPinReverify
+        userId={user.id}
+        phone={user.phone}
+        onTicket={(t) => setAddTicket(t)}
+        onCancel={() => router.replace(safeRedirect(redirectTo))}
+      />
+    );
+  }
+
+  // Signed out (or the account already has a PIN): nothing to add here.
   if (isLaterPin && addTicket === null) {
     return (
       <AuthShell title="This offer has expired" subtitle="You can set a PIN the next time you sign in with a code.">

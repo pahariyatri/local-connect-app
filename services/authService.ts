@@ -68,6 +68,18 @@ export const addPin = async (addPinTicket: string, pin: string, confirmPin: stri
   return dataOf(result);
 };
 
+/** R4-PIN: the add-PIN offer expired (30 min): text a fresh code to the signed-in account's phone. */
+export const requestAddPinCode = async (): Promise<{ challengeId: string; resendAfterSeconds?: number }> => {
+  const result = await api.post('/auth/pin/add/otp/request', {});
+  return dataOf(result);
+};
+
+/** R4-PIN: verify that code; returns a new 30-min add-PIN ticket bound to this session. */
+export const verifyAddPinCode = async (challengeId: string, otp: string): Promise<{ addPinTicket: string }> => {
+  const result = await api.post('/auth/pin/add/otp/verify', { challengeId, otp });
+  return dataOf(result);
+};
+
 /** Complete first registration: create the 4-digit PIN. Session cookies are set. */
 export const setupPin = async (setupTicket: string, pin: string, confirmPin: string) => {
   const result = await api.post('/auth/pin/setup', { setupTicket, pin, confirmPin });

@@ -13,6 +13,7 @@ import { toApiUiError } from "@/utils/apiErrors";
 import { capacityLabel, seatsUnknown } from "@/utils/price";
 import { SERVICE_STATUS_BADGE, SERVICE_STATUS_LABEL, serviceStatus } from "@/utils/serviceStatus";
 import Loading from "@/app/components/atoms/Loading";
+import { listingDetailsPrompt, missingListingDetails } from "@/utils/listingDetails";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
 
 // ─── Icon system — same inline-stroke-SVG convention used across the app ───
@@ -219,6 +220,12 @@ function ServiceListPageContent() {
                   </span>
                   {seatsUnknown(service) && (
                     <Link href={`/vendor/services/${service.id}/edit`} className="text-[10px] font-semibold text-emerald-700 underline underline-offset-2" data-testid="service-set-seats">Set seats</Link>
+                  )}
+                  {/* R4-T13: an existing listing is never blocked; the host is asked to add what travellers need. */}
+                  {listingDetailsPrompt(missingListingDetails(service.listingDetails, service.pricingUnit)) && (
+                    <Link href={`/vendor/services/${service.id}/edit`} className="inline-flex min-h-11 items-center text-xs font-semibold text-amber-800 underline underline-offset-2" data-testid="service-details-prompt">
+                      {listingDetailsPrompt(missingListingDetails(service.listingDetails, service.pricingUnit))}
+                    </Link>
                   )}
                   {service.reviewStatus === "REJECTED" && (
                     <span className="text-[10px] font-semibold text-red-700" data-testid="service-review-status">Changes needed</span>

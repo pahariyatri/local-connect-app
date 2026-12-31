@@ -48,4 +48,6 @@ export type Service = {
   addresses?: ServiceAddress[];
   reviewStatus?: "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "REJECTED";
   pricingUnit?: string | null;
+  /** R4-T13: check-in/out, road access, amenities (stays); luggage/AC (taxis); helmet (bikes). */
+  listingDetails?: Record<string, any> | null;
 };

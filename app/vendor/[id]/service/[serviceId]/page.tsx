@@ -17,6 +17,7 @@ import { sessionTracker } from "@/services/sessionService";
 import { addRecentView } from "@/lib/recentlyViewed";
 import { capacityLabel, requestHref, servicePriceUnit, formatINRWithSymbol, seatsUnknown } from "@/utils/price";
 import { serviceCtaLabel } from "@/utils/bookingLabels";
+import { listingDetailLines } from "@/utils/listingDetails";
 import { getServiceQuote } from "@/services/catalogService";
 
 export default function ServiceDetailsPage() {
@@ -250,6 +251,29 @@ export default function ServiceDetailsPage() {
               </p>
             )}
           </div>
+
+          {/* R4-T13: only what the host gave — nothing shown when a listing has no details yet. */}
+          {(() => {
+            const d = listingDetailLines(service.listingDetails);
+            if (!d.checkInOut && !d.road && !d.amenities.length && !d.vehicle.length) return null;
+            return (
+              <section className="pt-5 space-y-2" data-testid="service-listing-details" aria-label="Good to know">
+                {d.checkInOut && (
+                  <p className="flex items-center gap-2 text-sm text-slate-700" data-testid="service-checkin"><Icon name="calendar" className="h-4 w-4 shrink-0 text-slate-500" />{d.checkInOut}</p>
+                )}
+                {d.road && (
+                  <p className="flex items-start gap-2 text-sm text-slate-700" data-testid="service-road-access"><Icon name="map-pin" className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />{d.road}</p>
+                )}
+                {(d.amenities.length > 0 || d.vehicle.length > 0) && (
+                  <ul className="flex flex-wrap gap-2 pt-1" data-testid="service-amenities">
+                    {[...d.amenities, ...d.vehicle].map((a) => (
+                      <li key={a} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700">{a}</li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })()}
 
           {(service.shortDescription || service.description) && (
             <section className="pt-5">
