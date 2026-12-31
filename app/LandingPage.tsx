@@ -335,7 +335,7 @@ export default function LandingPage() {
         <section className={`${styles.container}`} id="your-journey">
           <p className="py-2 text-sm text-slate-600">
             Planning several stops?{" "}
-            <Link className="font-bold text-emerald-700 underline underline-offset-4" href={builderHref} onClick={() => trackPortalCtaClick("journey_plan", builderHref)}>
+            <Link className="inline-flex min-h-11 items-center font-bold text-emerald-700 underline underline-offset-4" href={builderHref} onClick={() => trackPortalCtaClick("journey_plan", builderHref)}>
               Plan a trip
             </Link>
           </p>
