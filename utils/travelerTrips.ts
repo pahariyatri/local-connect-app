@@ -128,3 +128,20 @@ export function profileStats(
   const paise = paid.reduce((sum, b) => sum + Math.round((Number(b.totalAmount) || 0) * 100) + Math.round((Number(b.reservationFeeAmount) || 0) * 100), 0);
   return { trips: paid.length, completed: paid.filter((b) => b.status === "COMPLETED").length, spent: paise / 100 };
 }
+
+/**
+ * R3-DAY1: small line above a booked item on the traveller's booking page.
+ * "Day 2 of the trip · Homestays" only for a trip-plan booking (same rule as
+ * utils/vendorStage.ts tripDayLabel); a single booking shows the town (or the
+ * category when no town is known) — never "Day 1 · Homestays".
+ */
+export function travellerItemOverline(
+  source: string | null | undefined,
+  item: { day?: number | null; category?: string | null; service?: { addresses?: { city?: string | null; isPrimary?: boolean | null }[] | null } | null },
+): string {
+  const category = String(item.category ?? "").trim();
+  if (source === "TRIP_PLANNER" && item.day) return [`Day ${item.day} of the trip`, category].filter(Boolean).join(" · ");
+  const addrs = item.service?.addresses ?? [];
+  const city = String((addrs.find((a) => a?.isPrimary) ?? addrs[0])?.city ?? "").trim();
+  return city ? [category, city].filter(Boolean).join(" · ") : category;
+}

@@ -71,3 +71,12 @@ test('T9 profile counts paid bookings only (unpaid #58/#44-style requests exclud
   assert.deepEqual(s, { trips: 2, completed: 1, spent: 11554.2 });
   assert.deepEqual(profileStats([]), { trips: 0, completed: 0, spent: 0 });
 });
+
+test('R3-DAY1: item overline: no "Day 1" on a single booking; "Day N of the trip" for a trip plan', async () => {
+  const { travellerItemOverline } = await import('../../utils/travelerTrips.ts');
+  const service = { addresses: [{ city: 'Tosh' }, { city: 'Kasol', isPrimary: true }] };
+  assert.equal(travellerItemOverline('DIRECT_SEARCH', { day: 1, category: 'Homestays', service }), 'Homestays · Kasol');
+  assert.equal(travellerItemOverline('DIRECT_SEARCH', { day: 1, category: 'Homestays' }), 'Homestays');
+  assert.equal(travellerItemOverline(undefined, { day: 1, category: 'Taxi' }), 'Taxi');
+  assert.equal(travellerItemOverline('TRIP_PLANNER', { day: 2, category: 'Homestays', service }), 'Day 2 of the trip · Homestays');
+});

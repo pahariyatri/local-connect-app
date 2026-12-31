@@ -19,7 +19,7 @@ import SupportContact from "../../components/molecules/SupportContact";
 import { closeReasonOf, expiredBookingMessage } from "@/lib/status-labels";
 import PriceSplit from "../../components/molecules/PriceSplit";
 import { formatINRWithSymbol, guestCountLabel } from "@/utils/price";
-import { tripStatusLabel, UNPAID_STATUSES } from "@/utils/travelerTrips";
+import { tripStatusLabel, travellerItemOverline, UNPAID_STATUSES } from "@/utils/travelerTrips";
 import { formatShort } from "../../components/molecules/StayCalendar";
 import { nightsBetween } from "@/lib/tripDates";
 import PinOffer from "../../components/molecules/PinOffer";
@@ -41,7 +41,7 @@ interface BookingItemData {
   vendorPrice: number;
   status: ItemStatus;
   rejectionReason: string | null;
-  service?: { id: number; name: string; pricingUnit?: string };
+  service?: { id: number; name: string; pricingUnit?: string; addresses?: { city?: string | null; isPrimary?: boolean | null }[] | null };
   quantity?: number;
   vendor?: { id: string; businessName: string };
 }
@@ -423,13 +423,13 @@ export default function BookingDetailPage() {
         {/* Day-wise items */}
         {activeItems.length > 0 && (
           <section className="mb-6">
-            <h2 className="text-xs font-semibold text-slate-400 mb-3 px-1">Trip services</h2>
+            <h2 className="text-xs font-semibold text-slate-400 mb-3 px-1">{booking?.source === 'TRIP_PLANNER' ? 'Trip services' : 'What you booked'}</h2>
             <div className="space-y-3">
               {activeItems.map((item) => (
                 <div key={item.id} className="p-4 rounded-2xl border border-slate-100 bg-white shadow-sm">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-slate-400">Day {item.day} · {item.category}</p>
+                      <p className="text-xs font-medium text-slate-400">{travellerItemOverline(booking?.source, item)}</p>
                       <p className="text-sm font-semibold text-slate-900 mt-0.5 truncate">{item.service?.name || 'Service'}</p>
                       <p className="text-xs text-slate-400 font-medium mt-0.5">{item.vendor?.businessName}</p>
                       {item.pickupDetails && (
@@ -572,7 +572,7 @@ export default function BookingDetailPage() {
               <div className="space-y-3">
                 {contacts.map((c, i) => (
                   <div key={i} className="p-4 rounded-2xl border border-slate-100 bg-white shadow-sm">
-                    <p className="text-xs font-medium text-slate-400">Day {c.day} · {c.category}</p>
+                    <p className="text-xs font-medium text-slate-400">{travellerItemOverline(booking?.source, { day: c.day, category: c.category })}</p>
                     <p className="text-sm font-semibold text-slate-900 mt-0.5">{c.businessName}</p>
                     {c.contactName && <p className="text-xs text-slate-500 font-medium mt-1">{c.contactName}</p>}
                     {c.phone && (
