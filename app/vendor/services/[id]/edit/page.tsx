@@ -13,6 +13,7 @@ import MediaManager, { type MediaItem } from "../../../../components/molecules/M
 import { toApiUiError } from "@/utils/apiErrors";
 import { capacityFieldFor } from "@/lib/vendorServiceDefaults";
 import Loading from "@/app/components/atoms/Loading";
+import { SERVICE_STATUS_BADGE, SERVICE_STATUS_LABEL, serviceStatus } from "@/utils/serviceStatus";
 
 type SectionId = "details" | "location" | "pricing" | "photos" | "description";
 type Category = { id: number; name: string };
@@ -213,6 +214,10 @@ export default function EditServicePage() {
             {subcategoryName && (
               <span className="px-3 py-1.5 bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-full">{subcategoryName}</span>
             )}
+            {/* Same status word as the Services list and Today (H4); follows the switch. */}
+            <span data-testid="edit-service-status" className={`px-3 py-1.5 text-xs font-semibold rounded-full ${SERVICE_STATUS_BADGE[serviceStatus({ reviewStatus: (service as any)?.reviewStatus, isAvailable })]}`}>
+              {SERVICE_STATUS_LABEL[serviceStatus({ reviewStatus: (service as any)?.reviewStatus, isAvailable })]}
+            </span>
             <button
               type="button"
               role="switch"
@@ -223,7 +228,7 @@ export default function EditServicePage() {
               }`}
             >
               <span className={`h-2 w-2 rounded-full ${isAvailable ? "bg-emerald-500" : "bg-slate-400"}`} aria-hidden="true" />
-              {isAvailable ? "Taking bookings · tap to pause" : "Paused · tap to take bookings"}
+              {isAvailable ? "Bookings on · tap to pause" : "Bookings paused · tap to turn on"}
             </button>
           </div>
         </div>

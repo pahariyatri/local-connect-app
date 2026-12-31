@@ -12,6 +12,7 @@ import { getVendorItems, respondToBookingItem } from "@/services/bookingService"
 import { getMyAvailability, setDayAvailability, setServiceInventory, type ServiceDayAvailability } from "@/services/availabilityService";
 import { addDaysToDateString, todayInIST } from "@/lib/travelDate";
 import PendingRequestCard from "../components/PendingRequestCard";
+import { SERVICE_STATUS_BADGE, SERVICE_STATUS_LABEL, serviceStatus, serviceStatusHint } from "@/utils/serviceStatus";
 import { formatLongWeekdayDate, formatMonthShort, formatWeekdayShort } from "@/utils/date";
 
 const DAYS_IN_STRIP = 14;
@@ -212,14 +213,16 @@ export default function VendorTodayPage() {
             <div key={row.serviceId} className="p-4 rounded-2xl bg-white border border-slate-100 shadow-sm" data-testid="today-service" data-service-id={row.serviceId}>
               <div className="flex items-start justify-between gap-2">
                 <h3 className="text-base font-bold text-slate-900 break-words min-w-0">{row.serviceName}</h3>
-                <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${row.isOpen ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
-                  {row.isOpen ? "Open" : "Closed"}
+                {/* Service status, same word as Services and Edit (H4). */}
+                <span data-testid="today-service-status" className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${SERVICE_STATUS_BADGE[serviceStatus(row)]}`}>
+                  {SERVICE_STATUS_LABEL[serviceStatus(row)]}
                 </span>
               </div>
-              {row.reviewStatus && row.reviewStatus !== "APPROVED" && (
-                <p className="text-xs font-semibold text-amber-700 mt-1" data-testid="today-review-status">
-                  {row.reviewStatus.charAt(0) + row.reviewStatus.slice(1).toLowerCase().replace(/_/g, " ")} review
-                </p>
+              {serviceStatus(row) !== "live" && (
+                <p className="text-xs font-semibold text-amber-700 mt-1" data-testid="today-review-status">{serviceStatusHint(row)}</p>
+              )}
+              {!row.isOpen && (
+                <p className="text-xs font-semibold text-red-700 mt-1" data-testid="today-day-closed">Day closed: no new bookings for this date.</p>
               )}
               {row.inventory.units === null && (
                 <div className="mt-3" data-testid="today-set-units">

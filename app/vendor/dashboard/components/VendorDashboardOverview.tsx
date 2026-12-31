@@ -6,7 +6,7 @@ import Typography from "../../../components/atoms/Typography";
 import { getVendorBookings } from "@/services/bookingService";
 import { getVendorById, getMyVendor } from "@/services/vendorService";
 import { getServicesByVendor } from "@/services/catalogService";
-import Badge from "../../../components/molecules/Badge";
+import { SERVICE_STATUS_BADGE, SERVICE_STATUS_LABEL, serviceStatus } from "@/utils/serviceStatus";
 import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, formatDate, stageOf } from "@/utils/vendorStage";
 
 interface VendorDashboardOverviewProps {
@@ -221,7 +221,7 @@ export default function VendorDashboardOverview({ dict, onLoaded }: VendorDashbo
         </div>
       </div>
 
-      {/* My Services preview — real listings with their real Active/Inactive state */}
+      {/* My Services preview — real listings with their one status word (H4) */}
       <div className="space-y-3">
         <div className="flex justify-between items-center px-1">
           <Typography variant="h3" className="text-base font-bold text-slate-900">
@@ -247,11 +247,9 @@ export default function VendorDashboardOverview({ dict, onLoaded }: VendorDashbo
               className="flex items-center justify-between p-4 bg-white rounded-2xl border border-slate-100 shadow-sm transition-colors hover:border-emerald-100"
             >
               <span className="font-semibold text-slate-900 text-sm truncate">{service.name}</span>
-              <Badge
-                text={service.isAvailable ? (res.services?.filters?.active || "Active") : (res.services?.filters?.inactive || "Inactive")}
-                color={service.isAvailable ? "green" : "gray"}
-                className="shrink-0 ml-3"
-              />
+              <span className={`shrink-0 ml-3 px-2.5 py-1 rounded-full text-[10px] font-semibold ${SERVICE_STATUS_BADGE[serviceStatus(service)]}`}>
+                {SERVICE_STATUS_LABEL[serviceStatus(service)]}
+              </span>
             </Link>
           ))}
         </div>
