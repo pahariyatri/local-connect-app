@@ -138,11 +138,14 @@ export default function StayCalendar({
       ) : null}
 
       <p className="text-sm font-medium text-slate-600 mb-2" aria-live="polite">
+        {/* R2-NEW-13: once chosen, say what is chosen instead of asking again. */}
         {mode === "single"
-          ? "Choose your travel date"
-          : picking === "start"
-            ? `Choose your ${startLabel.toLowerCase()} date`
-            : `Now choose your ${endLabel.toLowerCase()} date`}
+          ? start ? `${formatShort(start)} chosen. Tap another date to change it.` : "Choose your travel date"
+          : picking === "start" && start && end
+            ? `${formatShort(start)} – ${formatShort(end)}${nights > 0 ? ` · ${nights} ${endLabel.toLowerCase() === "return" ? (nights === 1 ? "day" : "days") : nights === 1 ? "night" : "nights"}` : ""}. Tap a date to change.`
+            : picking === "start"
+              ? `Choose your ${startLabel.toLowerCase()} date`
+              : `Now choose your ${endLabel.toLowerCase()} date`}
       </p>
 
       <div className="flex items-center justify-between mb-2">
