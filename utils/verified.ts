@@ -15,7 +15,8 @@ export function isAdminVerified(
   v: { verificationStatus?: string | null; isVerified?: boolean | null; verified?: boolean | null } | null | undefined,
 ): boolean {
   if (!v) return false;
-  if (v.verificationStatus) return v.verificationStatus === "VERIFIED" && v.isVerified !== false;
+  // verificationStatus is authoritative: only admin paths write it (API public-visibility.ts).
+  if (v.verificationStatus) return v.verificationStatus === "VERIFIED";
   return v.isVerified === true || v.verified === true;
 }
 
