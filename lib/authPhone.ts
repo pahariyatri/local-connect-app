@@ -47,29 +47,30 @@ export function recallAuthName(): string {
 }
 
 /**
- * T3: the one-time PIN-setup ticket the API returns when a traveller is
- * signed in straight after the OTP. Lets "Set a PIN" be offered after the
- * request is sent. Server TTL is 10 minutes; kept a little shorter here.
- * Session-scoped, single-use, can only set a PIN on the caller's own number.
+ * T3 / SEC-M1: the one-time add-a-PIN ticket the API returns when a traveller
+ * is signed in straight after the OTP. Stored with the user id it was issued
+ * to and only handed back for that same user; cleared on every login and
+ * logout (AuthContext). The server also binds it to the user + session, so a
+ * leftover copy is useless to anyone else. Never put in a URL.
  */
 const PIN_TICKET_KEY = 'py_pin_ticket';
 const PIN_TICKET_MS = 9 * 60 * 1000;
 
-export function rememberPinTicket(ticket: string | null | undefined): void {
-  if (!ticket) return;
+export function rememberPinTicket(ticket: string | null | undefined, userId: string | null | undefined): void {
+  if (!ticket || !userId) return;
   try {
-    sessionStorage.setItem(PIN_TICKET_KEY, JSON.stringify({ ticket, exp: Date.now() + PIN_TICKET_MS }));
+    sessionStorage.setItem(PIN_TICKET_KEY, JSON.stringify({ ticket, userId, exp: Date.now() + PIN_TICKET_MS }));
   } catch {
     /* storage blocked: the PIN offer just doesn't show */
   }
 }
 
-export function recallPinTicket(): string | null {
+export function recallPinTicket(userId: string | null | undefined): string | null {
   try {
     const raw = sessionStorage.getItem(PIN_TICKET_KEY);
     if (!raw) return null;
-    const { ticket, exp } = JSON.parse(raw);
-    if (typeof ticket !== 'string' || !(Number(exp) > Date.now())) {
+    const { ticket, userId: owner, exp } = JSON.parse(raw);
+    if (typeof ticket !== 'string' || !(Number(exp) > Date.now()) || !userId || owner !== userId) {
       sessionStorage.removeItem(PIN_TICKET_KEY);
       return null;
     }

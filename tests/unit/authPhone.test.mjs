@@ -15,23 +15,35 @@ test('PIN ticket: kept until it expires, then gone', (t) => {
   t.after(() => { Date.now = realNow; });
   let now = 1_000_000;
   Date.now = () => now;
-  rememberPinTicket('ticket-abc');
-  assert.equal(recallPinTicket(), 'ticket-abc');
+  rememberPinTicket('ticket-abc', 'u1');
+  assert.equal(recallPinTicket('u1'), 'ticket-abc');
   now += 8 * 60 * 1000;
-  assert.equal(recallPinTicket(), 'ticket-abc');
+  assert.equal(recallPinTicket('u1'), 'ticket-abc');
   now += 2 * 60 * 1000; // past 9 minutes (server TTL is 10)
-  assert.equal(recallPinTicket(), null);
+  assert.equal(recallPinTicket('u1'), null);
   assert.equal(store.has('py_pin_ticket'), false);
 });
 
 test('PIN ticket: forgotten after use; empty ticket never stored; garbage ignored', () => {
-  rememberPinTicket('t2');
+  rememberPinTicket('t2', 'u1');
   forgetPinTicket();
-  assert.equal(recallPinTicket(), null);
-  rememberPinTicket('');
-  assert.equal(recallPinTicket(), null);
+  assert.equal(recallPinTicket('u1'), null);
+  rememberPinTicket('', 'u1');
+  assert.equal(recallPinTicket('u1'), null);
+  rememberPinTicket('t3', null);
+  assert.equal(recallPinTicket(null), null);
   store.set('py_pin_ticket', '{not json');
-  assert.equal(recallPinTicket(), null);
+  assert.equal(recallPinTicket('u1'), null);
+});
+
+test('SEC-M1: a ticket is only handed back to the user it was stored for (and then dropped)', () => {
+  rememberPinTicket('t-owner', 'u1');
+  assert.equal(recallPinTicket('u2'), null);
+  assert.equal(recallPinTicket(undefined), null);
+  // A mismatch clears it, so the owner can't get it back in this tab either.
+  assert.equal(recallPinTicket('u1'), null);
+  rememberPinTicket('t-owner', 'u1');
+  assert.equal(recallPinTicket('u1'), 't-owner');
 });
 
 test('typed name: trimmed, capped, blank ignored', () => {

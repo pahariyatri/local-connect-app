@@ -52,11 +52,20 @@ export const verifyOtp = async (
   challengeId: string,
   otp: string,
   opts: { startSession?: boolean } = {},
-): Promise<{ nextStep: OtpNextStep; setupTicket?: string }> => {
+): Promise<{ nextStep: OtpNextStep; setupTicket?: string; addPinTicket?: string }> => {
   const result = await api.post('/auth/otp/verify', opts.startSession ? { challengeId, otp, startSession: true } : { challengeId, otp });
   const data = dataOf(result);
   if (data?.nextStep === 'signed_in') sessionTracker.track('login_completed', { metadata: { method: 'otp_session' } });
   return data;
+};
+
+/**
+ * SEC-M1: signed-in traveller adds a PIN after an OTP sign-in. The ticket is
+ * bound server-side to this user and this session (POST body, never a URL).
+ */
+export const addPin = async (addPinTicket: string, pin: string, confirmPin: string) => {
+  const result = await api.post('/auth/pin/add', { addPinTicket, pin, confirmPin });
+  return dataOf(result);
 };
 
 /** Complete first registration: create the 4-digit PIN. Session cookies are set. */

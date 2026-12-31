@@ -1,10 +1,10 @@
 'use client';
 
-import { rememberAuthPhone, recallAuthPhone, recallAuthName, forgetPinTicket } from '@/lib/authPhone';
+import { rememberAuthPhone, recallAuthPhone, recallAuthName, recallPinTicket, forgetPinTicket } from '@/lib/authPhone';
 import { updateUser } from '@/services/userService';
 import { useState, useRef, useEffect, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams, useParams } from 'next/navigation';
-import { loginWithPin, setupPin, signupWithPin, resetPin, forgotPinRequest, checkPhoneExists, requestOtp } from '@/services/authService';
+import { loginWithPin, setupPin, addPin, signupWithPin, resetPin, forgotPinRequest, checkPhoneExists, requestOtp } from '@/services/authService';
 import { AUTH_MODE } from '@/utils/constants';
 import { ApiClientError } from '@/lib/apiClient';
 import { toAuthUiError } from '@/utils/authErrors';
@@ -119,7 +119,7 @@ const maskPhone = (p: string) => (p.length > 4 ? '•'.repeat(p.length - 4) + p.
 function PinPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { login } = useAuth();
+  const { login, user, authStatus } = useAuth();
   const t = getTravelerDictionary().auth;
 
   const rawMode = searchParams.get('mode');
@@ -129,10 +129,19 @@ function PinPageContent() {
   const redirectSuffix = redirectTo ? `&redirectTo=${encodeURIComponent(redirectTo)}` : '';
   const isTicketReset = rawMode === 'reset';
   const isTicketSignup = rawMode === 'signup' && !!ticket;
+  // SEC-M1/L2: mode=add — a signed-in traveller adds a PIN after an OTP
+  // sign-in. The ticket never travels in the URL: it is read from this tab's
+  // sessionStorage and only when it was stored for the signed-in user.
+  const isLaterPin = rawMode === 'add';
+  const [addTicket, setAddTicket] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!isLaterPin || authStatus === 'hydrating') return;
+    setAddTicket(user?.id ? recallPinTicket(user.id) : null);
+  }, [isLaterPin, authStatus, user?.id]);
 
   const [flow, setFlow] = useState<FlowState>(() => {
     if (isTicketReset) return 'RESET_PIN';
-    if (isTicketSignup) return 'NEW_USER_PIN';
+    if (isTicketSignup || isLaterPin) return 'NEW_USER_PIN';
     if (AUTH_MODE === 'otp') return 'EXISTING_USER_PIN';
     return 'CHECKING_PHONE'; // pin mode: phone/check decides login vs. signup
   });
@@ -152,8 +161,6 @@ function PinPageContent() {
     if (which !== 'pin') setConfirm(empty());
     setFocusKey((k) => k + 1);
   };
-  // PIN added after a booking request (T3): not a sign-in, just "PIN saved".
-  const isLaterPin = searchParams.get('later') === '1';
 
   const clearPinState = () => {
     setPinDigits(empty());
@@ -217,7 +224,7 @@ function PinPageContent() {
 
   // ── Phone-check: the single source of truth for login vs. signup ────────
   useEffect(() => {
-    if (isTicketReset || isTicketSignup) return;
+    if (isTicketReset || isTicketSignup || isLaterPin) return;
     if (AUTH_MODE === 'otp') {
       // Never trust a stale mode=signup hint without a ticket: in OTP mode it is login.
       if (rawMode !== 'login' && phoneNumber) {
@@ -304,13 +311,20 @@ function PinPageContent() {
     const pinStr = pin.join('');
     const confirmStr = confirm.join('');
     try {
-      if (ticket) {
-        await setupPin(ticket, pinStr, confirmStr);
+      if (isLaterPin) {
+        if (!addTicket) throw new Error('This offer has expired. You can set a PIN next time you sign in.');
+        await addPin(addTicket, pinStr, confirmStr);
         forgetPinTicket();
+        clearPinState();
+        setSuccess('PIN saved. Use it to sign in next time.');
+        setTimeout(() => router.replace(safeRedirect(redirectTo)), 700);
+        return;
+      } else if (ticket) {
+        await setupPin(ticket, pinStr, confirmStr);
       } else {
         await signupWithPin(phoneNumber, pinStr, confirmStr);
       }
-      await completeAuth(isLaterPin ? 'PIN saved. Use it to sign in next time.' : /\/book\//.test(safeRedirect(redirectTo)) ? 'Account created. Returning to your booking…' : t.pinSetup.successAccountCreated);
+      await completeAuth(/\/book\//.test(safeRedirect(redirectTo)) ? 'Account created. Returning to your booking…' : t.pinSetup.successAccountCreated);
     } catch (err) {
       if (err instanceof ApiClientError && err.code === 'AUTH_USER_EXISTS') {
         clearPinState();
@@ -388,13 +402,24 @@ function PinPageContent() {
       return handleResetPin();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flow, newPinStep, pin, confirm, phoneNumber, ticket]);
+  }, [flow, newPinStep, pin, confirm, phoneNumber, ticket, addTicket]);
+
+  // SEC-M1: the add-a-PIN offer only works in the tab and session it was made in.
+  if (isLaterPin && addTicket === null) {
+    return (
+      <AuthShell title="This offer has expired" subtitle="You can set a PIN the next time you sign in with a code.">
+        <Button onClick={() => router.replace(safeRedirect(redirectTo))} className="w-full h-12 rounded-xl bg-slate-900 hover:bg-black text-white text-sm font-semibold transition-colors">
+          Back
+        </Button>
+      </AuthShell>
+    );
+  }
 
   // Guard: login/signup need a phone; reset needs a ticket; signup needs a
   // ticket (OTP-verified) OR a phone (direct phone-check path).
   if (
     (isTicketReset && !ticket) ||
-    (!isTicketReset && !isTicketSignup && !phoneNumber) ||
+    (!isTicketReset && !isTicketSignup && !isLaterPin && !phoneNumber) ||
     (isTicketSignup && !ticket)
   ) {
     return (

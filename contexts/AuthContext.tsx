@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { forgetPinTicket } from "@/lib/authPhone";
 import { getMe, logout as logoutApi } from '@/services/authService';
 
 interface User {
@@ -101,6 +102,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = (userData: User) => {
+    // SEC-M1: a new sign-in never inherits another sign-in's add-a-PIN offer.
+    forgetPinTicket();
     setUser(userData);
     localStorage.setItem('user_meta', JSON.stringify(userData));
     localStorage.removeItem('vendorId');
@@ -108,6 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
+    forgetPinTicket();
     setUser(null);
     localStorage.removeItem('user_meta');
     localStorage.removeItem('vendorId');

@@ -96,7 +96,6 @@ export function usePhoneSignIn(onOutcome: (o: PhoneSignInOutcome) => void) {
     try {
       const result = await verifyOtp(challengeId, code, { startSession: true });
       if (result.nextStep === "signed_in") {
-        rememberPinTicket(result.setupTicket);
         const profile: any = await fetchCurrentUser();
         let displayName = profile?.name || `${profile?.firstName || ""} ${profile?.lastName || ""}`.trim();
         // Save the name typed on the booking page instead of a separate name screen.
@@ -107,6 +106,8 @@ export function usePhoneSignIn(onOutcome: (o: PhoneSignInOutcome) => void) {
         }
         if (profile?.id) sessionTracker.linkUser(profile.id);
         login({ id: profile?.id, name: displayName || "User", email: profile?.email || "", phone: profile?.phone || "", role: profile?.role || "User" } as any);
+        // After login() (which clears any older offer): keep this one for this user only.
+        rememberPinTicket(result.addPinTicket, profile?.id);
         outcomeRef.current({ kind: "signed_in" });
         return;
       }

@@ -126,7 +126,7 @@ export default function BookingDetailPage() {
   const [cancelError, setCancelError] = useState<string | null>(null);
   // T3: PIN offered AFTER the request is sent (signed in with a code on the booking page).
   const [pinTicket, setPinTicket] = useState<string | null>(null);
-  useEffect(() => { setPinTicket(recallPinTicket()); }, []);
+  useEffect(() => { setPinTicket(user?.id ? recallPinTicket(user.id) : null); }, [user?.id]);
   const [replaceDrawer, setReplaceDrawer] = useState<{ item: BookingItemData | null; vendors: Vendor[]; loading: boolean }>({ item: null, vendors: [], loading: false });
 
   // Server-side payment view (GET /payments/status) — the only source for what
@@ -589,7 +589,7 @@ export default function BookingDetailPage() {
 
         {pinTicket && (
           <Link
-            href={`/auth/pin?mode=signup&later=1&ticket=${encodeURIComponent(pinTicket)}&redirectTo=${encodeURIComponent(`/bookings/${id}`)}`}
+            href={`/auth/pin?mode=add&redirectTo=${encodeURIComponent(`/bookings/${id}`)}`}
             data-testid="offer-pin"
             className="mb-6 block p-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 text-sm"
           >
