@@ -238,7 +238,7 @@ export default function ServiceDetailsPage() {
                   {priceUnit}
                 </span>
               </p>
-              {baseFee != null && (
+              {baseFee != null && !requestOnly && (
                 <p className="mt-1 text-xs text-slate-500" data-testid="service-fee">
                   + reservation fee from {formatINRWithSymbol(baseFee)}, paid online when you book. The price above is paid to the host.
                 </p>
