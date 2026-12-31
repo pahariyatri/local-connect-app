@@ -19,9 +19,9 @@ test('PIN ticket: kept until it expires, then gone', (t) => {
   Date.now = () => now;
   rememberPinTicket('ticket-abc', 'u1');
   assert.equal(recallPinTicket('u1'), 'ticket-abc');
-  now += 22 * 60 * 60 * 1000;
+  now += 28 * 60 * 1000;
   assert.equal(recallPinTicket('u1'), 'ticket-abc');
-  now += 2 * 60 * 60 * 1000; // past 23 h (server TTL is 24 h)
+  now += 2 * 60 * 1000; // past 29 min (R4-PIN: server TTL is 30 min)
   assert.equal(recallPinTicket('u1'), null);
   assert.equal(store.has('py_pin_ticket'), false);
 });
@@ -55,4 +55,22 @@ test('typed name: trimmed, capped, blank ignored', () => {
   assert.equal(recallAuthName(), 'Asha Rana');
   rememberAuthName('x'.repeat(150));
   assert.equal(recallAuthName().length, 100);
+});
+
+test('R4-PIN: offer shows for a signed-in traveller without a PIN (even after the ticket expired); "Not now" hides it 30 days', async () => {
+  const { shouldOfferPin, dismissPinOffer, maskedPhone } = await import('../../lib/authPhone.ts');
+  store.clear();
+  const u = { id: 'u1', role: 'User', hasPin: false };
+  assert.equal(shouldOfferPin(u, 0), true);
+  assert.equal(shouldOfferPin({ ...u, hasPin: true }, 0), false);
+  assert.equal(shouldOfferPin({ ...u, hasPin: undefined }, 0), false);
+  assert.equal(shouldOfferPin({ ...u, role: 'Vendor' }, 0), false);
+  assert.equal(shouldOfferPin(null, 0), false);
+  dismissPinOffer('u1', 0);
+  assert.equal(shouldOfferPin(u, 1000), false);
+  assert.equal(shouldOfferPin({ ...u, id: 'u2' }, 1000), true); // another account on this device
+  assert.equal(shouldOfferPin(u, 31 * 24 * 3600 * 1000), true);
+  assert.equal(maskedPhone('+919999900857'), '+91 ******0857');
+  assert.equal(maskedPhone('9999900857'), '+91 ******0857');
+  assert.equal(maskedPhone(''), 'your phone');
 });

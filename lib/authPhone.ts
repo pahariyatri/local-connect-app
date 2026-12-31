@@ -54,8 +54,8 @@ export function recallAuthName(): string {
  * leftover copy is useless to anyone else. Never put in a URL.
  */
 const PIN_TICKET_KEY = 'py_pin_ticket';
-/** R2-T3: a little under the server's 24 h. localStorage so a new tab (or a later visit) still offers it. */
-const PIN_TICKET_MS = 23 * 60 * 60 * 1000;
+/** R4-PIN: a little under the server's 30 min. localStorage so a new tab still offers it. */
+const PIN_TICKET_MS = 29 * 60 * 1000;
 
 function store(): Storage | null {
   try {
@@ -95,4 +95,40 @@ export function forgetPinTicket(): void {
   } catch {
     /* ignore */
   }
+}
+
+/**
+ * R4-PIN: the optional "Set a PIN" offer is shown to a signed-in traveller
+ * without a PIN (also after the 30-min ticket has gone: then "Set a PIN"
+ * first asks for a fresh SMS code). "Not now" hides it for 30 days.
+ */
+const PIN_OFFER_DISMISS_KEY = 'py_pin_offer_dismissed';
+const PIN_OFFER_DISMISS_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function shouldOfferPin(user: { id?: string; role?: string; hasPin?: boolean } | null | undefined, now = Date.now()): boolean {
+  if (!user?.id || user.hasPin !== false || String(user.role ?? '').toLowerCase() !== 'user') return false;
+  try {
+    const raw = store()?.getItem(PIN_OFFER_DISMISS_KEY);
+    const v = raw ? JSON.parse(raw) : null;
+    if (v && v.userId === user.id && Number(v.until) > now) return false;
+  } catch {
+    /* ignore */
+  }
+  return true;
+}
+
+export function dismissPinOffer(userId: string | null | undefined, now = Date.now()): void {
+  if (!userId) return;
+  try {
+    store()?.setItem(PIN_OFFER_DISMISS_KEY, JSON.stringify({ userId, until: now + PIN_OFFER_DISMISS_MS }));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** "+91 ******0857" — never the full number on screen. */
+export function maskedPhone(phone: string | null | undefined): string {
+  const d = String(phone ?? "").replace(/\D/g, "");
+  if (d.length < 4) return "your phone";
+  return `+${d.length > 10 ? d.slice(0, d.length - 10) : "91"} ******${d.slice(-4)}`;
 }
