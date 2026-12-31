@@ -11,30 +11,7 @@ export type VendorStage = "needs_response" | "awaiting_payment" | "confirmed" | 
 
 export const VENDOR_STAGES: VendorStage[] = ["needs_response", "awaiting_payment", "confirmed", "completed", "cancelled"];
 
-export const VENDOR_STAGE_LABEL: Record<VendorStage, string> = {
-  needs_response: "Needs your answer",
-  awaiting_payment: "Awaiting traveler payment",
-  confirmed: "Confirmed",
-  completed: "Completed",
-  cancelled: "Cancelled / declined",
-};
-
-/** Short label for filter chips. */
-export const VENDOR_STAGE_CHIP: Record<VendorStage, string> = {
-  needs_response: "Needs answer",
-  awaiting_payment: "Awaiting payment",
-  confirmed: "Confirmed",
-  completed: "Completed",
-  cancelled: "Cancelled",
-};
-
-export const VENDOR_STAGE_BADGE: Record<VendorStage, string> = {
-  needs_response: "bg-amber-100 text-amber-800",
-  awaiting_payment: "bg-sky-100 text-sky-800",
-  confirmed: "bg-emerald-600 text-white",
-  completed: "bg-slate-100 text-slate-600",
-  cancelled: "bg-red-50 text-red-700",
-};
+// Labels and colours: HOST_STATUS_LABEL / HOST_STATUS_BADGE below (round 2, NEW-6).
 
 /** Fallback for any payload that predates `vendorStage` (old cache / old API). */
 export function stageOf(booking: { vendorStage?: string; status?: string } | null | undefined): VendorStage {
@@ -52,14 +29,6 @@ export function stageOf(booking: { vendorStage?: string; status?: string } | nul
     default: return "awaiting_payment";
   }
 }
-
-export const ITEM_STATUS_LABEL: Record<string, string> = {
-  PENDING: "Awaiting your answer",
-  ACCEPTED: "Accepted",
-  REJECTED: "Declined",
-  REPLACED: "Replaced by traveler",
-  REMOVED: "Removed by traveler",
-};
 
 export const formatInr = (n: number | string | null | undefined) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -122,3 +91,105 @@ export function guestsArrivingOn<T extends { travelDate?: string | null; vendorS
     return d === isoDate && (st === "confirmed" || st === "awaiting_payment" || st === "completed");
   });
 }
+
+/**
+ * The one host-side status (round 2, NEW-6). Today, the Bookings cards, the
+ * Bookings tabs, the calendar and the booking detail all use this, so a
+ * request never reads "Awaiting payment" on a card and "Needs your answer"
+ * on its detail. It refines the API's vendorStage with the raw booking
+ * status, so an expired booking says "Expired", not "Cancelled".
+ *
+ * Wording follows lib/status-labels.ts (admin/traveller), said to the host:
+ * "Host accepted, fee due" there is "Accepted, fee due" here.
+ */
+export type HostStatus = "needs_answer" | "fee_due" | "confirmed" | "completed" | "expired" | "declined" | "cancelled";
+
+export const HOST_STATUSES: HostStatus[] = ["needs_answer", "fee_due", "confirmed", "completed", "expired", "declined", "cancelled"];
+
+export const HOST_STATUS_LABEL: Record<HostStatus, string> = {
+  needs_answer: "Needs your answer",
+  fee_due: "Accepted, fee due",
+  confirmed: "Confirmed",
+  completed: "Completed",
+  expired: "Expired",
+  declined: "Declined",
+  cancelled: "Cancelled",
+};
+
+export const HOST_STATUS_BADGE: Record<HostStatus, string> = {
+  needs_answer: "bg-amber-100 text-amber-800",
+  fee_due: "bg-sky-100 text-sky-800",
+  confirmed: "bg-emerald-600 text-white",
+  completed: "bg-slate-100 text-slate-600",
+  expired: "bg-slate-100 text-slate-600",
+  declined: "bg-red-50 text-red-700",
+  cancelled: "bg-red-50 text-red-700",
+};
+
+const EXPIRED_STATUSES = ["EXPIRED", "ABANDONED"];
+
+type HostBookingLike = {
+  vendorStage?: string;
+  status?: string;
+  vendorItems?: Array<{ status?: string }> | null;
+};
+
+/** Status of one booking for this host (from GET /booking/vendor/:id or the vendor detail). */
+export function hostStatus(b: HostBookingLike | null | undefined): HostStatus {
+  const stage = stageOf(b);
+  if (stage === "needs_response") return "needs_answer";
+  if (stage === "awaiting_payment") return "fee_due";
+  if (stage === "confirmed") return "confirmed";
+  if (stage === "completed") return "completed";
+  const status = String(b?.status ?? "");
+  if (EXPIRED_STATUSES.includes(status)) return "expired";
+  if (status === "VENDOR_REJECTED") return "declined";
+  const items = b?.vendorItems ?? [];
+  if (items.length > 0 && items.every((i) => i.status === "REJECTED")) return "declined";
+  return "cancelled";
+}
+
+/**
+ * Status of one line item from GET /booking/vendor/:id/items (the request
+ * cards on Today and Bookings), which carries the item and its booking but
+ * no vendorStage.
+ */
+export function hostItemStatus(item: { status?: string; completedAt?: string | null; booking?: { status?: string } | null } | null | undefined): HostStatus {
+  const bookingStatus = item?.booking?.status;
+  const itemStatus = item?.status;
+  const live = itemStatus === "PENDING" || itemStatus === "ACCEPTED";
+  // vendorStage for a one-item booking is exactly what the API would send.
+  const vendorStage = CLOSED.includes(String(bookingStatus ?? ""))
+    ? "cancelled"
+    : !live ? "cancelled"
+    : itemStatus === "PENDING" ? "needs_response"
+    : bookingStatus === "COMPLETED" || item?.completedAt ? "completed"
+    : PAID_STATUSES.includes(String(bookingStatus ?? "")) ? "confirmed"
+    : "awaiting_payment";
+  return hostStatus({ vendorStage, status: bookingStatus, vendorItems: itemStatus ? [{ status: itemStatus }] : [] });
+}
+
+const CLOSED = ["CANCELLED", "REFUNDED", "ABANDONED", "EXPIRED", "VENDOR_REJECTED"];
+
+/** Bookings tabs (after "Requests" and "All"): one tab per open state, one for everything closed. */
+export type HostTab = "fee_due" | "confirmed" | "completed" | "closed";
+export const HOST_TABS: HostTab[] = ["fee_due", "confirmed", "completed", "closed"];
+export const HOST_TAB_LABEL: Record<HostTab, string> = {
+  fee_due: "Accepted, fee due",
+  confirmed: "Confirmed",
+  completed: "Completed",
+  closed: "Expired / cancelled",
+};
+
+/** Which tab a booking sits in. "Needs your answer" bookings are in the Requests tab (null here). */
+export function hostTabOf(s: HostStatus): HostTab | null {
+  if (s === "needs_answer") return null;
+  if (s === "fee_due" || s === "confirmed" || s === "completed") return s;
+  return "closed";
+}
+
+/** Whether the reservation fee is paid, shown next to a request that still needs an answer. */
+export function feePaid(bookingStatus: string | null | undefined): boolean {
+  return PAID_STATUSES.includes(String(bookingStatus ?? ""));
+}
+

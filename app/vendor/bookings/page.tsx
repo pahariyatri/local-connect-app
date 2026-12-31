@@ -10,13 +10,13 @@ import Loading from "@/app/components/atoms/Loading";
 import { getVendorBookings, getVendorItems, respondToBookingItem, updateBookingItemFulfilment } from "@/services/bookingService";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import AnsweredNote from "../components/AnsweredNote";
-import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, VendorStage, acceptedMessage, bookingAmountLabel, countActiveBookings, securedEarnings, stageOf } from "@/utils/vendorStage";
+import { HOST_STATUS_BADGE, HOST_STATUS_LABEL, HOST_TABS, HOST_TAB_LABEL, HostTab, acceptedMessage, bookingAmountLabel, countActiveBookings, hostStatus, hostTabOf, securedEarnings } from "@/utils/vendorStage";
 import PendingRequestCard from "../components/PendingRequestCard";
 import { toApiUiError } from "@/utils/apiErrors";
 import { guestCountLabel } from "@/utils/price";
-import { formatDate } from "@/utils/date";
+import { formatDate, formatDateRange } from "@/utils/date";
 
-type FilterKey = "requests" | "all" | Exclude<VendorStage, "needs_response">;
+type FilterKey = "requests" | "all" | HostTab;
 type ViewMode = "list" | "calendar";
 
 const MONTH_NAMES = [
@@ -24,10 +24,11 @@ const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December"
 ];
 
-// Bookings are bucketed by the backend's vendor-facing stage (utils/vendorStage),
-// not the raw BookingStatus: payment-first bookings turn CONFIRMED before the
-// vendor answers, which used to leave "Pending" empty while requests waited.
-const LIST_FILTERS: Array<"all" | Exclude<VendorStage, "needs_response">> = ["all", "awaiting_payment", "confirmed", "completed", "cancelled"];
+// Bookings are bucketed by the one host-side status (utils/vendorStage
+// hostStatus, round 2 NEW-6), built on the backend's vendorStage, not the raw
+// BookingStatus: payment-first bookings turn CONFIRMED before the vendor
+// answers. Requests that need an answer live in the "Requests" tab.
+const LIST_FILTERS: Array<"all" | HostTab> = ["all", ...HOST_TABS];
 
 function PackageIcon({ className = "" }: { className?: string }) {
   return (
@@ -167,10 +168,10 @@ function ManageBookingsPageContent() {
   const res = dict.page.vendor_onboarding.guest_assists;
   const bookingRes = dict.page.vendor_dashboard.bookings;
 
-  const filterCounts: Record<FilterKey, number> = { requests: pendingItems.length, all: bookings.length, awaiting_payment: 0, confirmed: 0, completed: 0, cancelled: 0 };
-  bookings.forEach((b) => { const st = stageOf(b); if (st !== "needs_response") filterCounts[st]++; });
+  const filterCounts: Record<FilterKey, number> = { requests: pendingItems.length, all: bookings.length, fee_due: 0, confirmed: 0, completed: 0, closed: 0 };
+  bookings.forEach((b) => { const tab = hostTabOf(hostStatus(b)); if (tab) filterCounts[tab]++; });
 
-  const filtered = filter === "all" ? bookings : bookings.filter((b) => stageOf(b) === filter);
+  const filtered = filter === "all" ? bookings : bookings.filter((b) => hostTabOf(hostStatus(b)) === filter);
   // Only money the vendor has actually secured: confirmed (fee paid + accepted) or delivered.
   const totalRevenue = securedEarnings(bookings);
   // "Active" = still needs the host or is confirmed; never cancelled/expired/declined (H7).
@@ -270,7 +271,7 @@ function ManageBookingsPageContent() {
                   filter === key ? "bg-slate-900 text-white" : "bg-white text-slate-500 border border-slate-100 hover:bg-slate-50"
                 }`}
               >
-                {key === "all" ? bookingRes.filters.all : VENDOR_STAGE_CHIP[key]} <span className="ml-1 opacity-60">({filterCounts[key]})</span>
+                {key === "all" ? bookingRes.filters.all : HOST_TAB_LABEL[key]} <span className="ml-1 opacity-60">({filterCounts[key]})</span>
               </button>
             ))}
           </div>
@@ -376,7 +377,7 @@ function ManageBookingsPageContent() {
           {filter !== "requests" && state === "ready" && (
             <div className="space-y-6">
               {filtered.map((booking, idx) => {
-                const stage = stageOf(booking);
+                const status = hostStatus(booking);
                 const customerName = [booking.user?.firstName, booking.user?.lastName].filter(Boolean).join(" ") || "Guest";
                 return (
                   <div
@@ -394,8 +395,8 @@ function ManageBookingsPageContent() {
                           <h3 className="text-base font-bold text-slate-900 leading-tight truncate">{booking.directService?.name || booking.package?.name || "Trip request"}</h3>
                         </div>
                       </div>
-                      <span className={`px-3 py-1 rounded-full text-[10px] font-semibold shrink-0 ${VENDOR_STAGE_BADGE[stage]}`}>
-                        {VENDOR_STAGE_CHIP[stage]}
+                      <span data-testid="vendor-booking-status" className={`px-3 py-1 rounded-full text-[10px] font-semibold shrink-0 ${HOST_STATUS_BADGE[status]}`}>
+                        {HOST_STATUS_LABEL[status]}
                       </span>
                     </div>
 
@@ -409,12 +410,12 @@ function ManageBookingsPageContent() {
                         <p className="text-sm font-semibold text-slate-900">{booking.guestCount} guest{booking.guestCount === 1 ? "" : "s"}</p>
                       </div>
                       <div>
-                        <p className="text-xs font-medium text-slate-400 mb-0.5">{res.card.date}</p>
-                        <p className="text-sm font-semibold text-slate-900">{formatDate(booking.travelDate)}</p>
+                        <p className="text-xs font-medium text-slate-400 mb-0.5">Dates</p>
+                        <p className="text-sm font-semibold text-slate-900" data-testid="vendor-booking-dates">{formatDateRange(booking.travelDate, booking.endDate)}</p>
                       </div>
                       <div className="text-right">
                         <p className="text-xs font-medium text-slate-400 mb-0.5">{res.card.earnings}</p>
-                        <p className={`text-base font-bold ${stage === "cancelled" ? "text-slate-500" : "text-emerald-600"}`}>{bookingAmountLabel(booking)}</p>
+                        <p className={`text-base font-bold ${hostTabOf(status) === "closed" ? "text-slate-500" : "text-emerald-600"}`}>{bookingAmountLabel(booking)}</p>
                       </div>
                     </div>
 
@@ -435,7 +436,7 @@ function ManageBookingsPageContent() {
                     {bookingRes.not_found}
                   </Typography>
                   <p className="text-slate-400 text-sm font-medium">
-                    {filter === "all" ? bookingRes.empty_state : bookingRes.empty_filter.replace("{filter}", VENDOR_STAGE_CHIP[filter])}
+                    {filter === "all" ? bookingRes.empty_state : `Nothing under “${HOST_TAB_LABEL[filter]}” right now.`}
                   </p>
                 </div>
               )}
@@ -523,13 +524,13 @@ function ManageBookingsPageContent() {
             {selectedDayBookings.length > 0 ? (
               <div className="space-y-4 pt-2">
                 {selectedDayBookings.map((booking) => {
-                  const stage = stageOf(booking);
+                  const status = hostStatus(booking);
                   const guestName = [booking.user?.firstName, booking.user?.lastName].filter(Boolean).join(" ") || "Guest";
                   return (
                     <Link href={`/vendor/bookings/${booking.id}`} key={booking.id} className="p-5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between hover:border-emerald-200">
                       <div>
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${VENDOR_STAGE_BADGE[stage]}`}>
-                          {VENDOR_STAGE_CHIP[stage]}
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${HOST_STATUS_BADGE[status]}`}>
+                          {HOST_STATUS_LABEL[status]}
                         </span>
                         <h4 className="font-black text-slate-900 text-sm mt-1">{booking.directService?.name || booking.package?.name || `Booking #${booking.id}`}</h4>
                         <p className="text-xs text-slate-400 font-medium">
@@ -537,7 +538,7 @@ function ManageBookingsPageContent() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className={`text-sm font-black ${stage === "cancelled" ? "text-slate-500" : "text-emerald-600"}`}>{bookingAmountLabel(booking)}</p>
+                        <p className={`text-sm font-black ${hostTabOf(status) === "closed" ? "text-slate-500" : "text-emerald-600"}`}>{bookingAmountLabel(booking)}</p>
                       </div>
                     </Link>
                   );

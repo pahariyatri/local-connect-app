@@ -7,7 +7,7 @@ import Loading from "@/app/components/atoms/Loading";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { getVendorBookingDetail, respondToBookingItem, updateBookingItemFulfilment } from "@/services/bookingService";
 import { toApiUiError } from "@/utils/apiErrors";
-import { ITEM_STATUS_LABEL, VENDOR_STAGE_BADGE, VENDOR_STAGE_LABEL, acceptedMessage, bookingAmountLabel, formatInr, phoneHiddenReason, stageOf } from "@/utils/vendorStage";
+import { HOST_STATUS_BADGE, HOST_STATUS_LABEL, acceptedMessage, bookingAmountLabel, formatInr, hostItemStatus, hostStatus, phoneHiddenReason, stageOf } from "@/utils/vendorStage";
 import { formatDate } from "@/utils/date";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
@@ -115,6 +115,8 @@ export default function VendorBookingDetailPage() {
   }
 
   const stage = stageOf(booking);
+  // The same host-side status as Today and the Bookings cards (NEW-6).
+  const status = hostStatus({ ...booking, vendorItems: booking.items });
   const traveler = booking.traveler || {};
   const travelerName = [traveler.firstName, traveler.lastName].filter(Boolean).join(" ") || "Guest";
   const paid = ["CONFIRMED", "TRAVEL_IN_PROGRESS", "COMPLETED"].includes(booking.status);
@@ -129,8 +131,8 @@ export default function VendorBookingDetailPage() {
             at 390px (UX audit M3). */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p className="text-xs font-semibold text-emerald-700">Booking #{booking.id}</p>
-          <span className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold ${VENDOR_STAGE_BADGE[stage]}`} data-testid="vendor-stage">
-            {VENDOR_STAGE_LABEL[stage]}
+          <span className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold ${HOST_STATUS_BADGE[status]}`} data-testid="vendor-stage">
+            {HOST_STATUS_LABEL[status]}
           </span>
         </div>
         <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1 [overflow-wrap:anywhere]">
@@ -169,11 +171,12 @@ export default function VendorBookingDetailPage() {
           const busy = busyItem === item.id;
           const draft = pickupDrafts[item.id] ?? item.pickupDetails ?? "";
           const canDeliver = item.status === "ACCEPTED" && paid && !item.completedAt;
+          const itemStatus = hostItemStatus({ status: item.status, completedAt: item.completedAt, booking: { status: booking.status } });
           return (
             <article key={item.id} className="bg-white rounded-3xl border border-slate-100 shadow-sm p-5" data-testid="vendor-booking-item">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <p className="text-xs font-semibold text-slate-500">Day {item.day} · {item.category}{item.service?.city ? ` · ${item.service.city}` : ""}</p>
-                <span className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">{ITEM_STATUS_LABEL[item.status] || item.status}</span>
+                <span className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold ${HOST_STATUS_BADGE[itemStatus]}`} data-testid="vendor-item-status">{HOST_STATUS_LABEL[itemStatus]}</span>
               </div>
               <h3 className="mt-1 text-base font-bold text-slate-900 [overflow-wrap:anywhere]">{item.service?.name || "Service"}</h3>
               <dl className="mt-3">
