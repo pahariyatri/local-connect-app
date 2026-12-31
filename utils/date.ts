@@ -124,3 +124,35 @@ export function formatDayMonthTime(value: DateInput, fallback = ""): string {
   const p = dateParts(value);
   return p ? `${p.d} ${MONTHS_SHORT[p.m]}, ${clock(p)}` : fallback;
 }
+
+/**
+ * A stay or trip from check-in to check-out (round 2, NEW-6):
+ *   ("2027-02-03", "2027-02-05") → "3–5 Feb 2027"
+ *   ("2027-01-31", "2027-02-02") → "31 Jan – 2 Feb 2027"
+ *   ("2026-12-31", "2027-01-02") → "31 Dec 2026 – 2 Jan 2027"
+ * No end, an unreadable end, or the same day gives the single date.
+ */
+export function formatDateRange(start: DateInput, end: DateInput, fallback = "—"): string {
+  const a = dateParts(start);
+  if (!a) return fallback;
+  const b = dateParts(end);
+  if (!b || (a.y === b.y && a.m === b.m && a.d === b.d)) return formatDate(start, fallback);
+  if (a.y === b.y && a.m === b.m) return `${a.d}–${b.d} ${MONTHS_SHORT[b.m]} ${b.y}`;
+  if (a.y === b.y) return `${a.d} ${MONTHS_SHORT[a.m]} – ${b.d} ${MONTHS_SHORT[b.m]} ${b.y}`;
+  return `${formatDate(start)} – ${formatDate(end)}`;
+}
+
+/** "2026-12-31" for a calendar cell (month is 0-based, as in Date). */
+export function isoDateOf(year: number, month: number, day: number): string {
+  return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/**
+ * The day of the month `value` falls on, if it is in `year`/`month` (0-based),
+ * else null. Uses the same calendar-date rules as formatDate, so a booking on
+ * "2026-12-31" sits on the 31st on every device.
+ */
+export function dayInMonth(value: DateInput, year: number, month: number): number | null {
+  const p = dateParts(value);
+  return p && p.y === year && p.m === month ? p.d : null;
+}

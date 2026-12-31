@@ -64,3 +64,13 @@ test('H2: empty or bad input gives the fallback, never "Invalid Date" or today',
   assert.equal(formatDayMonth(null), '');
   assert.equal(formatDateTime(undefined), '—');
 });
+
+test('R2-H2: host calendar day panel and day cells use calendar dates', async () => {
+  const { isoDateOf, dayInMonth } = await import('../../utils/date.ts');
+  assert.equal(formatDate(isoDateOf(2026, 11, 31)), '31 Dec 2026');
+  assert.equal(isoDateOf(2027, 0, 5), '2027-01-05');
+  assert.equal(dayInMonth('2026-12-31', 2026, 11), 31);
+  assert.equal(dayInMonth('2026-12-31T00:00:00.000Z', 2026, 11), 31);
+  assert.equal(dayInMonth('2026-12-31', 2027, 0), null);
+  assert.equal(dayInMonth(null, 2026, 11), null);
+});

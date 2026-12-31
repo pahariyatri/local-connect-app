@@ -67,6 +67,20 @@ test('A1: agent home counts come from real rows', async () => {
     { status: 'Pending', direction: 'received' }, { status: 'Pending', direction: 'sent' }, { status: 'Terminated', direction: 'sent' },
   ];
   const r = [{ myAnswer: { canServe: true } }, { myAnswer: { canServe: false } }, { myAnswer: null }, {}];
-  assert.deepEqual(agentHomeCounts(p, r), { partners: 2, waiting: 1, replies: 1 });
-  assert.deepEqual(agentHomeCounts([], []), { partners: 0, waiting: 0, replies: 0 });
+  assert.deepEqual(agentHomeCounts(p, r), { partners: 2, invites: 1, waiting: 2, replies: 1 });
+  assert.deepEqual(agentHomeCounts([], []), { partners: 0, invites: 0, waiting: 0, replies: 0 });
+});
+
+test('R2-NEW-5: "Waiting for you" = open requests near you this agent has not answered (matches the list)', async () => {
+  const { agentHomeCounts } = await import('../../utils/vendorHome.ts');
+  // Staging: REQ-0009 and REQ-0001..0004 still show "I can serve this", no partner invites.
+  const rows = ['0009', '0001', '0002', '0003', '0004'].map((n) => ({ id: n, myAnswer: null }));
+  assert.equal(agentHomeCounts([], rows).waiting, 5);
+  // Answering one (yes or no) takes it out of "waiting".
+  rows[0].myAnswer = { canServe: true };
+  rows[1].myAnswer = { canServe: false };
+  const c = agentHomeCounts([], rows);
+  assert.equal(c.waiting, 3);
+  assert.equal(c.replies, 1);
+  assert.equal(c.waiting, rows.filter((r) => !r.myAnswer).length);
 });

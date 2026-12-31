@@ -13,7 +13,8 @@ import MediaManager, { type MediaItem } from "../../../../components/molecules/M
 import { toApiUiError } from "@/utils/apiErrors";
 import { capacityFieldFor } from "@/lib/vendorServiceDefaults";
 import Loading from "@/app/components/atoms/Loading";
-import { SERVICE_STATUS_BADGE, SERVICE_STATUS_LABEL, serviceStatus } from "@/utils/serviceStatus";
+import { SERVICE_STATUS_BADGE, SERVICE_STATUS_LABEL, availabilitySavedMessage, saveAvailability, serviceStatus } from "@/utils/serviceStatus";
+import { useNotification } from "@/contexts/NotificationContext";
 
 type SectionId = "details" | "location" | "pricing" | "photos" | "description";
 type Category = { id: number; name: string };
@@ -64,6 +65,9 @@ export default function EditServicePage() {
   const [weekdayPrice, setWeekdayPrice] = useState("");
   const [weekendPrice, setWeekendPrice] = useState("");
   const [isAvailable, setIsAvailable] = useState(true);
+  // The Bookings switch saves on its own, at once (round 2, NEW-1).
+  const [availabilitySaving, setAvailabilitySaving] = useState(false);
+  const { showNotification } = useNotification();
   const [street, setStreet] = useState("");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
@@ -153,6 +157,18 @@ export default function EditServicePage() {
   const doneCount = SECTIONS.filter((x) => sectionDone[x.id]).length;
   const goTo = (id: SectionId) => document.getElementById(`section-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
+  const toggleAvailability = async () => {
+    if (!service || availabilitySaving) return;
+    const next = !isAvailable;
+    setAvailabilitySaving(true);
+    setIsAvailable(next);
+    const out = await saveAvailability(isAvailable, next, (v) => updateService(service.id, { isAvailable: v }));
+    setIsAvailable(out.isAvailable);
+    setAvailabilitySaving(false);
+    if (out.ok) showNotification(availabilitySavedMessage((service as any)?.reviewStatus, out.isAvailable), "success");
+    else showNotification(toApiUiError(out.error, "Could not change bookings. Please try again.").message, "error");
+  };
+
   const isDraft = ["DRAFT", "REJECTED"].includes((service as any)?.reviewStatus ?? "");
   // submit=true: save, then send this DRAFT/REJECTED service to the admin approval queue.
   const handleSave = async (submit = false) => {
@@ -222,13 +238,16 @@ export default function EditServicePage() {
               type="button"
               role="switch"
               aria-checked={isAvailable}
-              onClick={() => setIsAvailable((v) => !v)}
-              className={`inline-flex min-h-[36px] items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-full border transition-colors ${
+              aria-busy={availabilitySaving}
+              disabled={availabilitySaving}
+              data-testid="edit-availability-switch"
+              onClick={toggleAvailability}
+              className={`inline-flex min-h-[44px] items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-full border transition-colors disabled:opacity-60 ${
                 isAvailable ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-slate-100 border-slate-300 text-slate-700"
               }`}
             >
               <span className={`h-2 w-2 rounded-full ${isAvailable ? "bg-emerald-500" : "bg-slate-400"}`} aria-hidden="true" />
-              {isAvailable ? "Bookings on · tap to pause" : "Bookings paused · tap to turn on"}
+              {availabilitySaving ? "Saving…" : isAvailable ? "Bookings on · tap to pause" : "Bookings paused · tap to turn on"}
             </button>
           </div>
         </div>

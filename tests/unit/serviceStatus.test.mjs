@@ -37,3 +37,22 @@ test('H4: the hint says what to do next', () => {
   assert.match(serviceStatusHint({ reviewStatus: 'DRAFT' }), /send it for review/);
   assert.match(serviceStatusHint({ reviewStatus: 'APPROVED', isAvailable: false }), /Turn on bookings/);
 });
+
+test('R2-NEW-1: the Bookings switch saves at once; a failed save puts the switch back', async () => {
+  const { saveAvailability, availabilitySavedMessage } = await import('../../utils/serviceStatus.ts');
+  const calls = [];
+  const ok = await saveAvailability(false, true, async (v) => { calls.push(v); });
+  assert.deepEqual(calls, [true]);
+  assert.deepEqual(ok, { ok: true, isAvailable: true });
+
+  const failed = await saveAvailability(false, true, async () => { throw new Error('network'); });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.isAvailable, false); // still paused: the screen must not say Live
+
+  const noop = await saveAvailability(true, true, async () => { throw new Error('must not be called'); });
+  assert.equal(noop.ok, true);
+
+  assert.equal(availabilitySavedMessage('APPROVED', true), 'Bookings on. Travellers can book this service again.');
+  assert.equal(availabilitySavedMessage('PENDING_REVIEW', true), 'Bookings on. Travellers can book it once we approve this service.');
+  assert.match(availabilitySavedMessage('APPROVED', false), /^Bookings paused/);
+});

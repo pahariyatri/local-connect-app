@@ -13,7 +13,7 @@ import { getMyAvailability, setDayAvailability, setServiceInventory, type Servic
 import { addDaysToDateString, todayInIST } from "@/lib/travelDate";
 import PendingRequestCard from "../components/PendingRequestCard";
 import AnsweredNote from "../components/AnsweredNote";
-import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, acceptedMessage, guestsArrivingOn, stageOf } from "@/utils/vendorStage";
+import { HOST_STATUS_BADGE, HOST_STATUS_LABEL, acceptedMessage, guestsArrivingOn, hostStatus } from "@/utils/vendorStage";
 import { useRouter } from "next/navigation";
 import { useVendorKind } from "@/hooks/useVendorKind";
 import { vendorHome } from "@/utils/vendorHome";
@@ -211,7 +211,7 @@ export default function VendorTodayPage() {
           <p className="p-4 rounded-2xl bg-white border border-dashed border-slate-200 text-sm text-slate-600">No guests arriving today.</p>
         )}
         {guestsState === "ready" && guests.map((b) => {
-          const stage = stageOf(b);
+          const status = hostStatus(b);
           const name = [b.user?.firstName, b.user?.lastName].filter(Boolean).join(" ") || "Guest";
           return (
             <Link key={b.id} href={`/vendor/bookings/${b.id}`} data-testid="today-guest"
@@ -220,7 +220,7 @@ export default function VendorTodayPage() {
                 <p className="text-sm font-semibold text-slate-900 truncate">{name}</p>
                 <p className="text-xs text-slate-500 truncate">#{b.id} · {b.directService?.name || b.package?.name || "Booking"} · {b.guestCount} guest{b.guestCount === 1 ? "" : "s"}</p>
               </div>
-              <span className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold ${VENDOR_STAGE_BADGE[stage]}`}>{VENDOR_STAGE_CHIP[stage]}</span>
+              <span data-testid="today-guest-status" className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold ${HOST_STATUS_BADGE[status]}`}>{HOST_STATUS_LABEL[status]}</span>
             </Link>
           );
         })}

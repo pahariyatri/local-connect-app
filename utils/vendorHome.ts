@@ -90,17 +90,22 @@ export function activeVendorTab(pathname: string, search = ""): VendorTab | null
 }
 
 /**
- * The three numbers on a travel agent's home (A1): active partners, partner
- * requests waiting for their answer, and requests they replied "I can serve
- * this" to. Counts of real rows only.
+ * The three numbers on a travel agent's home (A1, round 2 NEW-5): active
+ * partners, requests near you that you have not answered yet ("Waiting for
+ * you" — exactly the cards still showing "I can serve this"), and requests
+ * you replied "I can serve this" to. Partner invitations waiting for your
+ * answer are counted separately (`invites`), shown under Partners. Counts of
+ * real rows only; `requests` is the open list GET /service-requests/vendor/open
+ * returns, so a closed request is never counted.
  */
 export function agentHomeCounts(
   partnerships: Array<{ status?: string; direction?: string }>,
   requests: Array<{ myAnswer?: { canServe?: boolean } | null }>,
-): { partners: number; waiting: number; replies: number } {
+): { partners: number; invites: number; waiting: number; replies: number } {
   return {
     partners: partnerships.filter((p) => p.status === "Active").length,
-    waiting: partnerships.filter((p) => p.status === "Pending" && p.direction === "received").length,
+    invites: partnerships.filter((p) => p.status === "Pending" && p.direction === "received").length,
+    waiting: requests.filter((r) => !r.myAnswer).length,
     replies: requests.filter((r) => r.myAnswer?.canServe === true).length,
   };
 }
