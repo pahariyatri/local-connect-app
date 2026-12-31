@@ -49,8 +49,8 @@
       "forgotPinPrefix": "Forgot your PIN?",
       "forgotPinLink": "Reset via OTP",
       "successWelcomeBack": "Welcome back! Redirecting...",
-      "noAccountPrefix": "No account yet?",
-      "noAccountLink": "Create one with OTP"
+      "noAccountPrefix": "New here, or no PIN yet?",
+      "noAccountLink": "Get a code by SMS"
     },
     "sessionExpired": {
       "title": "Session expired",

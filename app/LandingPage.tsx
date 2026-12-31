@@ -10,6 +10,7 @@ import english from "@/dictionaries/en.json";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
 import { getVendors } from "@/services/vendorService";
 import { getLocations, getServices } from "@/services/catalogService";
+import { supplyKind, supplyLabel, emptyCounts, totalCount, type SupplyCounts } from "@/utils/liveSupply";
 import { realPhoto } from "./components/atoms/CoverArt";
 import RecentlyViewed from "./components/organisms/RecentlyViewed";
 import PublicFooter from "./components/organisms/PublicFooter";
@@ -48,6 +49,8 @@ interface DestinationItem {
   image: string | null;
   /** Live verified listings in this place. */
   liveCount: number;
+  /** "2 verified stays · 6 rides" (T15). */
+  liveLabel?: string;
 }
 
 interface LocalProviderItem {
@@ -186,14 +189,17 @@ export default function LandingPage() {
         if (!cancelled && Array.isArray(response)) {
           // Live verified listings per town (public /service only returns
           // approved listings of verified partners).
-          const live = new Map<string, { count: number; image: string | null }>();
+          const live = new Map<string, { counts: SupplyCounts; image: string | null }>();
           for (const svc of Array.isArray(services) ? services : []) {
             const addr = Array.isArray(svc?.addresses) ? svc.addresses.find((x: any) => x?.isPrimary) ?? svc.addresses[0] : null;
             const city = String(addr?.city || "").trim().toLowerCase();
             if (!city) continue;
-            const cur = live.get(city) ?? { count: 0, image: null };
-            cur.count += 1;
-            cur.image = cur.image ?? realPhoto(svc.thumbnail || svc.images?.[0]);
+            const cur = live.get(city) ?? { counts: emptyCounts(), image: null };
+            // T15: count by kind — a taxi is not a "stay".
+            const kind = supplyKind(svc.pricingUnit);
+            cur.counts[kind] += 1;
+            const photo = realPhoto(svc.thumbnail || svc.images?.[0]);
+            if (photo && (!cur.image || (kind === "stay" && cur.counts.stay === 1))) cur.image = photo;
             live.set(city, cur);
           }
           const realDestinations: DestinationItem[] = response
@@ -201,7 +207,7 @@ export default function LandingPage() {
             .map((loc: any) => {
               const slug = String(loc.slug).toLowerCase();
               const hit = live.get(slug) ?? live.get(String(loc.name || "").toLowerCase());
-              return { name: loc.name, slug, image: hit?.image ?? null, liveCount: hit?.count ?? 0 };
+              return { name: loc.name, slug, image: hit?.image ?? null, liveCount: hit ? totalCount(hit.counts) : 0, liveLabel: hit ? supplyLabel(hit.counts) : "" };
             })
             .sort(
               (x: DestinationItem, y: DestinationItem) =>
@@ -368,7 +374,7 @@ export default function LandingPage() {
                     <span className={styles.destinationLabel}>
                       <small>
                         {d.liveCount > 0
-                          ? `${d.liveCount} verified ${d.liveCount === 1 ? "stay" : "stays"}`
+                          ? d.liveLabel
                           : copy.explore_the_area}
                       </small>
                       <strong>{d.name}</strong>

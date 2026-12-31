@@ -11,8 +11,11 @@ import { createDirectBooking } from "@/services/bookingService";
 import { getServiceQuote, ServiceQuote } from "@/services/catalogService";
 import { ApiClientError } from "@/lib/apiClient";
 import Link from "next/link";
-import { servicePriceUnit, guestCountLabel, capacityLabel, countNoun, requestHref, seatsUnknown } from "@/utils/price";
+import { servicePriceUnit, capacityLabel, requestHref, seatsUnknown, formatINRWithSymbol, quoteBreakdownLabel } from "@/utils/price";
+import PriceSplit from "../../../../components/molecules/PriceSplit";
 import StayCalendar, { formatShort } from "../../../../components/molecules/StayCalendar";
+import PhoneSignInFields, { usePhoneSignIn } from "../../../../components/organisms/PhoneSignIn";
+import { rememberAuthPhone } from "@/lib/authPhone";
 
 interface BookingService {
   id: string;
@@ -26,8 +29,6 @@ interface BookingService {
   image: string;
 }
 
-/** Upper bound for a taxi whose seats are not set (same as the onboarding seats limit). */
-const MAX_PARTY = 60;
 /** Bike stepper cap until the quote says how many are free. */
 const MAX_BIKES = 10;
 
@@ -79,6 +80,7 @@ function BookServicePageContent() {
   const [notes, setNotes] = useState(() => searchParams.get("notes") || "");
   // Taxi: pickup and drop points travel to the host inside the booking note (already shown in the vendor inbox).
   const [pickup, setPickup] = useState(() => searchParams.get("pickup") || "");
+  const [pickupTouched, setPickupTouched] = useState(false);
   const [drop, setDrop] = useState(() => searchParams.get("drop") || "");
   // Bike rental: how many bikes.
   const [quantity, setQuantity] = useState(() => {
@@ -164,6 +166,9 @@ function BookServicePageContent() {
           category: match.category,
           image: match.thumbnail,
         });
+        // A ?guests= from an old link or another page never exceeds the host's limit (T10).
+        const cap = match.capacity ?? 2;
+        if (match.pricing?.pricingUnit !== "PER_VEHICLE_DAY" && cap > 0) setGuestCount((g) => Math.min(g, cap));
       } catch (err) {
         if (cancelled) return;
         setLoadError(err instanceof ApiClientError && err.statusCode === 404 ? "not_found" : "error");
@@ -216,9 +221,13 @@ function BookServicePageContent() {
   // Stays (check-in/out) and bike rentals (pickup/return) take two dates; taxis and activities one.
   const hasEndDate = isNightlyService || isBike;
   const seatsKnown = isTrip && !seatsUnknown(service);
-  // A taxi with no seats set is not capped at 1 (that was the "Up to 1 guest" bug): the request
-  // goes to the host, who confirms. MAX_PARTY is the onboarding upper bound for seats.
-  const maxGuests = !service ? 1 : isTrip ? (seatsKnown ? service.capacity : MAX_PARTY) : service.capacity;
+  // T10: a taxi whose seats were never set cannot be booked directly (it once
+  // allowed 25 passengers on an Innova) — the traveller sends a request and
+  // the team confirms a vehicle. Known seats cap the passenger stepper.
+  const requestOnly = isTrip && !seatsKnown;
+  const maxGuests = !service ? 1 : service.capacity;
+  // T10: the driver needs a pickup point (server checks this too).
+  const needsPickup = isTrip && !pickup.trim();
   const maxBikes = typeof quote?.availableUnits === "number" ? quote.availableUnits : MAX_BIKES;
   const startLabel = isBike ? "Pickup" : "Check-in";
   const endLabel = isBike ? "Return" : "Check-out";
@@ -232,7 +241,7 @@ function BookServicePageContent() {
 
   // Same selections carried along so signing in resumes exactly where the
   // traveler left off, via the URL instead of a sessionStorage side-channel.
-  const currentUrlWithSelections = () => {
+  const currentUrlWithSelections = (opts: { send?: boolean } = {}) => {
     const qs = new URLSearchParams();
     if (travelDate) qs.set("date", travelDate);
     if (endDate && hasEndDate) qs.set("endDate", endDate);
@@ -241,6 +250,8 @@ function BookServicePageContent() {
     if (isTrip && pickup) qs.set("pickup", pickup);
     if (isTrip && drop) qs.set("drop", drop);
     if (notes) qs.set("notes", notes);
+    // T3: coming back from the PIN screen sends the request straight away.
+    if (opts.send) qs.set("send", "1");
     const qsStr = qs.toString();
     return `${window.location.pathname}${qsStr ? `?${qsStr}` : ""}`;
   };
@@ -254,16 +265,23 @@ function BookServicePageContent() {
     router.push(`/auth/login?redirectTo=${encodeURIComponent(here)}`);
   };
 
-  const handleSubmit = async () => {
-    if (!service) return;
-    if (!user) {
-      handleSignIn();
-      return;
-    }
+  /** Date and (taxi) pickup are needed before anything else, signed in or not. */
+  const selectionsReady = (): boolean => {
     if (!travelDate) {
       showNotification("Please choose a travel date", "error");
-      return;
+      setIsCalendarOpen(true);
+      return false;
     }
+    if (needsPickup) {
+      setPickupTouched(true);
+      document.getElementById("booking-pickup")?.focus();
+      return false;
+    }
+    return true;
+  };
+
+  const sendRequest = async () => {
+    if (!service || !selectionsReady()) return;
     if (submittingRef.current) return;
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -278,9 +296,10 @@ function BookServicePageContent() {
         guestCount,
         quantity: sendQty,
         notes: composedNotes ? composedNotes.slice(0, 1000) : undefined,
+        metadata: isTrip ? { pickup: pickup.trim().slice(0, 120), ...(drop.trim() ? { drop: drop.trim().slice(0, 120) } : {}) } : undefined,
         idempotencyKey: idempotencyKeyFor(JSON.stringify([service.id, travelDate, sendEnd, guestCount, sendQty, composedNotes])),
       }, { destination: host?.hometown });
-      showNotification(result.message || "Booking request sent successfully!", "success");
+      showNotification("Request sent to your host. Pay the reservation fee to confirm.", "success");
       // PAYMENT-FIRST MODEL (2026-09, see DECISION_LOG.md): pay immediately
       // rather than waiting on the local partner to confirm first.
       router.push(`/checkout?bookingId=${result.bookingId}`);
@@ -297,6 +316,45 @@ function BookServicePageContent() {
       setIsSubmitting(false);
     }
   };
+
+  // T3: sign-in happens on this page. After the code is verified the server
+  // says what is next; a new traveller is signed in and the request goes out.
+  const signIn = usePhoneSignIn((outcome) => {
+    const back = currentUrlWithSelections({ send: true });
+    if (outcome.kind === "signed_in") { sendRequest(); return; }
+    if (outcome.kind === "pin_setup") {
+      router.push(`/auth/pin?mode=signup&ticket=${encodeURIComponent(outcome.ticket)}&redirectTo=${encodeURIComponent(back)}`);
+      return;
+    }
+    // This number already has a PIN: one PIN screen, then straight back here and the request is sent.
+    window.history.replaceState(window.history.state, "", currentUrlWithSelections());
+    router.push(`/auth/pin?mode=login&redirectTo=${encodeURIComponent(back)}`);
+  });
+
+  const handleSubmit = async () => {
+    if (!service) return;
+    if (!user) {
+      if (!selectionsReady()) return;
+      if (signIn.step === "details") {
+        const sent = await signIn.start();
+        if (!sent && signIn.detailsError) document.getElementById(signIn.phoneValid ? "booking-name" : "booking-phone")?.focus();
+      } else {
+        signIn.verify();
+      }
+      return;
+    }
+    sendRequest();
+  };
+
+  // T3: back from the PIN screen with ?send=1 — send the request once, then drop the flag.
+  const autoSentRef = useRef(false);
+  useEffect(() => {
+    if (autoSentRef.current || !user || !service || searchParams.get("send") !== "1") return;
+    autoSentRef.current = true;
+    window.history.replaceState(window.history.state, "", currentUrlWithSelections());
+    sendRequest();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, service]);
 
   if (isLoading) {
     return (
@@ -345,6 +403,12 @@ function BookServicePageContent() {
           </div>
         </div>
 
+        {requestOnly ? (
+          <div className="p-4 rounded-2xl border border-slate-200 bg-white text-sm text-slate-700 space-y-2" role="status" data-testid="seats-unknown-note">
+            <p className="font-bold text-slate-900">Seats for this vehicle are not set yet</p>
+            <p>Send a request with your date, group size and pickup point. We check with {host.name} and confirm a vehicle for your group. No payment now.</p>
+          </div>
+        ) : (<>
         {/* Date Selection */}
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -456,9 +520,7 @@ function BookServicePageContent() {
           /* Guest / passenger counter */
           <div className="space-y-1.5">
             <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
-              {isTrip
-                ? seatsKnown ? `Passengers (Max ${service.capacity})` : "Passengers"
-                : `Number of Guests (Max ${service.capacity})`}
+              {isTrip ? `Passengers (Max ${service.capacity})` : `Number of Guests (Max ${service.capacity})`}
             </label>
             <div className="flex items-center justify-between p-2 rounded-2xl border border-slate-200 bg-white" data-testid="guest-stepper">
               <button
@@ -508,16 +570,24 @@ function BookServicePageContent() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label htmlFor="booking-pickup" className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
-                Pickup point
+                Pickup point <span className="font-medium normal-case">(required)</span>
               </label>
               <input
                 id="booking-pickup"
                 value={pickup}
                 onChange={(e) => setPickup(e.target.value)}
                 maxLength={120}
-                placeholder="e.g. Kasol bus stand"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 bg-white"
+                placeholder={`Hotel, bus stand or landmark${host.hometown ? ` in ${host.hometown}` : ""}`}
+                required
+                aria-required="true"
+                aria-invalid={needsPickup && pickupTouched}
+                onBlur={() => setPickupTouched(true)}
+                aria-describedby={needsPickup && pickupTouched ? "booking-pickup-error" : undefined}
+                className={`w-full px-3 py-2 rounded-xl border ${needsPickup && pickupTouched ? "border-red-400" : "border-slate-200"} text-base font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 bg-white`}
               />
+              {needsPickup && pickupTouched && (
+                <p id="booking-pickup-error" className="text-xs font-semibold text-red-600">The driver needs a pickup point.</p>
+              )}
             </div>
             <div className="space-y-1.5">
               <label htmlFor="booking-drop" className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
@@ -528,7 +598,7 @@ function BookServicePageContent() {
                 value={drop}
                 onChange={(e) => setDrop(e.target.value)}
                 maxLength={120}
-                placeholder="e.g. Bhuntar airport"
+                placeholder="Where the trip ends (optional)"
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 bg-white"
               />
             </div>
@@ -550,55 +620,47 @@ function BookServicePageContent() {
           />
         </div>
 
-        {/* Price Summary — real quote from the pricing engine, not a guess */}
-        <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-900 text-white shadow-sm">
-          <div>
-            <span className="text-[9px] font-semibold uppercase text-emerald-400 tracking-wider block">
-              {travelDate ? "Estimated service total" : "Base rate"}
-            </span>
-            <p className="text-base font-black">
-              {!travelDate ? (
-                <>₹{service.price.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</>
-              ) : isQuoting && !quote ? (
-                <span className="text-slate-400 text-sm font-semibold">Calculating…</span>
-              ) : quote ? (
-                <>₹{quote.totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</>
-              ) : (
-                <span className="text-slate-400 text-sm font-semibold">Unavailable — try again</span>
-              )}
-            </p>
-            {!travelDate && (
-              <span className="text-[10px] text-slate-300">{service.unit}</span>
-            )}
-          </div>
-          {quote && (
-            <span className="text-[10px] font-bold text-slate-300 bg-white/10 px-2.5 py-1 rounded-lg">
-              {isBike
-                ? `₹${quote.unitPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })} × ${quote.nights} ${quote.nights === 1 ? "day" : "days"} × ${quote.quantity} ${countNoun(service.pricingUnit, quote.quantity)}`
-                : quote.nights > 0 && service.unit.includes("night")
-                ? `₹${quote.unitPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })} × ${quote.nights} night${quote.nights > 1 ? "s" : ""}`
-                : guestCountLabel({ pricingUnit: service.pricingUnit }, quote.guestCount)}
-            </span>
-          )}
-        </div>
-        {quote && typeof quote.reservationFeeAmount === "number" && (
-          <div className="p-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 text-sm space-y-1" data-testid="fee-breakdown">
-            <div className="flex justify-between font-semibold text-slate-800">
-              <span>Pay now (reservation fee)</span>
-              <span>₹{quote.reservationFeeAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
-            </div>
-            <div className="flex justify-between text-slate-600">
-              <span>Pay the host on arrival</span>
-              <span>₹{quote.totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
-            </div>
-            <p className="text-[11px] text-slate-500 pt-1">The reservation fee is a platform fee on top of the service amount. If the host declines your request, it is refunded.</p>
-          </div>
+        {/* T3: not signed in — phone + name here, the code appears in place. */}
+        {!user && (
+          <PhoneSignInFields
+            s={signIn}
+            onPinSignIn={() => {
+              // Number already typed: straight to the PIN boxes; otherwise the sign-in page.
+              if (!signIn.phoneValid) { handleSignIn(); return; }
+              rememberAuthPhone(signIn.phone);
+              window.history.replaceState(window.history.state, "", currentUrlWithSelections());
+              router.push(`/auth/pin?mode=login&redirectTo=${encodeURIComponent(currentUrlWithSelections({ send: !!travelDate }))}`);
+            }}
+          />
         )}
-        <p className="text-xs text-slate-500">
+
+        {/* Price — real quote from the pricing engine, not a guess. T2: one Total,
+            then what is paid now (reservation fee) and what is paid to the host. */}
+        {!travelDate ? (
+          <div className="p-3 rounded-2xl border border-slate-200 bg-white text-sm" data-testid="base-rate">
+            <span className="font-black text-slate-900">{formatINRWithSymbol(service.price)}</span>{" "}
+            <span className="text-slate-500">{service.unit}</span>
+            <p className="text-[11px] text-slate-500 mt-0.5">Choose {hasEndDate ? "your dates" : "a date"} to see the total and the reservation fee.</p>
+          </div>
+        ) : isQuoting && !quote ? (
+          <div className="p-3 rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">Calculating…</div>
+        ) : quote ? (
+          <PriceSplit
+            serviceTotal={quote.totalAmount}
+            fee={typeof quote.reservationFeeAmount === "number" ? quote.reservationFeeAmount : null}
+            breakdown={quoteBreakdownLabel(quote, service.pricingUnit)}
+            hostLabel="Pay the host directly"
+            note="The reservation fee is added to the host's price. If the host declines your request, it is refunded in full."
+          />
+        ) : (
+          <div className="p-3 rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">Price unavailable. Try again.</div>
+        )}
+        </>)}
+        {!requestOnly && <p className="text-xs text-slate-500">
           <Link href={requestHref(service.pricingUnit, host.hometown)} className="font-semibold text-emerald-700 underline underline-offset-2" data-testid="booking-request-link">
             Need something different? Send a request
           </Link>
-        </p>
+        </p>}
       </main>
 
       {/* Sticky Submit — sits on the bottom edge. The mobile bottom nav is
@@ -607,9 +669,24 @@ function BookServicePageContent() {
           the bar (UX audit M2). */}
       <div ref={submitBarRef} className="fixed bottom-0 left-0 right-0 p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-md border-t border-slate-100 z-20">
         <div className="max-w-lg mx-auto">
+          {requestOnly ? (
+            <Link
+              href={requestHref(service.pricingUnit, host.hometown)}
+              data-testid="seats-unknown-request"
+              className="w-full h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-widest shadow-lg shadow-emerald-600/25 active:scale-95 transition-all flex items-center justify-center gap-2"
+            >
+              <span>Send a request</span>
+              <span>→</span>
+            </Link>
+          ) : (
+          <>
+          {/* Why the button cannot go on yet, next to the button (T10/T14). */}
+          {user && travelDate && needsPickup && (
+            <p className="mb-2 text-xs font-semibold text-amber-800" role="status" data-testid="submit-blocker">Add a pickup point to continue.</p>
+          )}
           <button
             onClick={handleSubmit}
-            disabled={isSubmitting || (!!user && !travelDate)}
+            disabled={isSubmitting || signIn.busy || (!!user && !travelDate)}
             className="w-full h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-xs uppercase tracking-widest shadow-lg shadow-emerald-600/25 active:scale-95 transition-all flex items-center justify-center gap-2"
           >
             {user ? (
@@ -624,13 +701,20 @@ function BookServicePageContent() {
                   <span>→</span>
                 </>
               )
+            ) : signIn.busy || isSubmitting ? (
+              <>
+                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                {signIn.step === "code" ? "Checking code…" : isSubmitting ? "Sending request…" : "Sending code…"}
+              </>
             ) : (
               <>
-                <span>Sign in to continue</span>
+                <span>{signIn.step === "code" ? "Verify code" : "Continue"}</span>
                 <span>→</span>
               </>
             )}
           </button>
+          </>
+          )}
         </div>
       </div>
     </div>

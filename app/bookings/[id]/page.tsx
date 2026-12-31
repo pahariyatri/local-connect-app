@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/apiClient";
 import {
+  cancelBooking,
   respondToBookingItem as _respondToBookingItem,
   replaceBookingItem,
   removeBookingItem,
@@ -16,6 +17,12 @@ import { discoverServices, buildDiscoveryParams, mapServicesToVendors, EMPTY_VEN
 import DiscoveryDrawer from "../../components/molecules/DiscoveryDrawer";
 import SupportContact from "../../components/molecules/SupportContact";
 import { expiredBookingMessage } from "@/lib/status-labels";
+import PriceSplit from "../../components/molecules/PriceSplit";
+import { formatINRWithSymbol, guestCountLabel } from "@/utils/price";
+import { tripStatusLabel, UNPAID_STATUSES } from "@/utils/travelerTrips";
+import { formatShort } from "../../components/molecules/StayCalendar";
+import { nightsBetween } from "@/lib/tripDates";
+import { recallPinTicket } from "@/lib/authPhone";
 import type { Vendor } from "../../results/components/VendorSelectionCard";
 
 type BookingStatus =
@@ -34,7 +41,8 @@ interface BookingItemData {
   vendorPrice: number;
   status: ItemStatus;
   rejectionReason: string | null;
-  service?: { id: number; name: string };
+  service?: { id: number; name: string; pricingUnit?: string };
+  quantity?: number;
   vendor?: { id: string; businessName: string };
 }
 
@@ -45,12 +53,13 @@ interface BookingData {
   reservationFeeAmount: number | null;
   currency: string;
   travelDate: string;
+  guestCount?: number;
+  metadata?: { endDate?: string | null; quantity?: number; closeReason?: string } | null;
   package?: { name?: string; destinations?: string[] };
   tripSnapshot?: { destinations?: string[] };
   items?: BookingItemData[];
   createdAt: string;
   source?: string;
-  metadata?: { closeReason?: string } | null;
 }
 
 // PAYMENT-FIRST MODEL (2026-09, see DECISION_LOG.md): a traveler pays the
@@ -112,6 +121,12 @@ export default function BookingDetailPage() {
   const [error, setError] = useState('');
   const [contacts, setContacts] = useState<any[] | null>(null);
   const [busyItemId, setBusyItemId] = useState<number | null>(null);
+  // T7: traveller can cancel an unpaid request (nothing charged). Two taps: ask, then confirm.
+  const [cancelStep, setCancelStep] = useState<'idle' | 'confirm' | 'busy'>('idle');
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  // T3: PIN offered AFTER the request is sent (signed in with a code on the booking page).
+  const [pinTicket, setPinTicket] = useState<string | null>(null);
+  useEffect(() => { setPinTicket(recallPinTicket()); }, []);
   const [replaceDrawer, setReplaceDrawer] = useState<{ item: BookingItemData | null; vendors: Vendor[]; loading: boolean }>({ item: null, vendors: [], loading: false });
 
   // Server-side payment view (GET /payments/status) — the only source for what
@@ -286,14 +301,47 @@ export default function BookingDetailPage() {
   const waitingForHost = status === 'CONFIRMED' && activeItems.some((i) => i.status === 'PENDING');
   const partnerDeclined = isPartner && activeItems.some((i) => i.status === 'REJECTED');
   const partnerAccepted = isPartner && activeItems.length > 0 && activeItems.every((i) => i.status === 'ACCEPTED');
-  const headline = isPartner && !isDeadEnd && status !== 'CONFIRMED' && status !== 'COMPLETED'
-    ? (partnerAccepted ? 'Partner accepted' : partnerDeclined ? 'Partner declined' : 'Partner request')
-    : waitingForHost
-    ? 'Paid – waiting for host'
-    : status === 'PAYMENT_PENDING' ? pendingLabel : STATUS_LABELS[status];
+  // T7: ONE status for the whole booking, the same words as My Trips.
+  const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+  const headline = status === 'UNKNOWN' ? STATUS_LABELS.UNKNOWN
+    : status === 'PAYMENT_PENDING' && payDisplay !== 'AWAITING_PAYMENT' && payDisplay !== 'NOT_STARTED' && payDisplay !== 'EXPIRED' ? pendingLabel
+    : booking ? tripStatusLabel(booking, today) : STATUS_LABELS[status];
+  const isUnpaid = !isPartner && UNPAID_STATUSES.includes(status);
+  const hostAcceptedUnpaid = isUnpaid && activeItems.length > 0 && activeItems.every((i) => i.status === 'ACCEPTED');
+  // Unpaid requests can be cancelled by the traveller: nothing has been charged.
+  // Never while a payment is being verified (money may have moved).
+  const canCancel = isUnpaid && (status !== 'PAYMENT_PENDING' || !!pay?.retryable);
+  // Dates and party, from the booking itself.
+  const endDate = typeof booking?.metadata?.endDate === 'string' ? booking.metadata.endDate.slice(0, 10) : '';
+  const startDate = typeof booking?.travelDate === 'string' ? booking.travelDate.slice(0, 10) : '';
+  const nights = nightsBetween(startDate, endDate);
+  const unitOf = activeItems[0]?.service?.pricingUnit;
+  const datesLine = startDate
+    ? `${formatShort(startDate)}${endDate && nights && nights > 0 ? ` – ${formatShort(endDate)} · ${nights} ${unitOf === 'PER_VEHICLE_DAY' ? (nights === 1 ? 'day' : 'days') : (nights === 1 ? 'night' : 'nights')}` : ''}`
+    : '';
+  const partyLine = booking?.guestCount ? guestCountLabel({ pricingUnit: unitOf }, Number(booking.guestCount), booking?.metadata?.quantity ?? activeItems[0]?.quantity) : '';
+
+  const handleCancel = async () => {
+    if (cancelStep === 'idle') { setCancelStep('confirm'); setCancelError(null); return; }
+    setCancelStep('busy');
+    try {
+      await cancelBooking(String(id));
+      await fetchBooking();
+      setCancelStep('idle');
+    } catch (err: any) {
+      setCancelError(err?.message || 'Could not cancel. Please try again.');
+      setCancelStep('confirm');
+    }
+  };
   const rejectedItems = activeItems.filter((i) => i.status === 'REJECTED');
   const vendorPayTotal = Number(booking?.totalAmount || 0);
   const feeAmount = booking?.reservationFeeAmount != null ? Number(booking.reservationFeeAmount) : null;
+  // Fee captured: CONFIRMED onwards (REFUNDED shows its own status).
+  const feePaid = ['CONFIRMED', 'TRAVEL_IN_PROGRESS', 'COMPLETED'].includes(status);
+  // Closed (expired / abandoned / declined / cancelled) or an unpaid request whose
+  // trip date has passed: never offer a payment (server-side sweep: see report).
+  const datePassed = !!startDate && (endDate || startDate) < today && isUnpaid;
+  const isClosed = isDeadEnd || status === 'REFUNDED' || datePassed;
 
   if (loading) {
     return (
@@ -304,32 +352,38 @@ export default function BookingDetailPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white px-6 pt-28 sm:pt-36 pb-32">
+    <main className="min-h-screen bg-white px-6 pt-6 sm:pt-10 pb-32">
       <div className="w-full max-w-lg mx-auto">
 
         {/* Header */}
         <div className="mb-6">
           <p className="text-xs font-medium text-slate-400">Booking YATRI-{id}</p>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">{headline}</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1" data-testid="booking-status">{headline}</h1>
+          {(datesLine || partyLine) && (
+            <p className="text-sm text-slate-600 mt-1" data-testid="booking-dates">
+              {[datesLine, partyLine].filter(Boolean).join(' · ')}
+            </p>
+          )}
         </div>
 
         {/* Status banner */}
         <div className={`mb-6 p-4 rounded-2xl border flex items-center gap-3 ${STATUS_COLORS[status]}`}>
-          {IN_FLIGHT.includes(status) && (status !== 'PAYMENT_PENDING' || isVerifying || payDisplay === null) && (
+          {IN_FLIGHT.includes(status) && !(isUnpaid && status !== 'PAYMENT_PENDING') && (status !== 'PAYMENT_PENDING' || isVerifying || payDisplay === null) && (
             <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin flex-shrink-0" />
           )}
           <div>
-            <p className="font-semibold text-sm">{headline}</p>
-            <p className="text-xs opacity-70 font-medium mt-0.5">
+            <p className="text-xs font-medium">
               {isPartner && !isDeadEnd && status !== 'COMPLETED' && (
                 partnerDeclined ? 'Partner request – settled directly with your partner. Your partner declined this request.'
                 : partnerAccepted ? 'Partner request – settled directly with your partner. Your partner accepted.'
                 : 'Partner request – settled directly with your partner. Waiting for your partner to accept or decline.'
               )}
-              {!isPartner && status === 'CREATED' && "Pay the reservation fee to lock in your booking — local partners are being notified in the background."}
+              {!isPartner && datePassed && 'The trip date has passed, so this request can no longer be paid. Nothing has been charged.'}
+              {!isPartner && !isClosed && status === 'CREATED' && !hostAcceptedUnpaid && "Pay the reservation fee to confirm your booking. Your host has been sent the request."}
+              {!isPartner && !isClosed && (status === 'CREATED' || status === 'VENDOR_ACCEPTED') && hostAcceptedUnpaid && "Host accepted. Pay the reservation fee to confirm."}
               {!isPartner && status === 'PAYMENT_FAILED' && "Your payment didn't go through. No charge was made — try again below."}
               {status === 'REPLACEMENT_REQUIRED' && 'One or more partners couldn\'t confirm — pick a replacement below to continue.'}
-              {!isPartner && status === 'VENDOR_ACCEPTED' && 'Every local partner confirmed. Pay the reservation fee to lock it in.'}
+              {!isPartner && !isClosed && status === 'VENDOR_ACCEPTED' && !hostAcceptedUnpaid && 'Your host accepted. Pay the reservation fee to confirm.'}
               {!isPartner && status === 'PAYMENT_PENDING' && payDisplay === 'CANCELLED' && 'Payment cancelled. Your booking has not been charged.'}
               {!isPartner && status === 'PAYMENT_PENDING' && payDisplay === 'FAILED' && "Your payment didn't go through. No charge was made — try again below."}
               {!isPartner && status === 'PAYMENT_PENDING' && (payDisplay === 'AWAITING_PAYMENT' || payDisplay === 'NOT_STARTED' || payDisplay === 'EXPIRED') && "Your payment hasn't been completed yet — no charge was made."}
@@ -386,10 +440,14 @@ export default function BookingDetailPage() {
                       )}
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-sm font-bold text-slate-900">₹{Number(item.vendorPrice).toLocaleString('en-IN')}</p>
-                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${ITEM_STATUS_STYLE[item.status]}`}>
-                        {item.status === 'PENDING' ? '⏳ Awaiting confirmation' : item.status === 'ACCEPTED' ? '✓ Confirmed' : '✕ Declined'}
-                      </span>
+                      <p className="text-sm font-bold text-slate-900">{formatINRWithSymbol(item.vendorPrice)}</p>
+                      {/* T7: while the fee is unpaid the booking has ONE status (Payment due);
+                          the item only shows the host's answer once there is one. */}
+                      {!((isUnpaid || isClosed) && item.status === 'PENDING') && (
+                        <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${ITEM_STATUS_STYLE[item.status]}`}>
+                          {item.status === 'PENDING' ? '⏳ Waiting for host' : item.status === 'ACCEPTED' ? (isUnpaid ? '✓ Host accepted' : '✓ Confirmed') : '✕ Declined'}
+                        </span>
+                      )}
                     </div>
                   </div>
                   {item.status === 'REJECTED' && (
@@ -421,33 +479,18 @@ export default function BookingDetailPage() {
           </section>
         )}
 
-        {/* Fee vs vendor-pay breakdown — never implies the full trip is already paid */}
+        {/* T2: one Total, then the fee (paid online) and the amount paid to the host — never implies the full trip is already paid */}
         {!isPartner && (vendorPayTotal > 0 || feeAmount != null) && (
-          <section className="mb-6 p-6 bg-slate-50 rounded-3xl border border-slate-100 space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-medium text-slate-500">Estimated services total</span>
-              <span className="text-sm font-bold text-slate-900">₹{vendorPayTotal.toLocaleString('en-IN')}</span>
-            </div>
-            {feeAmount != null && (
-              <div className="flex justify-between items-center pt-3 border-t border-slate-200">
-                <span className="text-xs font-medium text-slate-500">Platform reservation fee</span>
-                <span className="text-sm font-bold text-emerald-600">₹{feeAmount.toLocaleString('en-IN')}</span>
-              </div>
-            )}
-            <div className="pt-3 border-t border-slate-200 space-y-1.5">
-              <div className="flex justify-between items-center">
-                <span className="text-xs font-semibold text-slate-900">Pay now</span>
-                <span className="text-lg font-bold text-slate-900">{feeAmount != null ? `₹${feeAmount.toLocaleString('en-IN')}` : "—"}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-xs font-medium text-slate-400">Pay directly to local partners</span>
-                <span className="text-sm font-semibold text-slate-500">₹{vendorPayTotal.toLocaleString('en-IN')}</span>
-              </div>
-            </div>
-            <p className="text-xs text-slate-400 font-medium pt-2 leading-relaxed">
-              Your reservation fee confirms and manages your booking through the platform. Remaining service amounts are paid directly to the respective local partners.
-            </p>
-          </section>
+          <PriceSplit
+            className="mb-6"
+            serviceTotal={vendorPayTotal}
+            fee={feeAmount}
+            feePaid={feePaid}
+            // Closed bookings: amounts for reference only — no "Pay now" wording.
+            nowLabel={isClosed ? "Reservation fee" : undefined}
+            hostLabel={isClosed ? "Host's price" : new Set(activeItems.map((i) => i.vendor?.id).filter(Boolean)).size > 1 ? "Pay local partners directly" : "Pay your host directly"}
+            note={isClosed ? "This booking is closed. Nothing more is due." : "The reservation fee is paid online and is refunded in full if the host declines. The rest is paid directly to your host."}
+          />
         )}
 
         {/* Payment verification in progress — never an endless spinner: a
@@ -471,7 +514,7 @@ export default function BookingDetailPage() {
         {/* Pay CTA — payment-first: available immediately (CREATED),
             retryable after a failed attempt (PAYMENT_FAILED), or the legacy
             manual-approval path's own payable state (VENDOR_ACCEPTED). */}
-        {isPayable && (
+        {isPayable && !isClosed && (
           <div className="mb-6 space-y-2">
             <button
               onClick={handlePayNow}
@@ -484,13 +527,38 @@ export default function BookingDetailPage() {
                   : payDisplay === 'CANCELLED'
                     ? 'Pay again'
                     : feeAmount != null
-                    ? `Pay ₹${feeAmount.toLocaleString('en-IN')} reservation fee`
+                    ? `Pay ${formatINRWithSymbol(feeAmount)} reservation fee`
                     : 'Pay reservation fee'}
               </span>
             </button>
             <p className="text-center text-xs text-slate-400 font-medium">
-              Local partners are notified and confirmed separately — you don't need to wait for them to pay.
+              Your host has the request. You don&apos;t need to wait for them to pay.
             </p>
+          </div>
+        )}
+
+        {/* T7: cancel an unpaid request — nothing has been charged. Paid
+            bookings keep the terms link above (refund rules: founder D3). */}
+        {canCancel && (
+          <div className="mb-6 text-center" data-testid="booking-cancel">
+            {cancelStep === 'idle' ? (
+              <button type="button" onClick={handleCancel} className="min-h-11 px-4 text-sm font-semibold text-slate-600 underline underline-offset-2 hover:text-slate-900">
+                Cancel this request
+              </button>
+            ) : (
+              <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 text-sm space-y-3">
+                <p className="text-slate-700">Cancel this request? Nothing has been charged.</p>
+                <div className="flex gap-2 justify-center">
+                  <button type="button" onClick={handleCancel} disabled={cancelStep === 'busy'} className="min-h-11 px-4 rounded-xl bg-slate-900 text-white text-sm font-semibold disabled:opacity-50">
+                    {cancelStep === 'busy' ? 'Cancelling…' : 'Yes, cancel'}
+                  </button>
+                  <button type="button" onClick={() => { setCancelStep('idle'); setCancelError(null); }} disabled={cancelStep === 'busy'} className="min-h-11 px-4 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700">
+                    Keep it
+                  </button>
+                </div>
+                {cancelError && <p role="alert" className="text-xs font-semibold text-red-600">{cancelError}</p>}
+              </div>
+            )}
           </div>
         )}
 
@@ -517,6 +585,17 @@ export default function BookingDetailPage() {
               </div>
             )}
           </section>
+        )}
+
+        {pinTicket && (
+          <Link
+            href={`/auth/pin?mode=signup&later=1&ticket=${encodeURIComponent(pinTicket)}&redirectTo=${encodeURIComponent(`/bookings/${id}`)}`}
+            data-testid="offer-pin"
+            className="mb-6 block p-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 text-sm"
+          >
+            <span className="font-semibold text-slate-900 block">Sign in faster next time</span>
+            <span className="text-slate-600">Set a 4-digit PIN instead of waiting for a code. Optional. →</span>
+          </Link>
         )}
 
         {isReserved && user && (user.name === 'User' || user.name === 'Traveller') && (

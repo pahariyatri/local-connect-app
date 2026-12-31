@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { supplyKind, supplyLabel, emptyCounts, totalCount, type SupplyCounts } from "@/utils/liveSupply";
 import LocalImage from "@/app/components/atoms/Image";
 import { useTripPlanner, type SelectedLocation } from "@/contexts/TripPlannerContext";
 import OriginAutocomplete from "@/app/components/molecules/OriginAutocomplete";
@@ -64,22 +65,25 @@ export default function DestinationSelector({
   const b = dict?.page?.builder?.step1 || {};
   const { setSelectedCities, selectedDestinationCities, selectedOriginCity } = useTripPlanner();
 
-  // Real cover + count of live verified stays per card, so each place shows
-  // a photo of a stay you can actually book there (no stock photos).
-  const [live, setLive] = React.useState<Record<string, { count: number; image: string | null }>>({});
+  // Real cover + count of live listings per card, by kind (T15: a taxi is not
+  // a "stay"), so each place shows a photo of something bookable there.
+  const [live, setLive] = React.useState<Record<string, { counts: SupplyCounts; image: string | null }>>({});
   React.useEffect(() => {
     let cancelled = false;
     getServices()
       .then((services) => {
         if (cancelled || !Array.isArray(services)) return;
-        const next: Record<string, { count: number; image: string | null }> = {};
+        const next: Record<string, { counts: SupplyCounts; image: string | null }> = {};
         for (const svc of services) {
           const addr = Array.isArray(svc?.addresses) ? svc.addresses.find((x: any) => x?.isPrimary) ?? svc.addresses[0] : null;
           const card = TOWN_TO_CARD[String(addr?.city || "").trim().toLowerCase()];
           if (!card) continue;
-          const cur = next[card] ?? { count: 0, image: null };
-          cur.count += 1;
-          cur.image = cur.image ?? realPhoto(svc.thumbnail || svc.images?.[0]);
+          const cur = next[card] ?? { counts: emptyCounts(), image: null };
+          const kind = supplyKind(svc.pricingUnit);
+          cur.counts[kind] += 1;
+          // Prefer a stay's photo for the card cover.
+          const photo = realPhoto(svc.thumbnail || svc.images?.[0]);
+          if (photo && (!cur.image || (kind === 'stay' && cur.counts.stay === 1))) cur.image = photo;
           next[card] = cur;
         }
         setLive(next);
@@ -91,7 +95,7 @@ export default function DestinationSelector({
   }, []);
   const cards = React.useMemo(
     () =>
-      DESTINATIONS.map((d) => ({ ...d, image: live[d.id]?.image || d.image, liveCount: live[d.id]?.count ?? 0 }))
+      DESTINATIONS.map((d) => ({ ...d, image: live[d.id]?.image || d.image, liveCount: live[d.id] ? totalCount(live[d.id].counts) : 0, liveLabel: live[d.id] ? supplyLabel(live[d.id].counts) : "" }))
         // Places with something bookable first; launch order otherwise.
         .sort((a, b) => Number(b.liveCount > 0) - Number(a.liveCount > 0)),
     [live],
@@ -182,7 +186,7 @@ export default function DestinationSelector({
                   </p>
                   {destination.liveCount > 0 && (
                     <span className="mt-2 inline-flex w-fit items-center rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                      {destination.liveCount} verified {destination.liveCount === 1 ? "stay" : "stays"}
+                      {destination.liveLabel}
                     </span>
                   )}
                 </div>

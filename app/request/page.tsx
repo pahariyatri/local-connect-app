@@ -145,6 +145,13 @@ function RequestJourney() {
     4: !!d.category && d.place.trim().length >= 2 && datesOk && d.consent,
   };
 
+  // T14: say why Continue is grey, right next to it (the consent box can be below the fold).
+  const blockedReason: Record<number, string> = {
+    1: !d.category ? "Choose what you need." : "Enter a place.",
+    2: !datesOk ? "Check the dates: the trip can't start in the past or end before it starts." : "Pick a start date, or choose flexible dates.",
+    3: "Tick the box to let us share the request (without your number).",
+    4: "Something above is missing. Use Edit to fix it.",
+  };
   const goNext = () => { setError(null); if (valid[d.step]) set("step", Math.min(4, d.step + 1)); };
   const goBack = () => { setError(null); if (d.step > 1) set("step", d.step - 1); else router.back(); };
 
@@ -207,7 +214,7 @@ function RequestJourney() {
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
             <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
           </div>
-          <h1 className="text-center text-2xl font-black text-slate-900">Your journey has started</h1>
+          <h1 className="text-center text-2xl font-black text-slate-900">Request received</h1>
           <p className="mt-2 text-center text-sm text-slate-600">
             {catLabel} in {d.place.trim()}: request <strong data-testid="service-request-ref">{done.ref}</strong>
           </p>
@@ -399,6 +406,13 @@ function RequestJourney() {
       {mounted && createPortal(
         <div className={layoutStyles.footer}>
           <div className={layoutStyles.footerInner}>
+            {!valid[d.step] && (
+              <p className="mb-2 text-xs font-medium text-slate-600 text-center" data-testid="rq-blocked" aria-live="polite">
+                {d.step === 3 ? (
+                  <button type="button" className="underline underline-offset-2" onClick={() => { const c = document.querySelector<HTMLInputElement>("[data-testid=rq-consent]"); c?.scrollIntoView({ block: "center", behavior: "smooth" }); c?.focus({ preventScroll: true }); }}>{blockedReason[3]}</button>
+                ) : blockedReason[d.step]}
+              </p>
+            )}
             <div className={layoutStyles.actions}>
               <Button variant="ghost" onClick={goBack} disabled={busy} className={layoutStyles.back}>Back</Button>
               {d.step < 4 ? (

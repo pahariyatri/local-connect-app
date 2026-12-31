@@ -15,9 +15,20 @@ import {
 import { ApiClientError } from "@/lib/apiClient";
 import { sessionTracker } from "@/services/sessionService";
 import { addRecentView } from "@/lib/recentlyViewed";
-import { capacityLabel, requestHref, servicePriceUnit } from "@/utils/price";
+import { capacityLabel, requestHref, servicePriceUnit, formatINRWithSymbol, seatsUnknown } from "@/utils/price";
+import { getServiceQuote } from "@/services/catalogService";
 
 export default function ServiceDetailsPage() {
+  // T12: dates and guests chosen on Explore go on to the booking page.
+  const [carryQuery, setCarryQuery] = useState("");
+  useEffect(() => {
+    const from = new URLSearchParams(window.location.search);
+    const keep = new URLSearchParams();
+    for (const k of ["date", "endDate", "guests"]) { const v = from.get(k); if (v) keep.set(k, v); }
+    const q = keep.toString();
+    setCarryQuery(q ? `?${q}` : "");
+  }, []);
+
   const { id: vendorId, serviceId } = useParams<{
     id: string;
     serviceId: string
@@ -28,6 +39,9 @@ export default function ServiceDetailsPage() {
   const [failed, setFailed] = useState(false);
   const [photoIdx, setPhotoIdx] = useState(0);
   const [more, setMore] = useState<DiscoveryService[]>([]);
+  // T2: the reservation fee for the base price (1 guest / 1 unit), from the
+  // same server quote the booking uses. Never a rate, never a guess.
+  const [baseFee, setBaseFee] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,6 +63,9 @@ export default function ServiceDetailsPage() {
         }
 
         setService(match);
+        getServiceQuote(match.id, { guests: 1 })
+          .then((q) => { if (!cancelled && typeof q.reservationFeeAmount === "number") setBaseFee(q.reservationFeeAmount); })
+          .catch(() => undefined);
         setMore(result.services.filter((item) => String(item.id) !== serviceId));
         sessionTracker.track("service_viewed", {
           entityType: "service",
@@ -115,12 +132,7 @@ export default function ServiceDetailsPage() {
   // The API reports null (not a default number) when the partner hasn't set a
   // price — show that honestly rather than formatting null as ₹0.
   const formattedPrice = typeof service.pricing.unitPrice === "number"
-    ? new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: service.pricing.currency || "INR",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2,
-      }).format(service.pricing.unitPrice)
+    ? formatINRWithSymbol(service.pricing.unitPrice)
     : "Price on request";
   const priceUnit = servicePriceUnit(service.pricing)?.long ?? "per service";
   // Every real owner photo, cover first, no duplicates or placeholders.
@@ -192,7 +204,22 @@ export default function ServiceDetailsPage() {
               <Icon name="map-pin" className="h-4 w-4 shrink-0" />
               <span className="capitalize">{service.location.city}</span>
               {service.location.state && <span>· {service.location.state}</span>}
+              {/* T13: the listing's own area pin (not an exact address). */}
+              {service.location.latitude != null && service.location.longitude != null && (
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${service.location.latitude},${service.location.longitude}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="service-area-map"
+                  className="ml-1 inline-flex min-h-11 items-center font-semibold text-emerald-700 underline underline-offset-2"
+                >
+                  Area on map
+                </a>
+              )}
             </p>
+          )}
+          {service.location.latitude != null && (
+            <p className="text-xs text-slate-500">Ask your host for exact directions once your booking is confirmed.</p>
           )}
 
           <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-y border-slate-200 py-4">
@@ -204,6 +231,11 @@ export default function ServiceDetailsPage() {
                   {priceUnit}
                 </span>
               </p>
+              {baseFee != null && (
+                <p className="mt-1 text-xs text-slate-500" data-testid="service-fee">
+                  + reservation fee from {formatINRWithSymbol(baseFee)}, paid online when you book. The price above is paid to the host.
+                </p>
+              )}
             </div>
             {capacityLabel({ pricingUnit: service.pricing?.pricingUnit, capacity: service.capacity }) && (
               <p className="text-sm text-slate-600" data-testid="service-capacity">
@@ -278,7 +310,7 @@ export default function ServiceDetailsPage() {
                         <span className="block text-sm font-semibold leading-snug text-slate-900 line-clamp-2">{m.name}</span>
                         {typeof m.pricing?.unitPrice === "number" && (
                           <span className="text-xs text-slate-500">
-                            ₹{m.pricing.unitPrice.toLocaleString("en-IN")} {servicePriceUnit(m.pricing)?.short ?? ""}
+                            {formatINRWithSymbol(m.pricing.unitPrice)} {servicePriceUnit(m.pricing)?.short ?? ""}
                           </span>
                         )}
                       </span>
@@ -300,13 +332,24 @@ export default function ServiceDetailsPage() {
             </p>
           </section>
           <div className="sticky bottom-0 -mx-4 mt-6 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+            {seatsUnknown({ pricingUnit: service.pricing?.pricingUnit, capacity: service.capacity }) ? (
+              /* T10: seats never set — no direct booking, only a request. */
+              <Link
+                id="service-details-book-cta"
+                href={requestHref(service.pricing?.pricingUnit, service.location?.city)}
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 sm:w-auto sm:min-w-56"
+              >
+                Send a request
+              </Link>
+            ) : (
             <Link
               id="service-details-book-cta"
-              href={`/vendor/${vendorId}/book/${service.id}`}
+              href={`/vendor/${vendorId}/book/${service.id}${carryQuery}`}
               className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 sm:w-auto sm:min-w-56"
             >
               {isStay ? "Choose check-in & check-out" : service.pricing?.pricingUnit === "PER_VEHICLE_DAY" ? "Choose pickup & return" : "Choose a date"}
             </Link>
+            )}
             <p className="mt-2 text-xs text-slate-500">
               <Link href={requestHref(service.pricing?.pricingUnit, service.location?.city)} className="font-semibold text-emerald-700 underline underline-offset-2" data-testid="service-request-link">
                 Need something different? Send a request

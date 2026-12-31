@@ -14,10 +14,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { User } from "@/types/userTypes";
 import { toNationalDigits } from "@/utils/validation";
 import { formatDate } from "@/utils/date";
+import CoverArt from "@/app/components/atoms/CoverArt";
+import { formatINRWithSymbol } from "@/utils/price";
+import { profileStats, tripPhoto, tripStatusLabel, tripStatusTone } from "@/utils/travelerTrips";
 
 // ─── Icon system — same inline-stroke-SVG convention used across the app ───
 
-type IconName = "edit" | "help" | "briefcase" | "compass" | "mountain";
+type IconName = "edit" | "help" | "briefcase" | "compass" | "mountain" | "home";
 
 const ICON_PATHS: Record<IconName, ReactNode> = {
     edit: <><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /></>,
@@ -25,6 +28,7 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
     briefcase: <><rect width="20" height="14" x="2" y="7" rx="2" ry="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></>,
     compass: <><circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" /></>,
     mountain: <path d="m8 3 4 8 5-5 5 15H2L8 3z" />,
+    home: <><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M9 22V12h6v10" /></>,
 };
 
 function Icon({ name, className = "" }: { name: IconName; className?: string }) {
@@ -35,56 +39,38 @@ function Icon({ name, className = "" }: { name: IconName; className?: string }) 
     );
 }
 
-type BookingStatus = "CONFIRMED" | "VENDOR_ACCEPTED" | "COMPLETED" | "PAYMENT_PENDING" | "CREATED" | "CANCELLED" | "REFUNDED" | "ABANDONED";
-
 interface Booking {
     id: number;
-    status: BookingStatus;
+    status: string;
     totalAmount: number;
+    reservationFeeAmount?: number | null;
     travelDate: string;
+    metadata?: { endDate?: string | null } | null;
+    source?: string;
     package?: { name?: string; destinations?: string[] };
     trip?: { name?: string };
+    items?: { status?: string; category?: string; service?: { name?: string; thumbnail?: string | null; images?: string[] | null } | null }[];
 }
 
-const STATUS_STYLE: Record<string, string> = {
-    CONFIRMED: "bg-emerald-50 text-emerald-600",
-    VENDOR_ACCEPTED: "bg-emerald-50 text-emerald-600",
-    COMPLETED: "bg-slate-100 text-slate-500",
-    PAYMENT_PENDING: "bg-amber-50 text-amber-600",
-    CREATED: "bg-amber-50 text-amber-600",
-    CANCELLED: "bg-red-50 text-red-500",
-    REFUNDED: "bg-slate-100 text-slate-500",
-    ABANDONED: "bg-slate-100 text-slate-400",
+const TONE_STYLE: Record<ReturnType<typeof tripStatusTone>, string> = {
+    due: "bg-amber-50 text-amber-600",
+    good: "bg-emerald-50 text-emerald-600",
+    bad: "bg-red-50 text-red-500",
+    muted: "bg-slate-100 text-slate-500",
 };
-
-const STATUS_LABEL: Record<string, string> = {
-    CONFIRMED: "Confirmed",
-    VENDOR_ACCEPTED: "Accepted",
-    COMPLETED: "Completed",
-    PAYMENT_PENDING: "Pending",
-    CREATED: "Processing",
-    CANCELLED: "Cancelled",
-    REFUNDED: "Refunded",
-    ABANDONED: "Expired",
-};
-
-const DEST_IMAGES: Record<string, string> = {
-    manali: "https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?q=80&w=400",
-    shimla: "https://images.unsplash.com/photo-1651319485646-f0f30e46b761?q=80&w=400",
-    spiti: "https://images.unsplash.com/photo-1610641818989-c2051b5e2cfd?q=80&w=400",
-    default: "https://images.unsplash.com/photo-1712388430474-ace0c16051e2?q=80&w=400",
-};
-
-function getTripImage(booking: Booking): string {
-    const dest = booking.package?.destinations?.[0]?.toLowerCase() || "";
-    return Object.entries(DEST_IMAGES).find(([k]) => dest.includes(k))?.[1] || DEST_IMAGES.default;
-}
 
 function getTripTitle(booking: Booking): string {
+    const names = (booking.items || []).filter((i) => i.status !== "REPLACED").map((i) => i.service?.name).filter((n): n is string => !!n);
+    if (names.length) return names.length > 1 ? `${names[0]} + ${names.length - 1} more` : names[0];
     if (booking.package?.destinations?.length) return booking.package.destinations.join(" → ");
     if (booking.package?.name) return booking.package.name;
     if (booking.trip?.name) return booking.trip.name;
     return `Journey #YATRI-${booking.id}`;
+}
+
+/** "₹12.8k" for the stat tile; exact rupees below 1,000. */
+function compactRupees(n: number): string {
+    return n >= 1000 ? `₹${(Math.round(n / 100) / 10).toLocaleString("en-IN")}k` : formatINRWithSymbol(n);
 }
 
 export default function ProfilePage() {
@@ -103,7 +89,8 @@ export default function ProfilePage() {
     useEffect(() => {
         Promise.all([
             fetchCurrentUser().catch(() => null),
-            getUserBookings({ limit: 3 }).catch(() => null),
+            // T9: the stats need every booking, not just the 3 shown below.
+            getUserBookings({ limit: 50 }).catch(() => null),
         ]).then(([userData, bookingsResult]) => {
             if (userData) setUser(userData);
             else router.push(`/auth/login`);
@@ -123,8 +110,11 @@ export default function ProfilePage() {
 
     if (loading) return <div className="min-h-screen animate-pulse bg-slate-50" />;
 
-    const completedBookings = bookings.filter(b => b.status === "COMPLETED").length;
-    const totalSpent = bookings.reduce((sum, b) => sum + Number(b.totalAmount), 0);
+    // T9: paid bookings only — an unpaid or expired request is not a trip and cost nothing.
+    const stats = profileStats(bookings);
+    const recent = bookings.slice(0, 3);
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
     return (
         <div className="min-h-screen bg-white pb-20 sm:pb-28">
@@ -173,9 +163,9 @@ export default function ProfilePage() {
                 {/* Stats Bar */}
                 <div className="grid grid-cols-3 gap-3 animate-in fade-in slide-in-from-bottom-3 duration-700 delay-100">
                     {[
-                        { label: "Trips", value: String(bookings.length) },
-                        { label: "Completed", value: String(completedBookings) },
-                        { label: "Spent", value: totalSpent > 0 ? `₹${(totalSpent / 1000).toFixed(1)}k` : "—" },
+                        { label: "Paid trips", value: String(stats.trips) },
+                        { label: "Completed", value: String(stats.completed) },
+                        { label: "Spent", value: stats.spent > 0 ? compactRupees(stats.spent) : "—" },
                     ].map((stat) => (
                         <div key={stat.label} className="bg-slate-50 rounded-2xl p-4 text-center border border-slate-100">
                             <p className="text-xl font-bold text-slate-900">{stat.value}</p>
@@ -195,7 +185,7 @@ export default function ProfilePage() {
                         </Link>
                     </div>
 
-                    {bookings.length === 0 ? (
+                    {recent.length === 0 ? (
                         <div className="py-10 text-center rounded-3xl bg-slate-50 border border-slate-100">
                             <Icon name="mountain" className="w-9 h-9 mx-auto mb-4 text-slate-300" />
                             <p className="text-slate-400 font-medium text-sm">No journeys yet.</p>
@@ -208,18 +198,22 @@ export default function ProfilePage() {
                         </div>
                     ) : (
                         <div className="space-y-3">
-                            {bookings.map((booking) => (
+                            {recent.map((booking) => (
                                 <div
                                     key={booking.id}
                                     onClick={() => router.push(`/bookings/${booking.id}`)}
                                     className="premium-card p-4 flex items-center gap-4 group cursor-pointer active:scale-[0.98] transition-all"
                                 >
-                                    <div className="w-16 h-16 rounded-2xl overflow-hidden shrink-0 shadow-sm">
-                                        <LocalImage
-                                            src={getTripImage(booking)}
-                                            alt={getTripTitle(booking)}
-                                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                                        />
+                                    <div className="relative w-16 h-16 rounded-2xl overflow-hidden shrink-0 shadow-sm">
+                                        {tripPhoto(booking) ? (
+                                            <LocalImage
+                                                src={tripPhoto(booking)!}
+                                                alt={getTripTitle(booking)}
+                                                className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                                            />
+                                        ) : (
+                                            <CoverArt variant="compact" name={getTripTitle(booking)} category={booking.items?.[0]?.category} className="absolute inset-0" />
+                                        )}
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <h4 className="font-semibold text-slate-900 leading-tight truncate text-sm">
@@ -231,13 +225,13 @@ export default function ProfilePage() {
                                                 : "Date TBD"}
                                         </p>
                                         <div className="mt-1.5">
-                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${STATUS_STYLE[booking.status] || STATUS_STYLE.CREATED}`}>
-                                                {STATUS_LABEL[booking.status] || booking.status}
+                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${TONE_STYLE[tripStatusTone(tripStatusLabel(booking, today))]}`}>
+                                                {tripStatusLabel(booking, today)}
                                             </span>
                                         </div>
                                     </div>
                                     <p className="text-sm font-bold text-slate-900 shrink-0">
-                                        ₹{Number(booking.totalAmount).toLocaleString()}
+                                        {formatINRWithSymbol(booking.totalAmount)}
                                     </p>
                                 </div>
                             ))}
@@ -281,6 +275,33 @@ export default function ProfilePage() {
                         <span className="flex-1 text-left text-sm font-medium text-slate-900">Edit Profile</span>
                         <Icon name="compass" className="w-4 h-4 text-slate-300 group-hover:text-slate-500 transition-colors" />
                     </button>
+                    <button
+                        onClick={() => router.push(`/requests`)}
+                        className="w-full flex items-center gap-4 px-5 py-4 hover:bg-slate-50 transition-colors group"
+                    >
+                        <span className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 shrink-0">
+                            <Icon name="compass" className="w-4 h-4" />
+                        </span>
+                        <span className="flex-1 text-left text-sm font-medium text-slate-900">My trip requests</span>
+                        <Icon name="compass" className="w-4 h-4 text-slate-300 group-hover:text-slate-500 transition-colors" />
+                    </button>
+                    {/* T16: moved here from the traveller bottom bar. */}
+                    {!vendorId && (
+                        <button
+                            onClick={() => router.push(`/vendor/onboarding`)}
+                            data-testid="profile-become-host"
+                            className="w-full flex items-center gap-4 px-5 py-4 hover:bg-slate-50 transition-colors group"
+                        >
+                            <span className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 shrink-0">
+                                <Icon name="home" className="w-4 h-4" />
+                            </span>
+                            <span className="flex-1 text-left">
+                                <span className="block text-sm font-medium text-slate-900">List your stay, ride or activity</span>
+                                <span className="block text-xs text-slate-500">Become a host on Pahari Yatri</span>
+                            </span>
+                            <Icon name="compass" className="w-4 h-4 text-slate-300 group-hover:text-slate-500 transition-colors" />
+                        </button>
+                    )}
                     <button
                         onClick={() => router.push(`/about`)}
                         className="w-full flex items-center gap-4 px-5 py-4 hover:bg-slate-50 transition-colors group"
