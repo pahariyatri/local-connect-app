@@ -8,12 +8,15 @@ import Loading from "@/app/components/atoms/Loading";
 import PayoutBanner from "../components/PayoutBanner";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { useNotification } from "@/contexts/NotificationContext";
-import { getVendorItems, respondToBookingItem } from "@/services/bookingService";
+import { getVendorBookings, getVendorItems, respondToBookingItem } from "@/services/bookingService";
 import { getMyAvailability, setDayAvailability, setServiceInventory, type ServiceDayAvailability } from "@/services/availabilityService";
 import { addDaysToDateString, todayInIST } from "@/lib/travelDate";
 import PendingRequestCard from "../components/PendingRequestCard";
 import AnsweredNote from "../components/AnsweredNote";
-import { acceptedMessage } from "@/utils/vendorStage";
+import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, acceptedMessage, guestsArrivingOn, stageOf } from "@/utils/vendorStage";
+import { useRouter } from "next/navigation";
+import { useVendorKind } from "@/hooks/useVendorKind";
+import { vendorHome } from "@/utils/vendorHome";
 import { inventoryNoun } from "@/utils/price";
 import { SERVICE_STATUS_BADGE, SERVICE_STATUS_LABEL, serviceStatus, serviceStatusHint } from "@/utils/serviceStatus";
 import { formatLongWeekdayDate, formatMonthShort, formatWeekdayShort } from "@/utils/date";
@@ -37,8 +40,13 @@ function buildStrip(): { iso: string; weekday: string; day: number; month: strin
 
 export default function VendorTodayPage() {
   const { vendorId, resolving } = useMyVendorId();
+  const router = useRouter();
+  // A travel agent has no rooms or seats to manage: their home is Requests (A1).
+  const { kind } = useVendorKind(!!vendorId);
+  useEffect(() => { if (kind === "agency") router.replace(vendorHome(kind)); }, [kind, router]);
   const { showNotification } = useNotification();
   const strip = useMemo(buildStrip, []);
+  const today = strip[0].iso;
   const [date, setDate] = useState(strip[0].iso);
 
   const [items, setItems] = useState<any[]>([]);
@@ -46,6 +54,10 @@ export default function VendorTodayPage() {
   const [respondingId, setRespondingId] = useState<number | null>(null);
   // What happens next after Accept / Decline (H6), kept on screen.
   const [answered, setAnswered] = useState<{ bookingId: number | null; text: string } | null>(null);
+
+  // Today's guests (H5): bookings arriving today that are still on.
+  const [guests, setGuests] = useState<any[]>([]);
+  const [guestsState, setGuestsState] = useState<"loading" | "error" | "ready">("loading");
 
   const [rows, setRows] = useState<ServiceDayAvailability[]>([]);
   const [rowsState, setRowsState] = useState<"loading" | "error" | "ready">("loading");
@@ -73,7 +85,20 @@ export default function VendorTodayPage() {
     }
   }, [date]);
 
+  const loadGuests = useCallback(async () => {
+    if (!vendorId) return;
+    setGuestsState("loading");
+    try {
+      const { bookings } = await getVendorBookings(vendorId, { limit: 100 });
+      setGuests(guestsArrivingOn(bookings, today));
+      setGuestsState("ready");
+    } catch {
+      setGuestsState("error");
+    }
+  }, [vendorId, today]);
+
   useEffect(() => { loadItems(); }, [loadItems]);
+  useEffect(() => { loadGuests(); }, [loadGuests]);
   useEffect(() => { if (vendorId) loadRows(); }, [vendorId, loadRows]);
 
   const respond = async (itemId: number, decision: "accept" | "reject") => {
@@ -120,7 +145,7 @@ export default function VendorTodayPage() {
     }
   };
 
-  if (resolving) return <Loading />;
+  if (resolving || kind === "agency") return <Loading />;
 
   if (vendorId === null) {
     return (
@@ -140,7 +165,7 @@ export default function VendorTodayPage() {
     <div className="max-w-2xl mx-auto px-4 pb-24 space-y-8">
       <header>
         <Typography variant="h1" className="text-2xl sm:text-3xl font-bold text-slate-900 leading-tight">Today</Typography>
-        <p className="text-slate-500 text-sm mt-1">Answer requests and tell travelers what you have left.</p>
+        <p className="text-slate-500 text-sm mt-1">Answer requests, see who arrives today, and say what you have left.</p>
       </header>
 
       <PayoutBanner />
@@ -170,6 +195,35 @@ export default function VendorTodayPage() {
         {itemsState === "ready" && items.map((item) => (
           <PendingRequestCard key={item.id} item={item} busy={respondingId === item.id} onRespond={respond} />
         ))}
+      </section>
+
+      {/* Guests arriving today */}
+      <section aria-label="Today's guests" className="space-y-3" data-testid="today-guests">
+        <h2 className="text-base font-bold text-slate-900">Today&apos;s guests</h2>
+        {guestsState === "loading" && <div className="h-16 rounded-2xl bg-white border border-slate-100 animate-pulse" />}
+        {guestsState === "error" && (
+          <div className="p-5 rounded-2xl bg-white border border-red-100 text-center">
+            <p className="text-sm text-red-600 mb-3">Could not load today&apos;s guests.</p>
+            <Button variant="outline" onClick={loadGuests} className="min-h-[44px] px-6 rounded-xl text-xs font-bold">Try again</Button>
+          </div>
+        )}
+        {guestsState === "ready" && guests.length === 0 && (
+          <p className="p-4 rounded-2xl bg-white border border-dashed border-slate-200 text-sm text-slate-600">No guests arriving today.</p>
+        )}
+        {guestsState === "ready" && guests.map((b) => {
+          const stage = stageOf(b);
+          const name = [b.user?.firstName, b.user?.lastName].filter(Boolean).join(" ") || "Guest";
+          return (
+            <Link key={b.id} href={`/vendor/bookings/${b.id}`} data-testid="today-guest"
+              className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-100 shadow-sm hover:border-emerald-200">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-900 truncate">{name}</p>
+                <p className="text-xs text-slate-500 truncate">#{b.id} · {b.directService?.name || b.package?.name || "Booking"} · {b.guestCount} guest{b.guestCount === 1 ? "" : "s"}</p>
+              </div>
+              <span className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold ${VENDOR_STAGE_BADGE[stage]}`}>{VENDOR_STAGE_CHIP[stage]}</span>
+            </Link>
+          );
+        })}
       </section>
 
       {/* Availability for the chosen day */}

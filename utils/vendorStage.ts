@@ -108,3 +108,17 @@ export function phoneHiddenReason(stage: VendorStage): string {
   if (stage === "cancelled") return "Not shared: this booking is closed";
   return "Not shared for this booking";
 }
+
+/**
+ * Today's guests on the host's Today page (UX audit H5): bookings whose
+ * travel date is `isoDate` (YYYY-MM-DD, India time) and that are still on —
+ * confirmed, or accepted and waiting for the traveller's fee. Never a
+ * cancelled, expired or declined booking.
+ */
+export function guestsArrivingOn<T extends { travelDate?: string | null; vendorStage?: string; status?: string }>(bookings: T[], isoDate: string): T[] {
+  return bookings.filter((b) => {
+    const d = String(b.travelDate ?? "").slice(0, 10);
+    const st = stageOf(b);
+    return d === isoDate && (st === "confirmed" || st === "awaiting_payment" || st === "completed");
+  });
+}

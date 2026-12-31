@@ -42,3 +42,16 @@ test('H6: after Accept the host is told the true next step', async () => {
   assert.match(phoneHiddenReason('needs_response'), /after you accept and the traveller pays/);
   assert.doesNotMatch(phoneHiddenReason('awaiting_payment'), /after you accept/);
 });
+
+test("H5: Today's guests = arriving today and still on", async () => {
+  const { guestsArrivingOn } = await import('../../utils/vendorStage.ts');
+  const list = [
+    { id: 1, travelDate: '2026-12-31', vendorStage: 'confirmed' },
+    { id: 2, travelDate: '2026-12-31', vendorStage: 'awaiting_payment' },
+    { id: 3, travelDate: '2026-12-31', vendorStage: 'cancelled' },
+    { id: 4, travelDate: '2026-12-31', status: 'EXPIRED' },
+    { id: 5, travelDate: '2027-01-01', vendorStage: 'confirmed' },
+    { id: 6, travelDate: '2026-12-31', vendorStage: 'needs_response' },
+  ];
+  assert.deepEqual(guestsArrivingOn(list, '2026-12-31').map((b) => b.id), [1, 2]);
+});
