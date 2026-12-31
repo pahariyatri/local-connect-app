@@ -204,7 +204,22 @@ export default function ServiceDetailsPage() {
               <Icon name="map-pin" className="h-4 w-4 shrink-0" />
               <span className="capitalize">{service.location.city}</span>
               {service.location.state && <span>· {service.location.state}</span>}
+              {/* T13: the listing's own area pin (not an exact address). */}
+              {service.location.latitude != null && service.location.longitude != null && (
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${service.location.latitude},${service.location.longitude}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="service-area-map"
+                  className="ml-1 inline-flex min-h-11 items-center font-semibold text-emerald-700 underline underline-offset-2"
+                >
+                  Area on map
+                </a>
+              )}
             </p>
+          )}
+          {service.location.latitude != null && (
+            <p className="text-xs text-slate-500">Ask your host for exact directions once your booking is confirmed.</p>
           )}
 
           <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-y border-slate-200 py-4">
