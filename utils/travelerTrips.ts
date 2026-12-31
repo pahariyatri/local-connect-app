@@ -104,3 +104,19 @@ export function tripPhoto(b: { items?: { status?: string | null; service?: { thu
   }
   return null;
 }
+
+/**
+ * T9: profile numbers from PAID bookings only (fee captured: CONFIRMED,
+ * TRAVEL_IN_PROGRESS, COMPLETED). An unpaid, expired or cancelled request is
+ * not a trip and no money was spent on it.
+ *  trips     — paid bookings
+ *  completed — COMPLETED
+ *  spent     — Σ (service total + reservation fee) of paid bookings, paise-exact
+ */
+export function profileStats(
+  bookings: { status: string; totalAmount?: number | string | null; reservationFeeAmount?: number | string | null }[],
+): { trips: number; completed: number; spent: number } {
+  const paid = bookings.filter((b) => PAID_STATUSES.includes(b.status));
+  const paise = paid.reduce((sum, b) => sum + Math.round((Number(b.totalAmount) || 0) * 100) + Math.round((Number(b.reservationFeeAmount) || 0) * 100), 0);
+  return { trips: paid.length, completed: paid.filter((b) => b.status === "COMPLETED").length, spent: paise / 100 };
+}

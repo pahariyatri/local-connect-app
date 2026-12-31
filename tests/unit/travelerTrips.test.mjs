@@ -53,3 +53,18 @@ test('card photo is the listing photo, skipping replaced items and the API place
   assert.equal(tripPhoto({ items: [{ status: 'PENDING', service: { thumbnail: null, images: ['https://x/g.jpg'] } }] }), 'https://x/g.jpg');
   assert.equal(tripPhoto({}), null);
 });
+
+import { profileStats } from '../../utils/travelerTrips.ts';
+
+test('T9 profile counts paid bookings only (unpaid #58/#44-style requests excluded)', () => {
+  const s = profileStats([
+    { status: 'CREATED', totalAmount: 6000, reservationFeeAmount: 300 },        // unpaid
+    { status: 'PAYMENT_PENDING', totalAmount: 4000, reservationFeeAmount: 200 }, // unpaid
+    { status: 'EXPIRED', totalAmount: 2800, reservationFeeAmount: 140 },
+    { status: 'CANCELLED', totalAmount: 2800, reservationFeeAmount: 140 },
+    { status: 'CONFIRMED', totalAmount: '5000.00', reservationFeeAmount: '250.00' },
+    { status: 'COMPLETED', totalAmount: 6004, reservationFeeAmount: 300.2 },
+  ]);
+  assert.deepEqual(s, { trips: 2, completed: 1, spent: 11554.2 });
+  assert.deepEqual(profileStats([]), { trips: 0, completed: 0, spent: 0 });
+});
