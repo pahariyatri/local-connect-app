@@ -500,7 +500,7 @@ function CheckoutPageContent() {
         {canPay && (
           <p className="mb-4 px-1 text-xs text-slate-500 leading-relaxed">
             If your host declines, the reservation fee is refunded in full.{' '}
-            <Link href={`/terms-conditions`} className="font-bold text-emerald-700 underline underline-offset-2">Terms &amp; refunds</Link>
+            <Link href={`/terms-conditions`} className="inline-flex min-h-11 items-center font-bold text-emerald-700 underline underline-offset-2">Terms &amp; refunds</Link>
           </p>
         )}
 

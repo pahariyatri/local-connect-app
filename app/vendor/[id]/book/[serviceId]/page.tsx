@@ -678,7 +678,7 @@ function BookServicePageContent() {
         )}
         </>)}
         {!requestOnly && <p className="text-xs text-slate-500">
-          <Link href={requestHref(service.pricingUnit, host.hometown)} className="font-semibold text-emerald-700 underline underline-offset-2" data-testid="booking-request-link">
+          <Link href={requestHref(service.pricingUnit, host.hometown)} className="inline-flex min-h-11 items-center font-semibold text-emerald-700 underline underline-offset-2" data-testid="booking-request-link">
             Need something different? Send a request
           </Link>
         </p>}
