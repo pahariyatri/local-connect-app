@@ -18,3 +18,11 @@ test('service CTA names the dates when known', () => {
   assert.equal(serviceCtaLabel({ isStay: false, isBike: true }), 'Choose pickup & return');
   assert.equal(serviceCtaLabel({ isStay: false, isBike: false, date: '2027-02-03' }), 'Book 3 Feb');
 });
+
+test('R2-M8: explore filter summary', async () => {
+  const { exploreFilterSummary } = await import('../../utils/bookingLabels.ts');
+  assert.deepEqual(exploreFilterSummary({}), { count: 0, text: '' });
+  assert.deepEqual(exploreFilterSummary({ date: '2027-02-03', endDate: '2027-02-05', guests: 2, maxPrice: 3000 }), { count: 3, text: '3–5 Feb · 2 guests · up to ₹3,000' });
+  assert.deepEqual(exploreFilterSummary({ guests: 1, maxPrice: 0 }), { count: 0, text: '' });
+  assert.deepEqual(exploreFilterSummary({ date: '2027-02-03', endDate: '2027-02-01' }), { count: 1, text: '3 Feb' });
+});

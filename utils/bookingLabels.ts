@@ -30,3 +30,13 @@ export function serviceCtaLabel(opts: { isStay: boolean; isBike: boolean; date?:
   if (opts.isBike) return "Choose pickup & return";
   return "Choose a date";
 }
+
+/** R2-M8: one line under the collapsed Explore "Filters" button, e.g. "3–5 Feb · 2 guests · up to ₹3,000". */
+export function exploreFilterSummary(f: { date?: string; endDate?: string; guests?: number; maxPrice?: number }): { count: number; text: string } {
+  const parts: string[] = [];
+  const range = shortDateRange(f.date, f.endDate && f.date && f.endDate > f.date ? f.endDate : null);
+  if (range) parts.push(range);
+  if (f.guests && f.guests > 1) parts.push(`${f.guests} guests`);
+  if (f.maxPrice && f.maxPrice > 0) parts.push(`up to ₹${f.maxPrice.toLocaleString("en-IN")}`);
+  return { count: parts.length, text: parts.join(" · ") };
+}
