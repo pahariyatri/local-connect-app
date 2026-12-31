@@ -19,6 +19,7 @@ import SupportContact from "../components/molecules/SupportContact";
 import { formatDate } from "@/utils/date";
 import PriceSplit from "../components/molecules/PriceSplit";
 import { formatINRWithSymbol } from "@/utils/price";
+import { cancellationRuleLine, HOST_DECLINE_REFUND, REQUEST_AFTER_FEE } from "@/utils/cancellation";
 
 const RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
 
@@ -64,6 +65,8 @@ interface CheckoutRecap {
   guests: number;
   servicesTotal: number;
   cancellationPolicy: string;
+  /** R4-D3: "Free cancellation until … After that the fee is not refunded." */
+  cancelRule: string;
 }
 
 function toRecap(b: any): CheckoutRecap | null {
@@ -90,6 +93,7 @@ function toRecap(b: any): CheckoutRecap | null {
     guests: Number(b.guestCount) || 1,
     servicesTotal: Number(b.totalAmount) || 0,
     cancellationPolicy: typeof policy === 'string' ? policy : '',
+    cancelRule: cancellationRuleLine(b.cancellation),
   };
 }
 const PENDING_POLL_MAX = 12; // ~1 minute of automatic checks, then manual only
@@ -499,7 +503,8 @@ function CheckoutPageContent() {
             as the "what happens next" explainer, not just a pre-charge notice. */}
         {canPay && (
           <p className="mb-4 px-1 text-xs text-slate-500 leading-relaxed">
-            If your host declines, the reservation fee is refunded in full.{' '}
+            <span data-testid="checkout-d1-copy">{REQUEST_AFTER_FEE} {HOST_DECLINE_REFUND}</span>{' '}
+            {recap?.cancelRule && <span data-testid="checkout-cancel-rule">{recap.cancelRule}{' '}</span>}
             <Link href={`/terms-conditions`} className="inline-flex min-h-11 items-center font-bold text-emerald-700 underline underline-offset-2">Terms &amp; refunds</Link>
           </p>
         )}

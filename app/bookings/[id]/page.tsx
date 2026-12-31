@@ -24,6 +24,7 @@ import { formatShort } from "../../components/molecules/StayCalendar";
 import { nightsBetween } from "@/lib/tripDates";
 import PinOffer from "../../components/molecules/PinOffer";
 import type { Vendor } from "../../results/components/VendorSelectionCard";
+import { cancellationRuleLine, cancelConfirmText, canCancelPaid, HOST_DECLINE_REFUND, type CancellationTerms } from "@/utils/cancellation";
 
 type BookingStatus =
   | 'CREATED' | 'REPLACEMENT_REQUIRED' | 'VENDOR_REJECTED' | 'VENDOR_ACCEPTED'
@@ -315,10 +316,14 @@ export default function BookingDetailPage() {
     : status === 'PAYMENT_PENDING' && payDisplay === null ? 'Checking your payment…'
     : status === 'PAYMENT_FAILED' || payDisplay === 'FAILED' || payDisplay === 'CANCELLED' ? `Your last payment didn't go through. Pay the ${feeText}reservation fee to confirm.`
     : hostAcceptedUnpaid ? `Your host accepted. Pay the ${feeText}reservation fee to confirm.`
-    : `Pay the ${feeText}reservation fee to confirm. Your host already has your request.`;
+    : `Pay the ${feeText}reservation fee to send your request to the host.`;
   // Unpaid requests can be cancelled by the traveller: nothing has been charged.
   // Never while a payment is being verified (money may have moved).
-  const canCancel = isUnpaid && (status !== 'PAYMENT_PENDING' || !!pay?.retryable);
+  // R4-D3: a paid booking can be cancelled too; the API says whether the fee comes back.
+  const cancellation: CancellationTerms | null = (booking as any)?.cancellation ?? null;
+  const paidCancel = !isPartner && canCancelPaid(cancellation);
+  const canCancel = paidCancel || (isUnpaid && (status !== 'PAYMENT_PENDING' || !!pay?.retryable));
+  const cancelRule = !isPartner ? cancellationRuleLine(cancellation) : '';
   // Dates and party, from the booking itself.
   const endDate = typeof booking?.metadata?.endDate === 'string' ? booking.metadata.endDate.slice(0, 10) : '';
   const startDate = typeof booking?.travelDate === 'string' ? booking.travelDate.slice(0, 10) : '';
@@ -398,18 +403,13 @@ export default function BookingDetailPage() {
           </div>
         </div>
 
-        {/* No self-service cancel action yet — the API supports it
-            (POST /booking/:id/cancel) but there's no UI for it. Until that's
-            built, point people at support/policy rather than promising
-            something that isn't there or an instant refund timeline we don't
-            control (Razorpay processes refunds on their own schedule). */}
-        {isReserved && (
-          <p className="mb-6 text-xs text-slate-400 font-medium text-center">
-            Need to cancel?{" "}
-            <Link href={`/terms-conditions`} className="text-emerald-600 font-bold hover:text-emerald-700">
-              See the cancellation &amp; refund terms
+        {/* R4-D3: the cancellation rule and the exact cut-off, before any cancel. */}
+        {cancelRule && !isClosed && (paidCancel || isUnpaid) && (
+          <p className="mb-6 text-xs text-slate-500 font-medium text-center leading-relaxed" data-testid="cancellation-rule">
+            {cancelRule} {HOST_DECLINE_REFUND}{" "}
+            <Link href={`/terms-conditions`} className="inline-flex min-h-11 items-center font-bold text-emerald-700 underline underline-offset-2">
+              Terms &amp; refunds
             </Link>
-            {" "}or use the support link below — refunds are reviewed, not instant.
           </p>
         )}
 
@@ -541,11 +541,16 @@ export default function BookingDetailPage() {
           <div className="mb-6 text-center" data-testid="booking-cancel">
             {cancelStep === 'idle' ? (
               <button type="button" onClick={handleCancel} className="min-h-11 px-4 text-sm font-semibold text-slate-600 underline underline-offset-2 hover:text-slate-900">
-                Cancel this request
+                {paidCancel ? 'Cancel this booking' : 'Cancel this request'}
               </button>
             ) : (
               <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 text-sm space-y-3">
-                <p className="text-slate-700">Cancel this request? Nothing has been charged.</p>
+                <p className="text-slate-700" data-testid="cancel-confirm-text">
+                  {paidCancel ? cancelConfirmText(cancellation, feeAmount != null ? `the ${formatINRWithSymbol(feeAmount)} fee` : undefined) : cancelConfirmText(null)}
+                </p>
+                {paidCancel && cancellation?.policy === 'FULL_REFUND' && (
+                  <p className="text-xs text-slate-500">Refunds go back to the card or UPI you paid with. Your bank can take a few working days to show it.</p>
+                )}
                 <div className="flex gap-2 justify-center">
                   <button type="button" onClick={handleCancel} disabled={cancelStep === 'busy'} className="min-h-11 px-4 rounded-xl bg-slate-900 text-white text-sm font-semibold disabled:opacity-50">
                     {cancelStep === 'busy' ? 'Cancelling…' : 'Yes, cancel'}
