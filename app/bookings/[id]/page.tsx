@@ -15,6 +15,7 @@ import { getPaymentStatus, type PaymentStatusView } from "@/services/paymentServ
 import { discoverServices, buildDiscoveryParams, mapServicesToVendors, EMPTY_VENDORS } from "@/services/vendorService";
 import DiscoveryDrawer from "../../components/molecules/DiscoveryDrawer";
 import SupportContact from "../../components/molecules/SupportContact";
+import { expiredBookingMessage } from "@/lib/status-labels";
 import type { Vendor } from "../../results/components/VendorSelectionCard";
 
 type BookingStatus =
@@ -49,6 +50,7 @@ interface BookingData {
   items?: BookingItemData[];
   createdAt: string;
   source?: string;
+  metadata?: { closeReason?: string } | null;
 }
 
 // PAYMENT-FIRST MODEL (2026-09, see DECISION_LOG.md): a traveler pays the
@@ -336,7 +338,7 @@ export default function BookingDetailPage() {
               {!isPartner && waitingForHost && "Your reservation fee is paid. The host has not accepted yet — if they decline, the fee is refunded."}
               {!isPartner && status === 'CONFIRMED' && !waitingForHost && "Payment completed — we're handling the confirmations for you. Local partner contacts appear below as they confirm."}
               {status === 'VENDOR_REJECTED' && 'This booking could not be confirmed by local partners.'}
-              {status === 'EXPIRED' && 'Local partners did not respond in time.'}
+              {status === 'EXPIRED' && expiredBookingMessage(booking?.metadata?.closeReason)}
               {status === 'CANCELLED' && 'This booking was cancelled.'}
             </p>
           </div>
