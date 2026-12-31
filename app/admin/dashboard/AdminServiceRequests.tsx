@@ -226,7 +226,27 @@ export default function AdminServiceRequests() {
         {demand.length === 0 ? (
           <p className="text-sm text-slate-600">No requests in the last 30 days.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* M9: on phones the six-column table was cut off at 390px —
+              stacked rows there, the table from sm up. */}
+          <ul className="sm:hidden divide-y divide-slate-100" data-testid="demand-list-mobile">
+            {demand.map((d, i) => (
+              <li key={i} className="py-3" data-testid="demand-row-mobile">
+                <p className="text-sm font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                  {d.place} · <span className="font-normal text-slate-700">{REQUEST_CATEGORY_LABEL[d.category as keyof typeof REQUEST_CATEGORY_LABEL] || d.category}</span>
+                </p>
+                <dl className="mt-2 grid grid-cols-4 gap-2 text-center">
+                  {([["Requests", d.total], ["Open", d.open], ["Matched", d.matched], ["Travelers", d.guests]] as const).map(([k, v]) => (
+                    <div key={k} className="rounded-xl bg-slate-50 px-1 py-1.5">
+                      <dt className="text-[11px] text-slate-500">{k}</dt>
+                      <dd className="text-sm font-semibold text-slate-900">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs text-slate-500"><th className="py-2 pr-3">Place</th><th className="py-2 pr-3">Category</th><th className="py-2 pr-3 text-right">Requests</th><th className="py-2 pr-3 text-right">Open</th><th className="py-2 pr-3 text-right">Matched</th><th className="py-2 text-right">Travelers</th></tr></thead>
               <tbody>
@@ -243,6 +263,7 @@ export default function AdminServiceRequests() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 
