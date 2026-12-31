@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import UserAvatar from './UserAvatar';
+import { useVendorKind } from '@/hooks/useVendorKind';
+import type { VendorKind } from '@/utils/vendorHome';
 
 type Role = 'Admin' | 'Vendor' | 'User' | string;
 
@@ -20,7 +22,7 @@ const ROLE_BADGE: Record<string, string> = {
   User: 'bg-emerald-100 text-emerald-800',
 };
 
-function linksFor(role: Role): { href: string; label: string }[] {
+function linksFor(role: Role, kind: VendorKind | null): { href: string; label: string }[] {
   if (role === 'Admin') {
     return [
       { href: '/admin/dashboard', label: 'Admin dashboard' },
@@ -29,9 +31,18 @@ function linksFor(role: Role): { href: string; label: string }[] {
       { href: '/profile', label: 'My profile' },
     ];
   }
+  if (/vendor|host|broker/i.test(role) && kind === 'agency') {
+    // Travel agent (A1): requests, partners and replies; no homestay pieces.
+    return [
+      { href: '/vendor/requests', label: 'Requests near you' },
+      { href: '/vendor/partnerships', label: 'My network' },
+      { href: '/vendor/partnerships/add', label: 'Find partners' },
+      { href: '/profile/vendor', label: 'Business profile' },
+      { href: '/profile', label: 'My profile' },
+    ];
+  }
   if (/vendor|host|broker/i.test(role)) {
     return [
-      { href: '/vendor/dashboard', label: 'Vendor dashboard' },
       { href: '/vendor/today', label: 'Today' },
       { href: '/vendor/bookings', label: 'Bookings' },
       { href: '/vendor/requests', label: 'Requests near you' },
@@ -59,6 +70,7 @@ export default function AccountMenu({ user, accountLabel, logoutLabel, onLogout 
   const ref = useRef<HTMLDivElement>(null);
   const role: Role = user.role || 'User';
   const roleKey = /vendor|host|broker/i.test(role) ? 'Vendor' : role === 'Admin' ? 'Admin' : 'User';
+  const { kind } = useVendorKind(roleKey === 'Vendor');
 
   useEffect(() => {
     if (!open) return;
@@ -105,7 +117,7 @@ export default function AccountMenu({ user, accountLabel, logoutLabel, onLogout 
             </div>
           </div>
           <div className="py-1">
-            {linksFor(role).map((l) => (
+            {linksFor(role, kind).map((l) => (
               <Link
                 key={l.href}
                 href={l.href}

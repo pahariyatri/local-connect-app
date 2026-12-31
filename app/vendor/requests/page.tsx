@@ -5,7 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import Loading from "@/app/components/atoms/Loading";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { REQUEST_CATEGORY_LABEL, answerServiceRequest, getVendorOpenRequests } from "@/services/serviceRequestService";
-import { REGIONS } from "@/services/partnershipService";
+import { REGIONS, getMyPartnerships, type Partnership } from "@/services/partnershipService";
+import { useVendorKind } from "@/hooks/useVendorKind";
+import { agentHomeCounts } from "@/utils/vendorHome";
 import { toApiUiError } from "@/utils/apiErrors";
 import { formatDate } from "@/utils/date";
 import { formatInr } from "@/utils/vendorStage";
@@ -19,6 +21,15 @@ import { parseOfferPrice } from "@/utils/requestStatus";
  */
 export default function VendorRequestsPage() {
   const { vendorId, resolving } = useMyVendorId();
+  // A travel agent's home (A1): requests, partners and replies.
+  const { kind } = useVendorKind(!!vendorId);
+  const [partnerships, setPartnerships] = useState<Partnership[] | null>(null);
+  useEffect(() => {
+    if (kind !== "agency") return;
+    let cancelled = false;
+    getMyPartnerships().then((p) => { if (!cancelled) setPartnerships(p); }).catch(() => { if (!cancelled) setPartnerships(null); });
+    return () => { cancelled = true; };
+  }, [kind]);
   const [rows, setRows] = useState<any[]>([]);
   const [cities, setCities] = useState<string[]>([]);
   const [regions, setRegions] = useState<string[]>([]);
@@ -98,6 +109,27 @@ export default function VendorRequestsPage() {
         </p>
       </header>
 
+      {kind === "agency" && (() => {
+        const c = agentHomeCounts(partnerships ?? [], rows);
+        const tile = "flex flex-col justify-between min-h-[72px] p-3 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300";
+        return (
+          <nav aria-label="Your network" className="grid grid-cols-3 gap-2 mb-6" data-testid="agent-home-strip">
+            <Link href="/vendor/partnerships" className={tile}>
+              <span className="text-xl font-bold text-slate-900">{partnerships ? c.partners : "…"}</span>
+              <span className="text-xs font-semibold text-slate-600">Partners</span>
+            </Link>
+            <Link href="/vendor/partnerships" className={tile}>
+              <span className="text-xl font-bold text-slate-900">{partnerships ? c.waiting : "…"}</span>
+              <span className="text-xs font-semibold text-slate-600">Waiting for you</span>
+            </Link>
+            <a href="#requests-list" className={tile}>
+              <span className="text-xl font-bold text-slate-900">{state === "ready" ? c.replies : "…"}</span>
+              <span className="text-xs font-semibold text-slate-600">Your replies</span>
+            </a>
+          </nav>
+        );
+      })()}
+
       {error && <p role="alert" className="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>}
       {state === "loading" && <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="h-28 rounded-2xl bg-white border border-slate-100 animate-pulse" />)}</div>}
 
@@ -121,7 +153,7 @@ export default function VendorRequestsPage() {
         </div>
       )}
 
-      <ul className="space-y-3 pb-16">
+      <ul id="requests-list" className="space-y-3 pb-16">
         {rows.map((r) => {
           const d = r.details || {};
           const ans = r.myAnswer;
