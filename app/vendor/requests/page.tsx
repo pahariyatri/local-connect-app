@@ -9,7 +9,7 @@ import { REGIONS, getMyPartnerships, type Partnership } from "@/services/partner
 import { useVendorKind } from "@/hooks/useVendorKind";
 import { agentHomeCounts } from "@/utils/vendorHome";
 import { toApiUiError } from "@/utils/apiErrors";
-import { formatDate } from "@/utils/date";
+import { formatDate, formatDateRange } from "@/utils/date";
 import { formatInr } from "@/utils/vendorStage";
 import { parseOfferPrice } from "@/utils/requestStatus";
 
@@ -114,15 +114,18 @@ export default function VendorRequestsPage() {
         const tile = "flex flex-col justify-between min-h-[72px] p-3 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300";
         return (
           <nav aria-label="Your network" className="grid grid-cols-3 gap-2 mb-6" data-testid="agent-home-strip">
-            <Link href="/vendor/partnerships" className={tile}>
+            <Link href="/vendor/partnerships" className={tile} data-testid="agent-strip-partners">
               <span className="text-xl font-bold text-slate-900">{partnerships ? c.partners : "…"}</span>
-              <span className="text-xs font-semibold text-slate-600">Partners</span>
+              <span className="text-xs font-semibold text-slate-600">
+                Partners{partnerships && c.invites > 0 ? ` · ${c.invites} invite${c.invites === 1 ? "" : "s"}` : ""}
+              </span>
             </Link>
-            <Link href="/vendor/partnerships" className={tile}>
-              <span className="text-xl font-bold text-slate-900">{partnerships ? c.waiting : "…"}</span>
+            {/* Requests near you not answered yet: the same cards that show "I can serve this" (NEW-5). */}
+            <a href="#requests-list" className={tile} data-testid="agent-strip-waiting">
+              <span className="text-xl font-bold text-slate-900">{state === "ready" ? c.waiting : "…"}</span>
               <span className="text-xs font-semibold text-slate-600">Waiting for you</span>
-            </Link>
-            <a href="#requests-list" className={tile}>
+            </a>
+            <a href="#requests-list" className={tile} data-testid="agent-strip-replies">
               <span className="text-xl font-bold text-slate-900">{state === "ready" ? c.replies : "…"}</span>
               <span className="text-xs font-semibold text-slate-600">Your replies</span>
             </a>
@@ -165,7 +168,7 @@ export default function VendorRequestsPage() {
               </h2>
               <p className="text-xs text-slate-600 mt-1">
                 {r.guests} traveler{r.guests === 1 ? "" : "s"}
-                {r.startDate ? ` · ${formatDate(r.startDate)}${r.endDate ? ` – ${formatDate(r.endDate)}` : ""}` : " · dates flexible"}
+                {r.startDate ? ` · ${formatDateRange(r.startDate, r.endDate)}` : " · dates flexible"}
                 {d.from || d.to ? ` · ${d.from || "?"} → ${d.to || "?"}${d.tripType === "return" ? " (return)" : ""}` : ""}
                 {d.rooms ? ` · ${d.rooms} room${d.rooms === 1 ? "" : "s"}` : ""}
                 {d.plan?.destinations?.length ? ` · trip: ${d.plan.destinations.join(" → ")}` : ""}
