@@ -51,7 +51,14 @@ export function tripTab(b: TripLike, today: string): TripTab {
  * One traveller-facing status per booking. Every string here is listed in
  * the Agent 2 report so the shared labels file can adopt them.
  */
-export function tripStatusLabel(b: TripLike, today: string): string {
+/**
+ * R2-T6 rule: PAYMENT_PENDING only means a Razorpay order was created (the
+ * traveller opened the payment window at least once); it does NOT mean money
+ * is moving. So it reads "Payment due" like any unpaid request. "Payment in
+ * progress" is shown only when the payment-status check says the payment is
+ * being verified (`paymentVerifying`, booking detail only).
+ */
+export function tripStatusLabel(b: TripLike, today: string, opts: { paymentVerifying?: boolean } = {}): string {
   const items = activeItems(b);
   if (b.source === "PARTNER" && !CLOSED_STATUSES.includes(b.status) && b.status !== "COMPLETED") {
     if (items.some((i) => i.status === "REJECTED")) return "Partner declined";
@@ -59,12 +66,13 @@ export function tripStatusLabel(b: TripLike, today: string): string {
     return "Partner request";
   }
   switch (b.status) {
+    case "PAYMENT_PENDING":
+      if (opts.paymentVerifying) return "Payment in progress";
+      return tripTab(b, today) === "closed" ? "Date passed" : "Payment due";
     case "CREATED":
     case "PAYMENT_FAILED":
     case "VENDOR_ACCEPTED":
       return tripTab(b, today) === "closed" ? "Date passed" : "Payment due";
-    case "PAYMENT_PENDING":
-      return tripTab(b, today) === "closed" ? "Date passed" : "Payment in progress";
     case "REPLACEMENT_REQUIRED":
       return "Action needed";
     case "CONFIRMED":

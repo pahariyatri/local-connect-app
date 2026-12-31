@@ -32,7 +32,10 @@ test('live requests dated today or later are Upcoming', () => {
 
 test('unpaid reads "Payment due", never "Pending" or "Processing"', () => {
   for (const s of ['CREATED', 'PAYMENT_FAILED', 'VENDOR_ACCEPTED']) assert.equal(tripStatusLabel(b(s, '2027-02-10'), today), 'Payment due', s);
-  assert.equal(tripStatusLabel(b('PAYMENT_PENDING', '2027-02-10'), today), 'Payment in progress');
+  // R2-T6: an open Razorpay order is not a payment in progress.
+  assert.equal(tripStatusLabel(b('PAYMENT_PENDING', '2027-02-10'), today), 'Payment due');
+  assert.equal(tripStatusLabel(b('PAYMENT_PENDING', '2027-02-10'), today, { paymentVerifying: true }), 'Payment in progress');
+  assert.equal(tripStatusLabel(b('CREATED', '2027-02-10'), today, { paymentVerifying: true }), 'Payment due');
 });
 
 test('paid but host has not answered is not called Confirmed', () => {
