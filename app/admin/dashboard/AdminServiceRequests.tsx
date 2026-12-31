@@ -12,7 +12,7 @@ import {
 } from "@/services/serviceRequestService";
 import { toApiUiError } from "@/utils/apiErrors";
 import { ApiClientError } from "@/lib/apiClient";
-import { formatDate } from "@/utils/vendorStage";
+import { formatDate } from "@/utils/date";
 import { searchDiscoveryServices } from "@/services/searchService";
 import { createManualBooking } from "@/services/adminService";
 import Modal from "../../components/atoms/Modal";

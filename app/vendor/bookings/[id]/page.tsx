@@ -7,7 +7,8 @@ import Loading from "@/app/components/atoms/Loading";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { getVendorBookingDetail, respondToBookingItem, updateBookingItemFulfilment } from "@/services/bookingService";
 import { toApiUiError } from "@/utils/apiErrors";
-import { ITEM_STATUS_LABEL, VENDOR_STAGE_BADGE, VENDOR_STAGE_LABEL, formatDate, formatInr, stageOf } from "@/utils/vendorStage";
+import { ITEM_STATUS_LABEL, VENDOR_STAGE_BADGE, VENDOR_STAGE_LABEL, bookingAmountLabel, formatInr, stageOf } from "@/utils/vendorStage";
+import { formatDate } from "@/utils/date";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -138,7 +139,7 @@ export default function VendorBookingDetailPage() {
           <div className="rounded-2xl bg-slate-50 p-3"><p className="text-[11px] text-slate-500">Travel date</p><p className="text-sm font-bold text-slate-900">{formatDate(booking.travelDate)}</p></div>
           <div className="rounded-2xl bg-slate-50 p-3"><p className="text-[11px] text-slate-500">Until</p><p className="text-sm font-bold text-slate-900">{formatDate(booking.endDate)}</p></div>
           <div className="rounded-2xl bg-slate-50 p-3"><p className="text-[11px] text-slate-500">Guests</p><p className="text-sm font-bold text-slate-900">{booking.guestCount}</p></div>
-          <div className="rounded-2xl bg-emerald-50 p-3"><p className="text-[11px] text-emerald-800">Your amount</p><p className="text-sm font-bold text-emerald-700">{formatInr(booking.vendorAmount)}</p></div>
+          <div className="rounded-2xl bg-emerald-50 p-3"><p className="text-[11px] text-emerald-800">Your amount</p><p className="text-sm font-bold text-emerald-700">{bookingAmountLabel(booking)}</p></div>
         </div>
       </header>
 

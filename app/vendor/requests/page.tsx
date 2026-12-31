@@ -7,7 +7,7 @@ import { useMyVendorId } from "@/hooks/useMyVendorId";
 import { REQUEST_CATEGORY_LABEL, answerServiceRequest, getVendorOpenRequests } from "@/services/serviceRequestService";
 import { REGIONS } from "@/services/partnershipService";
 import { toApiUiError } from "@/utils/apiErrors";
-import { formatDate } from "@/utils/vendorStage";
+import { formatDate } from "@/utils/date";
 
 /**
  * Traveler requests in the vendor's own service cities (for a travel agency,

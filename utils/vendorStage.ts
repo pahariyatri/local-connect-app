@@ -1,4 +1,3 @@
-import { formatDate as formatDateShared } from "./date";
 /**
  * Vendor-facing booking stage, computed by the backend
  * (local-connect-api: src/feature/booking/vendor-booking-view.ts) and returned
@@ -64,5 +63,25 @@ export const ITEM_STATUS_LABEL: Record<string, string> = {
 
 export const formatInr = (n: number | string | null | undefined) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
-/** Same "12 Jan 2027" format as everywhere else (utils/date.ts, UX audit H2). */
-export const formatDate = (d: string | Date | null | undefined) => formatDateShared(d);
+/**
+ * Booking stages that still matter to the host: waiting for their answer,
+ * waiting for the traveller's fee, or confirmed. Cancelled / expired /
+ * declined and completed bookings are not "active" (UX audit H7).
+ */
+export const ACTIVE_VENDOR_STAGES: readonly VendorStage[] = ["needs_response", "awaiting_payment", "confirmed"];
+
+export function countActiveBookings(bookings: Array<{ vendorStage?: string; status?: string }>): number {
+  return bookings.filter((b) => ACTIVE_VENDOR_STAGES.includes(stageOf(b))).length;
+}
+
+/** Money the host has secured: confirmed (fee paid + accepted) or delivered. Never a cancelled booking. */
+export function securedEarnings(bookings: Array<{ vendorStage?: string; status?: string; vendorAmount?: number | string | null; totalAmount?: number | string | null }>): number {
+  return bookings
+    .filter((b) => ["confirmed", "completed"].includes(stageOf(b)))
+    .reduce((sum, b) => sum + Number(b.vendorAmount ?? b.totalAmount ?? 0), 0);
+}
+
+/** What a booking card shows as the host's amount: nothing for a closed booking. */
+export function bookingAmountLabel(b: { vendorStage?: string; status?: string; vendorAmount?: number | string | null; totalAmount?: number | string | null }): string {
+  return stageOf(b) === "cancelled" ? "No charge" : formatInr(b.vendorAmount ?? b.totalAmount);
+}

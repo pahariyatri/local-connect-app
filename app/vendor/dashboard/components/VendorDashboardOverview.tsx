@@ -7,7 +7,8 @@ import { getVendorBookings } from "@/services/bookingService";
 import { getVendorById, getMyVendor } from "@/services/vendorService";
 import { getServicesByVendor } from "@/services/catalogService";
 import { SERVICE_STATUS_BADGE, SERVICE_STATUS_LABEL, serviceStatus } from "@/utils/serviceStatus";
-import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, formatDate, stageOf } from "@/utils/vendorStage";
+import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, securedEarnings, stageOf } from "@/utils/vendorStage";
+import { formatDate } from "@/utils/date";
 
 interface VendorDashboardOverviewProps {
   dict: any;
@@ -121,9 +122,7 @@ export default function VendorDashboardOverview({ dict, onLoaded }: VendorDashbo
     );
   }
 
-  const totalRevenue = bookings
-    .filter((b) => ["confirmed", "completed"].includes(stageOf(b)))
-    .reduce((sum, b) => sum + Number(b.vendorAmount ?? b.totalAmount ?? 0), 0);
+  const totalRevenue = securedEarnings(bookings);
   const completedCount = bookings.filter((b) => stageOf(b) === "completed").length;
   // "Pending" on the dashboard = bookings that still need this vendor's answer.
   const pendingCount = bookings.filter((b) => stageOf(b) === "needs_response").length;

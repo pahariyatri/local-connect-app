@@ -11,7 +11,7 @@ import {
   type RequestStatus,
 } from "@/services/serviceRequestService";
 import { toApiUiError } from "@/utils/apiErrors";
-import { formatDate } from "@/utils/vendorStage";
+import { formatDate } from "@/utils/date";
 
 const OPEN: RequestStatus[] = ["new", "reviewing", "checking_vendors"];
 

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { adminCreateClaimLink, adminListPrebuiltVendors } from "@/services/prebuiltVendorService";
 import Pagination from "../../components/molecules/Pagination";
 import { toApiUiError } from "@/utils/apiErrors";
-import { formatDate } from "@/utils/vendorStage";
+import { formatDate } from "@/utils/date";
 
 /**
  * Pre-built vendor profiles (DECISION_LOG 2026-12-14): researched businesses

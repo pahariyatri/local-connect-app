@@ -9,7 +9,7 @@ import { useLocalizationContext } from "@/contexts/LocalizationContext";
 import Loading from "@/app/components/atoms/Loading";
 import { getVendorBookings, getVendorItems, respondToBookingItem, updateBookingItemFulfilment } from "@/services/bookingService";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
-import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, VendorStage, formatInr, stageOf } from "@/utils/vendorStage";
+import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, VendorStage, bookingAmountLabel, countActiveBookings, securedEarnings, stageOf } from "@/utils/vendorStage";
 import PendingRequestCard from "../components/PendingRequestCard";
 import { toApiUiError } from "@/utils/apiErrors";
 import { guestCountLabel } from "@/utils/price";
@@ -77,7 +77,6 @@ function ManageBookingsPageContent() {
   const userPickedFilter = useRef(false);
   const setFilter = (f: FilterKey) => { userPickedFilter.current = true; setFilterState(f); };
   const [bookings, setBookings] = useState<any[]>([]);
-  const [total, setTotal] = useState(0);
   const [state, setState] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -88,7 +87,6 @@ function ManageBookingsPageContent() {
     try {
       const result = await getVendorBookings(vendorId, { limit: 50 });
       setBookings(result.bookings);
-      setTotal(result.total);
       setState("ready");
     } catch (err) {
       setErrorMessage(toApiUiError(err, "We could not load your bookings.").message);
@@ -169,9 +167,9 @@ function ManageBookingsPageContent() {
 
   const filtered = filter === "all" ? bookings : bookings.filter((b) => stageOf(b) === filter);
   // Only money the vendor has actually secured: confirmed (fee paid + accepted) or delivered.
-  const totalRevenue = bookings
-    .filter((b) => ["confirmed", "completed"].includes(stageOf(b)))
-    .reduce((sum, b) => sum + Number(b.vendorAmount ?? b.totalAmount ?? 0), 0);
+  const totalRevenue = securedEarnings(bookings);
+  // "Active" = still needs the host or is confirmed; never cancelled/expired/declined (H7).
+  const activeCount = countActiveBookings(bookings);
 
   if (resolvingVendor) return <Loading />;
 
@@ -243,7 +241,7 @@ function ManageBookingsPageContent() {
         </div>
         <div className="p-6 bg-white rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between h-28">
           <p className="text-xs font-medium text-slate-400">{res.stats.active}</p>
-          <p className="text-2xl font-bold text-emerald-600">{total}</p>
+          <p className="text-2xl font-bold text-emerald-600" data-testid="bookings-active-count">{activeCount}</p>
         </div>
       </div>
 
@@ -410,7 +408,7 @@ function ManageBookingsPageContent() {
                       </div>
                       <div className="text-right">
                         <p className="text-xs font-medium text-slate-400 mb-0.5">{res.card.earnings}</p>
-                        <p className="text-base font-bold text-emerald-600">{formatInr(booking.vendorAmount ?? booking.totalAmount)}</p>
+                        <p className={`text-base font-bold ${stage === "cancelled" ? "text-slate-500" : "text-emerald-600"}`}>{bookingAmountLabel(booking)}</p>
                       </div>
                     </div>
 
@@ -533,7 +531,7 @@ function ManageBookingsPageContent() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-black text-emerald-600">{formatInr(booking.vendorAmount ?? booking.totalAmount)}</p>
+                        <p className={`text-sm font-black ${stage === "cancelled" ? "text-slate-500" : "text-emerald-600"}`}>{bookingAmountLabel(booking)}</p>
                       </div>
                     </Link>
                   );
