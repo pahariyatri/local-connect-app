@@ -7,8 +7,8 @@ import InlineConfirm from "./InlineConfirm";
 import { getStuckRefunds, postStuckRefundAction } from "@/services/adminService";
 import { toApiUiError } from "@/utils/apiErrors";
 import { formatINRWithSymbol } from "@/utils/price";
-import { bookingStatusLabel, stuckRefundKindLabel } from "@/lib/status-labels";
-import { ageLabel, confirmCopy, refundsNeedAttention, stuckRefundAction, type StuckRefundRow } from "@/lib/stuckRefunds";
+import { bookingStateLabel, stuckRefundKindLabel } from "@/lib/status-labels";
+import { ageLabel, confirmCopy, refundsNeedAttention, STUCK_PREVIEW, stuckRefundAction, visibleStuckRows, type StuckRefundRow } from "@/lib/stuckRefunds";
 
 const rupees = (v: unknown) => formatINRWithSymbol(v == null || v === "" ? null : (v as number | string));
 
@@ -25,6 +25,8 @@ export default function AdminStuckRefunds({ count, onChanged }: { count: number;
     const [notice, setNotice] = useState<string | null>(null);
     const [confirming, setConfirming] = useState<number | null>(null);
     const [acting, setActing] = useState<number | null>(null);
+    // Top 3 only by default so KPIs and the review queue stay near the top at 390 px.
+    const [expanded, setExpanded] = useState(false);
 
     const load = useCallback(async () => {
         try {
@@ -80,7 +82,7 @@ export default function AdminStuckRefunds({ count, onChanged }: { count: number;
             {state === "ready" && rows.length === 0 && <p className="text-sm text-slate-600">Nothing left to fix — the list is empty now.</p>}
 
             <ul className="space-y-3">
-                {rows.map((row) => {
+                {visibleStuckRows(rows, expanded).map((row) => {
                     const a = stuckRefundAction(row);
                     const busy = acting === row.paymentId;
                     return (
@@ -92,7 +94,7 @@ export default function AdminStuckRefunds({ count, onChanged }: { count: number;
                                     </p>
                                     <div className="mt-1 flex flex-wrap gap-1.5">
                                         <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200" title={row.kind}>{stuckRefundKindLabel(row.kind)}</span>
-                                        {row.bookingStatus && <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600" title={row.bookingStatus}>Booking: {bookingStatusLabel(row.bookingStatus)}</span>}
+                                        {row.bookingStatus && <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600" title={row.bookingStatus} data-testid="stuck-refund-booking-state">Booking: {bookingStateLabel({ status: row.bookingStatus, source: row.bookingSource, reservationFeeAmount: row.amount, itemStatuses: row.itemStatuses })}</span>}
                                         {(row.refundAttempts ?? 0) > 0 && <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">{row.refundAttempts} attempt{row.refundAttempts === 1 ? "" : "s"}</span>}
                                     </div>
                                     {/* A paid (SUCCESS) payment can carry a stale reason from an earlier attempt. */}
@@ -136,6 +138,17 @@ export default function AdminStuckRefunds({ count, onChanged }: { count: number;
                     );
                 })}
             </ul>
+            {rows.length > STUCK_PREVIEW && (
+                <button
+                    type="button"
+                    onClick={() => setExpanded((v) => !v)}
+                    aria-expanded={expanded}
+                    className="mt-3 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-emerald-800 hover:bg-slate-50"
+                    data-testid="stuck-refunds-toggle"
+                >
+                    {expanded ? "Show fewer" : `Show all (${rows.length})`}
+                </button>
+            )}
         </section>
     );
 }

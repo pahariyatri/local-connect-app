@@ -62,3 +62,12 @@ test('age and heading copy', () => {
   assert.equal(refundsNeedAttention(1), '1 refund needs attention');
   assert.equal(refundsNeedAttention(3), '3 refunds need attention');
 });
+
+test('NEW-10: alert shows the 3 oldest rows until "Show all"', async () => {
+  const { visibleStuckRows, STUCK_PREVIEW } = await import('../../lib/stuckRefunds.ts');
+  const rows = Array.from({ length: 28 }, (_, i) => i);
+  assert.equal(STUCK_PREVIEW, 3);
+  assert.deepEqual(visibleStuckRows(rows, false), [0, 1, 2]);
+  assert.equal(visibleStuckRows(rows, true).length, 28);
+  assert.deepEqual(visibleStuckRows([7], false), [7]);
+});

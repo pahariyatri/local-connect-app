@@ -7,6 +7,9 @@ export type StuckRefundRow = {
     paymentId: number;
     bookingId: number | null;
     bookingStatus?: string | null;
+    /** API 097f7b6+: lets the alert label the booking from status + item statuses. */
+    bookingSource?: string | null;
+    itemStatuses?: string[];
     kind: string;
     paymentStatus?: string;
     amount: number;
@@ -74,3 +77,7 @@ export function ageLabel(hours: number | null | undefined): string {
 }
 
 export const refundsNeedAttention = (n: number) => `${n} refund${n === 1 ? "" : "s"} need${n === 1 ? "s" : ""} attention`;
+
+/** How many rows the Overview alert shows before "Show all (N)" (NEW-10). */
+export const STUCK_PREVIEW = 3;
+export const visibleStuckRows = <T,>(rows: T[], expanded: boolean): T[] => (expanded ? rows : rows.slice(0, STUCK_PREVIEW));
