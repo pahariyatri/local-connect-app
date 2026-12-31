@@ -46,6 +46,12 @@ export const getStuckRefunds = async (olderThanHours = 24): Promise<{ olderThanH
   return (raw as any)?.data ?? raw;
 };
 
+/** POSTs a stuck-refund row's own action path (already checked by lib/stuckRefunds actionPath). */
+export const postStuckRefundAction = async (path: string, body: Record<string, unknown> = {}) => {
+  const raw = await api.post(path, body);
+  return (raw as any)?.data ?? raw;
+};
+
 export type ManualBookingInput = {
   serviceRequestId?: number;
   serviceId: number;

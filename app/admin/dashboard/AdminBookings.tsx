@@ -7,6 +7,7 @@ import Button from "../../components/atoms/Button";
 import Typography from "../../components/atoms/Typography";
 import Pagination from "../../components/molecules/Pagination";
 import InlineConfirm from "./InlineConfirm";
+import { confirmCopy } from "@/lib/stuckRefunds";
 import {
     cancelAdminBooking,
     confirmAdminBooking,
@@ -232,7 +233,7 @@ export default function AdminBookings() {
                                                     {p.canRetryRefund && confirm === `refund-${p.id}` && (
                                                         <InlineConfirm
                                                             testId="admin-retry-refund-confirm"
-                                                            message={`Retry the refund of ${rupees(p.amount)}? Razorpay is asked to refund it again.`}
+                                                            message={confirmCopy("retry", rupees(p.amount), detail.id).message}
                                                             confirmLabel="Yes, retry refund"
                                                             busy={acting === `refund-${p.id}`}
                                                             busyLabel="Retrying…"

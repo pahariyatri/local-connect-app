@@ -4,10 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Button from "../../components/atoms/Button";
 import InlineConfirm from "./InlineConfirm";
-import { cancelAdminBooking, getStuckRefunds, retryAdminRefund } from "@/services/adminService";
+import { getStuckRefunds, postStuckRefundAction } from "@/services/adminService";
 import { toApiUiError } from "@/utils/apiErrors";
 import { bookingStatusLabel, stuckRefundKindLabel } from "@/lib/status-labels";
-import { ageLabel, refundsNeedAttention, stuckRefundAction, type StuckRefundRow } from "@/lib/stuckRefunds";
+import { ageLabel, confirmCopy, refundsNeedAttention, stuckRefundAction, type StuckRefundRow } from "@/lib/stuckRefunds";
 
 const rupees = (v: unknown) => (v != null && v !== "" ? `₹${Number(v).toLocaleString("en-IN")}` : "—");
 
@@ -46,9 +46,9 @@ export default function AdminStuckRefunds({ count, onChanged }: { count: number;
         setError(null);
         setNotice(null);
         try {
-            if (a.kind === "cancel") await cancelAdminBooking(Number(row.bookingId), "Refund of a fee paid on a closed booking");
-            else await retryAdminRefund(row.paymentId);
-            setNotice(`Booking #${row.bookingId}: ${a.done}`);
+            // Follow the row's own action path (allow-listed in actionPath).
+            const res: any = await postStuckRefundAction(a.path, a.kind === "refund" ? { reason: "Fee paid on a closed booking" } : {});
+            setNotice(`Booking #${row.bookingId}: ${res?.alreadyRequested ? "A refund was already requested." : a.done}`);
             setConfirming(null);
             await load();
             onChanged?.();
@@ -123,10 +123,8 @@ export default function AdminStuckRefunds({ count, onChanged }: { count: number;
                             {a.refunds && confirming === row.paymentId && (
                                 <InlineConfirm
                                     testId="stuck-refund-confirm"
-                                    message={a.kind === "retry"
-                                        ? `Retry the refund of ${rupees(row.amount)} for booking #${row.bookingId}? Razorpay is asked to refund it again.`
-                                        : `Refund the ${rupees(row.amount)} fee paid on booking #${row.bookingId}? The money goes back to the traveller.`}
-                                    confirmLabel={a.kind === "retry" ? "Yes, retry refund" : "Yes, refund the fee"}
+                                    message={confirmCopy(a.kind, rupees(row.amount), row.bookingId).message}
+                                    confirmLabel={confirmCopy(a.kind, rupees(row.amount), row.bookingId).confirmLabel}
                                     busy={busy}
                                     busyLabel={a.busyLabel}
                                     onConfirm={() => void act(row)}

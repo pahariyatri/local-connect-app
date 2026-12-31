@@ -1,44 +1,57 @@
 // Run: npm run test:unit
-// P2: the Overview stuck-refund alert picks the right action per row and
+// P2: the Overview stuck-refund alert follows each row's own action path and
 // asks before anything that can move money.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stuckRefundAction, ageLabel, refundsNeedAttention } from '../../lib/stuckRefunds.ts';
+import { stuckRefundAction, actionPath, confirmCopy, ageLabel, refundsNeedAttention } from '../../lib/stuckRefunds.ts';
 
-const row = (type, extra = {}) => ({ bookingId: 54, bookingStatus: 'CANCELLED', action: { type, method: type === 'MANUAL_CHECK' ? null : 'POST', path: null }, ...extra });
+const row = (type, path, method = 'POST') => ({ bookingId: 54, action: { type, method, path } });
 
-test('failed refund: retry, behind a confirmation', () => {
-  const a = stuckRefundAction(row('RETRY_REFUND'));
+test('failed refund: retry via its path, behind a confirmation', () => {
+  const a = stuckRefundAction(row('RETRY_REFUND', '/api/v1/admin/payments/45/retry-refund'));
   assert.equal(a.kind, 'retry');
   assert.equal(a.refunds, true);
+  assert.equal(a.path, '/admin/payments/45/retry-refund');
 });
 
-test('pending refund with a Razorpay id: status check, no confirmation (no second refund)', () => {
-  const a = stuckRefundAction(row('CHECK_REFUND_STATUS', { bookingStatus: 'EXPIRED' }));
+test('pending refund with a Razorpay id: status check, no confirmation', () => {
+  const a = stuckRefundAction(row('CHECK_REFUND_STATUS', '/api/v1/admin/payments/46/retry-refund'));
   assert.equal(a.kind, 'check');
-  assert.equal(a.label, 'Check refund status');
   assert.equal(a.refunds, false);
 });
 
-test('fee paid on a cancelled booking: admin cancel path refunds it, behind a confirmation', () => {
-  const a = stuckRefundAction(row('CANCEL_AND_REFUND'));
-  assert.equal(a.kind, 'cancel');
+test('REFUND_PAYMENT (fee paid on any closed booking): "Refund the fee", confirmed, via the refund path', () => {
+  const a = stuckRefundAction(row('REFUND_PAYMENT', '/api/v1/admin/payments/49/refund'));
+  assert.equal(a.kind, 'refund');
+  assert.equal(a.label, 'Refund the fee');
   assert.equal(a.refunds, true);
+  assert.equal(a.path, '/admin/payments/49/refund');
 });
 
-test('fee paid on an expired / abandoned / declined booking: no button the API would refuse', () => {
-  for (const s of ['EXPIRED', 'ABANDONED', 'VENDOR_REJECTED']) {
-    const a = stuckRefundAction(row('CANCEL_AND_REFUND', { bookingStatus: s }));
-    assert.equal(a.kind, 'manual', s);
-    assert.ok(a.note, s);
-  }
-  assert.equal(stuckRefundAction(row('CANCEL_AND_REFUND', { bookingId: null })).kind, 'manual');
+test('older API CANCEL_AND_REFUND still maps to the same refund action', () => {
+  const a = stuckRefundAction(row('CANCEL_AND_REFUND', '/api/v1/admin/bookings/70/cancel'));
+  assert.equal(a.kind, 'refund');
+  assert.equal(a.path, '/admin/bookings/70/cancel');
 });
 
-test('manual check and unknown action types are link-only', () => {
-  assert.equal(stuckRefundAction(row('MANUAL_CHECK')).kind, 'manual');
-  assert.equal(stuckRefundAction(row('SOMETHING_NEW')).kind, 'manual');
+test('manual check, unknown types and unsafe or missing paths are link-only', () => {
+  assert.equal(stuckRefundAction(row('MANUAL_CHECK', null, null)).kind, 'manual');
+  assert.equal(stuckRefundAction(row('SOMETHING_NEW', '/api/v1/admin/payments/1/refund')).kind, 'manual');
   assert.equal(stuckRefundAction({ bookingId: 1 }).kind, 'manual');
+  for (const p of ['/api/v1/admin/users/1/delete', 'https://evil.example/admin/payments/1/refund', '/api/v1/admin/payments/1/refund/../../x', '/api/v1/admin/payments/abc/refund']) {
+    assert.equal(actionPath({ type: 'REFUND_PAYMENT', method: 'POST', path: p }), null, p);
+  }
+  assert.equal(actionPath({ type: 'REFUND_PAYMENT', method: 'GET', path: '/api/v1/admin/payments/1/refund' }), null);
+});
+
+test('confirm copy: refund keeps the booking status, retry cannot refund twice', () => {
+  const r = confirmCopy('refund', '₹160', 70);
+  assert.match(r.message, /fee goes back to the traveller/);
+  assert.match(r.message, /booking status stays as it is/);
+  assert.equal(r.confirmLabel, 'Yes, refund the fee');
+  const t = confirmCopy('retry', '₹300', 66);
+  assert.match(t.message, /never refunded twice/);
+  assert.equal(t.confirmLabel, 'Yes, retry refund');
 });
 
 test('age and heading copy', () => {
