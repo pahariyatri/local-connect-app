@@ -25,6 +25,8 @@ interface BookingService {
   unit: string;
   pricingUnit?: string | null;
   capacity: number;
+  /** R2-NEW-2: most guests one booking can take (stays: rooms x per-room capacity); null = use capacity. */
+  maxGuests?: number | null;
   category: string;
   image: string;
 }
@@ -163,11 +165,12 @@ function BookServicePageContent() {
           unit: servicePriceUnit(match.pricing)?.long ?? "per service",
           pricingUnit: match.pricing?.pricingUnit ?? null,
           capacity: match.capacity ?? 2,
+          maxGuests: match.maxGuests ?? null,
           category: match.category,
           image: match.thumbnail,
         });
         // A ?guests= from an old link or another page never exceeds the host's limit (T10).
-        const cap = match.capacity ?? 2;
+        const cap = match.maxGuests ?? match.capacity ?? 2;
         if (match.pricing?.pricingUnit !== "PER_VEHICLE_DAY" && cap > 0) setGuestCount((g) => Math.min(g, cap));
       } catch (err) {
         if (cancelled) return;
@@ -225,7 +228,8 @@ function BookServicePageContent() {
   // allowed 25 passengers on an Innova) — the traveller sends a request and
   // the team confirms a vehicle. Known seats cap the passenger stepper.
   const requestOnly = isTrip && !seatsKnown;
-  const maxGuests = !service ? 1 : service.capacity;
+  // R2-NEW-2: stays take as many rooms as the host declared (server enforces the same number).
+  const maxGuests = !service ? 1 : isTrip ? service.capacity : service.maxGuests ?? service.capacity;
   // T10: the driver needs a pickup point (server checks this too).
   const needsPickup = isTrip && !pickup.trim();
   const maxBikes = typeof quote?.availableUnits === "number" ? quote.availableUnits : MAX_BIKES;
@@ -241,7 +245,7 @@ function BookServicePageContent() {
 
   // Same selections carried along so signing in resumes exactly where the
   // traveler left off, via the URL instead of a sessionStorage side-channel.
-  const currentUrlWithSelections = (opts: { send?: boolean } = {}) => {
+  const currentUrlWithSelections = (opts: { send?: boolean; withNotes?: boolean } = {}) => {
     const qs = new URLSearchParams();
     if (travelDate) qs.set("date", travelDate);
     if (endDate && hasEndDate) qs.set("endDate", endDate);
@@ -249,7 +253,7 @@ function BookServicePageContent() {
     if (isBike && quantity > 1) qs.set("qty", String(quantity));
     if (isTrip && pickup) qs.set("pickup", pickup);
     if (isTrip && drop) qs.set("drop", drop);
-    if (notes) qs.set("notes", notes);
+    if (notes && opts.withNotes !== false) qs.set("notes", notes);
     // T3: coming back from the PIN screen sends the request straight away.
     if (opts.send) qs.set("send", "1");
     const qsStr = qs.toString();
@@ -299,9 +303,15 @@ function BookServicePageContent() {
         metadata: isTrip ? { pickup: pickup.trim().slice(0, 120), ...(drop.trim() ? { drop: drop.trim().slice(0, 120) } : {}) } : undefined,
         idempotencyKey: idempotencyKeyFor(JSON.stringify([service.id, travelDate, sendEnd, guestCount, sendQty, composedNotes])),
       }, { destination: host?.hometown });
-      showNotification("Request sent to your host. Pay the reservation fee to confirm.", "success");
+      showNotification(result.isDuplicate ? "You already have a request for these dates. Opening it." : "Request sent to your host. Pay the reservation fee to confirm.", "success");
       // PAYMENT-FIRST MODEL (2026-09, see DECISION_LOG.md): pay immediately
       // rather than waiting on the local partner to confirm first.
+      // R2-NEW-3: the same request already exists (another tab): go to it.
+      if (result.isDuplicate) {
+        const unpaid = ["CREATED", "PAYMENT_PENDING", "PAYMENT_FAILED", "VENDOR_ACCEPTED"].includes(String(result.status));
+        router.push(unpaid ? `/checkout?bookingId=${result.bookingId}` : `/bookings/${result.bookingId}`);
+        return;
+      }
       router.push(`/checkout?bookingId=${result.bookingId}`);
     } catch (err: any) {
       if (err instanceof ApiClientError && err.statusCode === 401) {
@@ -345,6 +355,17 @@ function BookServicePageContent() {
     }
     sendRequest();
   };
+
+  // R2-NEW-4: keep dates, guests (and taxi points) in this page's URL, so a
+  // refresh or Back from checkout returns with them. The private note stays
+  // out of the address bar.
+  useEffect(() => {
+    if (!service) return;
+    if (searchParams.get("send") === "1" && !autoSentRef.current) return;
+    const next = currentUrlWithSelections({ withNotes: false });
+    if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [service, travelDate, endDate, guestCount, quantity, pickup, drop]);
 
   // T3: back from the PIN screen with ?send=1 — send the request once, then drop the flag.
   const autoSentRef = useRef(false);
@@ -520,7 +541,7 @@ function BookServicePageContent() {
           /* Guest / passenger counter */
           <div className="space-y-1.5">
             <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
-              {isTrip ? `Passengers (Max ${service.capacity})` : `Number of Guests (Max ${service.capacity})`}
+              {isTrip ? `Passengers (Max ${service.capacity})` : `Number of Guests (Max ${maxGuests})`}
             </label>
             <div className="flex items-center justify-between p-2 rounded-2xl border border-slate-200 bg-white" data-testid="guest-stepper">
               <button
@@ -537,7 +558,7 @@ function BookServicePageContent() {
                   {guestCount} {isTrip ? (guestCount === 1 ? "Passenger" : "Passengers") : guestCount === 1 ? "Guest" : "Guests"}
                 </span>
                 <span className="text-[9px] font-bold text-slate-400">
-                  {isTrip ? capacityLabel(service) : `Up to ${service.capacity} permitted`}
+                  {isTrip ? capacityLabel(service) : quote?.rooms && quote.rooms > 1 ? `${quote.rooms} rooms · up to ${maxGuests}` : `Up to ${maxGuests}`}
                 </span>
               </div>
               <button
