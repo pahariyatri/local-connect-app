@@ -16,17 +16,22 @@ import { ApiClientError } from "@/lib/apiClient";
 import { sessionTracker } from "@/services/sessionService";
 import { addRecentView } from "@/lib/recentlyViewed";
 import { capacityLabel, requestHref, servicePriceUnit, formatINRWithSymbol, seatsUnknown } from "@/utils/price";
+import { serviceCtaLabel } from "@/utils/bookingLabels";
 import { getServiceQuote } from "@/services/catalogService";
 
 export default function ServiceDetailsPage() {
   // T12: dates and guests chosen on Explore go on to the booking page.
   const [carryQuery, setCarryQuery] = useState("");
+  const [carryDate, setCarryDate] = useState<string | null>(null);
+  const [carryEnd, setCarryEnd] = useState<string | null>(null);
   useEffect(() => {
     const from = new URLSearchParams(window.location.search);
     const keep = new URLSearchParams();
     for (const k of ["date", "endDate", "guests"]) { const v = from.get(k); if (v) keep.set(k, v); }
     const q = keep.toString();
     setCarryQuery(q ? `?${q}` : "");
+    setCarryDate(keep.get("date"));
+    setCarryEnd(keep.get("endDate"));
   }, []);
 
   const { id: vendorId, serviceId } = useParams<{
@@ -140,6 +145,8 @@ export default function ServiceDetailsPage() {
     new Set([service.thumbnail, ...(service.images || [])].map((x) => realPhoto(x)).filter((x): x is string => !!x)),
   );
   const isStay = /stay|homestay|hotel|room|lodge|cabin|hostel|accommodation/i.test(`${service.category} ${service.pricing?.pricingLabel ?? ""}`);
+  // T10 / R2-NEW-11: a taxi whose seats were never set can only be requested.
+  const requestOnly = seatsUnknown({ pricingUnit: service.pricing?.pricingUnit, capacity: service.capacity });
 
   return (
     <div className="min-h-screen bg-white pb-10">
@@ -321,18 +328,30 @@ export default function ServiceDetailsPage() {
             </section>
           )}
           <section className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4" aria-labelledby="how-booking-works">
-            <h2 id="how-booking-works" className="text-sm font-semibold text-slate-900">How booking works</h2>
-            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-slate-600">
-              <li>{bookingStepCopy(service.pricing?.pricingUnit, isStay)}</li>
-              <li>Pay a small reservation fee to send the request.</li>
-              <li>{service.vendor.publicName} confirms. If they decline, the reservation fee is refunded in full.</li>
-            </ol>
-            <p className="mt-2 text-xs text-slate-500">
-              <Link href="/terms-conditions" className="font-semibold text-emerald-700 underline underline-offset-2">Terms &amp; refunds</Link>
-            </p>
+            <h2 id="how-booking-works" className="text-sm font-semibold text-slate-900">{requestOnly ? "How a request works" : "How booking works"}</h2>
+            {requestOnly ? (
+              /* R2-NEW-11: seats not set — this listing can only be requested. */
+              <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-slate-600" data-testid="request-only-steps">
+                <li>Send a request with your date, route and number of passengers.</li>
+                <li>Our team checks with {service.vendor.publicName} and other local drivers.</li>
+                <li>You hear back in My trip requests. No payment now.</li>
+              </ol>
+            ) : (
+              <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-slate-600">
+                <li>{bookingStepCopy(service.pricing?.pricingUnit, isStay)}</li>
+                <li>Pay a small reservation fee to send the request.</li>
+                <li>{service.vendor.publicName} confirms. If they decline, the reservation fee is refunded in full.</li>
+              </ol>
+            )}
+            {!requestOnly && (
+              <p className="mt-1 text-xs text-slate-500">
+                <Link href="/terms-conditions" className="inline-flex min-h-11 items-center font-semibold text-emerald-700 underline underline-offset-2">Terms &amp; refunds</Link>
+              </p>
+            )}
           </section>
-          <div className="sticky bottom-0 -mx-4 mt-6 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
-            {seatsUnknown({ pricingUnit: service.pricing?.pricingUnit, capacity: service.capacity }) ? (
+          {/* R2-NEW-12: the main button stays in view on every screen size (sticky bar). */}
+          <div className="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border sm:shadow-sm" data-testid="service-cta-bar">
+            {requestOnly ? (
               /* T10: seats never set — no direct booking, only a request. */
               <Link
                 id="service-details-book-cta"
@@ -347,14 +366,16 @@ export default function ServiceDetailsPage() {
               href={`/vendor/${vendorId}/book/${service.id}${carryQuery}`}
               className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 sm:w-auto sm:min-w-56"
             >
-              {isStay ? "Choose check-in & check-out" : service.pricing?.pricingUnit === "PER_VEHICLE_DAY" ? "Choose pickup & return" : "Choose a date"}
+              {serviceCtaLabel({ isStay, isBike: service.pricing?.pricingUnit === "PER_VEHICLE_DAY", date: carryDate, endDate: carryEnd })}
             </Link>
             )}
-            <p className="mt-2 text-xs text-slate-500">
-              <Link href={requestHref(service.pricing?.pricingUnit, service.location?.city)} className="font-semibold text-emerald-700 underline underline-offset-2" data-testid="service-request-link">
-                Need something different? Send a request
-              </Link>
-            </p>
+            {!requestOnly && (
+              <p className="mt-1 text-xs text-slate-500">
+                <Link href={requestHref(service.pricing?.pricingUnit, service.location?.city)} className="inline-flex min-h-11 items-center font-semibold text-emerald-700 underline underline-offset-2" data-testid="service-request-link">
+                  Need something different? Send a request
+                </Link>
+              </p>
+            )}
           </div>
         </section>
       </main>
