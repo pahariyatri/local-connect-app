@@ -56,3 +56,34 @@ export function serviceStatusHint(s: ServiceStatusInput | null | undefined): str
         : "Not sent for review yet. Finish it and send it for review.";
   }
 }
+
+/**
+ * What the host is told after the Bookings on / paused switch saved
+ * (round 2, NEW-1). The switch saves at once; it is not part of
+ * "Save changes".
+ */
+export function availabilitySavedMessage(reviewStatus: string | null | undefined, isAvailable: boolean): string {
+  if (!isAvailable) return "Bookings paused. Travellers can't book this service until you turn it back on.";
+  return serviceStatus({ reviewStatus, isAvailable }) === "live"
+    ? "Bookings on. Travellers can book this service again."
+    : "Bookings on. Travellers can book it once we approve this service.";
+}
+
+/**
+ * Save the switch at once (NEW-1). Returns the value the switch must show:
+ * the new one when the save worked, the old one when it failed — so the
+ * screen never says "Live" while the server still has it paused.
+ */
+export async function saveAvailability(
+  current: boolean,
+  next: boolean,
+  save: (isAvailable: boolean) => Promise<unknown>,
+): Promise<{ ok: boolean; isAvailable: boolean; error?: unknown }> {
+  if (current === next) return { ok: true, isAvailable: next };
+  try {
+    await save(next);
+    return { ok: true, isAvailable: next };
+  } catch (error) {
+    return { ok: false, isAvailable: current, error };
+  }
+}
