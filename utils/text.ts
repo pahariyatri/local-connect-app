@@ -13,16 +13,32 @@ export function toTitleCase(value: string | null | undefined): string {
         .replace(/\b[\p{L}]/gu, (c) => c.toUpperCase());
 }
 
-/**
- * Single-character avatar fallback for a user with no profile photo: the
- * real name's first letter, or the last digit of their phone number, never
- * a fabricated initial. Previously duplicated (and slightly diverged)
- * between Header.tsx and BottomNavigation.tsx — one shared implementation
- * now backs both.
- */
-export function userAvatarInitial(name?: string | null, phone?: string | null): string {
+/** True when a display name is a real name, not empty or the "User" placeholder AuthContext uses. */
+export function hasRealName(name?: string | null): boolean {
     const trimmed = (name || "").trim();
-    if (trimmed && trimmed.toLowerCase() !== "user") return trimmed[0].toUpperCase();
-    const digits = (phone || "").replace(/\D/g, "");
-    return digits ? digits.slice(-1) : "Y";
+    return !!trimmed && trimmed.toLowerCase() !== "user" && /\p{L}/u.test(trimmed);
+}
+
+function firstGrapheme(word: string): string {
+    const Seg = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment(s: string): Iterable<{ segment: string }> } }).Segmenter;
+    if (Seg) {
+        for (const { segment } of new Seg(undefined, { granularity: "grapheme" }).segment(word)) return segment;
+    }
+    return Array.from(word)[0] ?? "";
+}
+
+/**
+ * The one avatar rule (UX audit M10): initials of the user's name — first
+ * letter of the first and last word ("Pankaj Kumar" -> "PK", "Asha" -> "A")
+ * — or "" when there is no real name, in which case callers show a neutral
+ * person icon (UserAvatar does this). Never phone digits, never a made-up
+ * placeholder such as "US" (from "User") or "YA" (from "Yatri").
+ */
+export function avatarInitials(name?: string | null): string {
+    if (!hasRealName(name)) return "";
+    const words = (name || "").trim().split(/\s+/).filter((w) => /\p{L}/u.test(w));
+    if (words.length === 0) return "";
+    const first = firstGrapheme(words[0]);
+    const last = words.length > 1 ? firstGrapheme(words[words.length - 1]) : "";
+    return (first + last).toLocaleUpperCase("en-IN");
 }

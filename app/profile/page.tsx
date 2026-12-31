@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import Typography from "@/app/components/atoms/Typography";
 import LocalImage from "@/app/components/atoms/Image";
+import UserAvatar from "@/app/components/molecules/UserAvatar";
 import Button from "@/app/components/atoms/Button";
 import Link from "next/link";
 import { fetchCurrentUser } from "@/services/userService";
@@ -132,11 +133,22 @@ export default function ProfilePage() {
                 <section className="relative pt-10 pb-6 text-center animate-in fade-in slide-in-from-bottom-5 duration-700">
                     <div className="relative inline-block">
                         <div className="w-28 h-28 rounded-[3rem] border-8 border-slate-50 shadow-2xl overflow-hidden mb-6 mx-auto group ring-1 ring-slate-100">
-                            <LocalImage
-                                src={(user as any)?.profilePic || `https://api.dicebear.com/7.x/initials/svg?seed=${user?.name || 'Yatri'}`}
-                                alt="Profile"
-                                className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                            />
+                            {(user as any)?.profilePic ? (
+                                <LocalImage
+                                    src={(user as any).profilePic}
+                                    alt="Profile"
+                                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                                />
+                            ) : (
+                                // Same initials rule as the header and bottom nav
+                                // (UX audit M10); the old dicebear seed fell back to
+                                // "Yatri" and showed "YA".
+                                <UserAvatar
+                                    name={user?.name || `${(user as any)?.firstName || ''} ${(user as any)?.lastName || ''}`.trim()}
+                                    className="w-full h-full bg-emerald-600 text-white text-3xl font-black"
+                                    iconClassName="w-10 h-10"
+                                />
+                            )}
                         </div>
                         {/* No verified badge or "Verified Explorer" label here: nothing
                             about this account has actually been verified. Phone ownership

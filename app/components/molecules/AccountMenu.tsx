@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { userAvatarInitial } from '@/utils/text';
+import UserAvatar from './UserAvatar';
 
 type Role = 'Admin' | 'Vendor' | 'User' | string;
 
@@ -87,9 +87,7 @@ export default function AccountMenu({ user, accountLabel, logoutLabel, onLogout 
         data-testid="header-account"
         className="flex items-center gap-1 rounded-full p-0.5 sm:pr-1.5 border border-slate-200 bg-white hover:border-emerald-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 transition-colors"
       >
-        <span className="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-black">
-          {userAvatarInitial(user.name, user.phone)}
-        </span>
+        <UserAvatar name={user.name} className="w-9 h-9 rounded-full bg-emerald-600 text-white text-xs font-black" iconClassName="w-4 h-4" />
         <svg viewBox="0 0 24 24" className={`hidden sm:block w-3.5 h-3.5 text-slate-500 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </button>
 

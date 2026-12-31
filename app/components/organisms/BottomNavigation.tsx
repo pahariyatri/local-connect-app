@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
-import { userAvatarInitial } from "@/utils/text";
+import UserAvatar from "../molecules/UserAvatar";
 
 /**
  * Mobile Bottom Navigation Bar
@@ -51,8 +51,6 @@ export default function BottomNavigation({
   const navDict = dict?.nav || {};
   const commonDict = dict?.page?.common?.actions || {};
 
-  // Same rule as Header.tsx's avatar — one shared helper for both.
-  const userInitial = userAvatarInitial(user.name, user.phone);
 
   // Check route active statuses
   const isExploreActive =
@@ -178,11 +176,12 @@ export default function BottomNavigation({
               }`}
             >
               <div className="relative">
-                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black leading-none ${
-                  isProfileActive ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"
-                }`}>
-                  {userInitial}
-                </span>
+                {/* Same avatar as the header (UserAvatar, UX audit M10). */}
+                <UserAvatar
+                  name={user.name}
+                  className={`w-5 h-5 rounded-full text-[9px] font-black ${isProfileActive ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"}`}
+                  iconClassName="w-3 h-3"
+                />
                 {isProfileActive && <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-emerald-600" />}
               </div>
               <span className="text-[10px] tracking-tight mt-0.5 leading-none font-medium">
@@ -295,11 +294,12 @@ export default function BottomNavigation({
               }`}
             >
               <div className="relative">
-                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black leading-none ${
-                  isProfileActive ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"
-                }`}>
-                  {userInitial}
-                </span>
+                {/* Same avatar as the header (UserAvatar, UX audit M10). */}
+                <UserAvatar
+                  name={user.name}
+                  className={`w-5 h-5 rounded-full text-[9px] font-black ${isProfileActive ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"}`}
+                  iconClassName="w-3 h-3"
+                />
                 {isProfileActive && <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-emerald-600" />}
               </div>
               <span className="text-[10px] tracking-tight mt-0.5 leading-none font-medium">
