@@ -16,6 +16,7 @@ import {
     retryAdminRefund,
 } from "@/services/adminService";
 import { toApiUiError } from "@/utils/apiErrors";
+import { formatINRWithSymbol } from "@/utils/price";
 import { bookingItemStatusLabel, bookingStatusLabel, externalDeliveryLabel, humanizeCode, paymentStatusLabel } from "@/lib/status-labels";
 import { formatDate, formatDateTime } from "@/utils/date";
 
@@ -23,7 +24,7 @@ const PAGE_SIZE = 20;
 const CLOSED = ["CANCELLED", "COMPLETED", "EXPIRED", "REFUNDED", "VENDOR_REJECTED"];
 const STATUS_FILTER = ["", "CREATED", "VENDOR_ACCEPTED", "CONFIRMED", "REPLACEMENT_REQUIRED", "CANCELLED", "COMPLETED"];
 
-const rupees = (v: unknown) => (v != null && v !== "" ? `₹${Number(v).toLocaleString("en-IN")}` : "—");
+const rupees = (v: unknown) => formatINRWithSymbol(v == null || v === "" ? null : (v as number | string));
 const maskPhone = (p?: string | null) => {
     const d = (p || "").replace(/\D/g, "");
     return d.length >= 4 ? `+91 ******${d.slice(-4)}` : "—";

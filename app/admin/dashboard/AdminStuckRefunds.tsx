@@ -6,10 +6,11 @@ import Button from "../../components/atoms/Button";
 import InlineConfirm from "./InlineConfirm";
 import { getStuckRefunds, postStuckRefundAction } from "@/services/adminService";
 import { toApiUiError } from "@/utils/apiErrors";
+import { formatINRWithSymbol } from "@/utils/price";
 import { bookingStatusLabel, stuckRefundKindLabel } from "@/lib/status-labels";
 import { ageLabel, confirmCopy, refundsNeedAttention, stuckRefundAction, type StuckRefundRow } from "@/lib/stuckRefunds";
 
-const rupees = (v: unknown) => (v != null && v !== "" ? `₹${Number(v).toLocaleString("en-IN")}` : "—");
+const rupees = (v: unknown) => formatINRWithSymbol(v == null || v === "" ? null : (v as number | string));
 
 /**
  * Top of admin Overview (UX audit P2): refunds that need a person, from

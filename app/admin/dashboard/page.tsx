@@ -33,6 +33,7 @@ import {
     createCampaign,
 } from "@/services/adminService";
 import { toApiUiError } from "@/utils/apiErrors";
+import { formatINRWithSymbol } from "@/utils/price";
 import { vendorVerificationLabel } from "@/lib/status-labels";
 import { buildReviewGroups } from "@/lib/reviewQueue";
 import { formatDate } from "@/utils/date";
@@ -483,7 +484,7 @@ function AdminDashboard() {
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                             <MetricsCard
                                 label="Total Revenue"
-                                value={dashboard ? `₹${dashboard.revenue.total.toLocaleString()}` : "₹0"}
+                                value={dashboard ? formatINRWithSymbol(dashboard.revenue.total) : "—"}
                                 icon={<span className="text-2xl">💰</span>}
                             />
                             <MetricsCard
@@ -666,7 +667,7 @@ function AdminDashboard() {
                                                                     )}
                                                                     <div className="min-w-0 flex-1 basis-40">
                                                                         <p className="font-semibold text-emerald-800 text-sm">{service.name}</p>
-                                                                        <p className="text-xs text-slate-600">{service.prices?.[0]?.price != null ? `₹${service.prices[0].price}` : "no price"}</p>
+                                                                        <p className="text-xs text-slate-600">{service.prices?.[0]?.price != null ? formatINRWithSymbol(service.prices[0].price) : "no price"}</p>
                                                                         {service.description && <p className="text-xs text-slate-500 line-clamp-2">{service.description}</p>}
                                                                     </div>
                                                                     <div className="flex gap-2">
@@ -891,13 +892,13 @@ function AdminDashboard() {
                                                 <tr key={idx} className="border-b border-slate-200 text-slate-700">
                                                     <td className="px-4 py-3 font-semibold text-slate-900">{campaign.name}</td>
                                                     <td className="px-4 py-3 text-slate-600 uppercase tracking-wider text-[10px]">{campaign.channel}</td>
-                                                    <td className="px-4 py-3 text-right font-bold text-slate-700">₹{campaign.budget}</td>
-                                                    <td className="px-4 py-3 text-right font-bold text-slate-700">₹{campaign.spend}</td>
+                                                    <td className="px-4 py-3 text-right font-bold text-slate-700">{formatINRWithSymbol(campaign.budget)}</td>
+                                                    <td className="px-4 py-3 text-right font-bold text-slate-700">{formatINRWithSymbol(campaign.spend)}</td>
                                                     <td className="px-4 py-3 text-right font-bold text-slate-900">{campaign.sessions}</td>
                                                     <td className="px-4 py-3 text-right font-bold text-slate-900">{campaign.conversions}</td>
-                                                    <td className="px-4 py-3 text-right font-bold text-emerald-700">₹{campaign.revenue.toLocaleString()}</td>
+                                                    <td className="px-4 py-3 text-right font-bold text-emerald-700">{formatINRWithSymbol(campaign.revenue)}</td>
                                                     <td className="px-4 py-3 text-right text-slate-600">
-                                                        ₹{campaign.cpc} / <span className="text-amber-700">₹{campaign.cpa}</span>
+                                                        {formatINRWithSymbol(campaign.cpc)} / <span className="text-amber-700">{formatINRWithSymbol(campaign.cpa)}</span>
                                                     </td>
                                                     <td className="px-4 py-3 text-right font-black text-emerald-700">{campaign.roi}</td>
                                                     <td className="px-4 py-3">

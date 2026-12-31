@@ -20,6 +20,7 @@ import Input from "../../components/atoms/Input";
 import Textarea from "../../components/atoms/Textarea";
 import Button from "../../components/atoms/Button";
 import Typography from "../../components/atoms/Typography";
+import { formatINRWithSymbol } from "@/utils/price";
 
 /**
  * Pick the matching service by name from PUBLIC discovery: it only returns
@@ -321,7 +322,7 @@ export default function AdminServiceRequests() {
                   {r.notes && <div className="sm:col-span-2"><dt className="inline text-slate-500">Note: </dt><dd className="inline whitespace-pre-line">{r.notes}</dd></div>}
                   {Array.isArray(r.vendorChecks) && r.vendorChecks.length > 0 && (
                     <div className="sm:col-span-2" data-testid="admin-request-vendor-checks"><dt className="inline text-slate-500">Vendors answered: </dt>
-                      <dd className="inline">{r.vendorChecks.map((c: any) => `${c.businessName} — ${c.canServe ? "can serve" : "not me"}${c.price ? `, ₹${Number(c.price).toLocaleString("en-IN")}` : ""}${c.note ? `, “${c.note}”` : ""}`).join(" · ")}</dd></div>
+                      <dd className="inline">{r.vendorChecks.map((c: any) => `${c.businessName} — ${c.canServe ? "can serve" : "not me"}${c.price ? `, ${formatINRWithSymbol(c.price)}` : ""}${c.note ? `, “${c.note}”` : ""}`).join(" · ")}</dd></div>
                   )}
                   {r.matchedService && <div className="sm:col-span-2"><dt className="inline text-slate-500">Matched: </dt><dd className="inline font-semibold">#{r.matchedService.id} {r.matchedService.name}</dd></div>}
                 </dl>
