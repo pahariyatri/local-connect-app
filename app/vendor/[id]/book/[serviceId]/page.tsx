@@ -303,7 +303,7 @@ function BookServicePageContent() {
         metadata: isTrip ? { pickup: pickup.trim().slice(0, 120), ...(drop.trim() ? { drop: drop.trim().slice(0, 120) } : {}) } : undefined,
         idempotencyKey: idempotencyKeyFor(JSON.stringify([service.id, travelDate, sendEnd, guestCount, sendQty, composedNotes])),
       }, { destination: host?.hometown });
-      showNotification(result.isDuplicate ? "You already have a request for these dates. Opening it." : "Request sent to your host. Pay the reservation fee to confirm.", "success");
+      showNotification(result.isDuplicate ? "You already have a request for these dates. Opening it." : "Request saved. Pay the reservation fee to send it to your host.", "success");
       // PAYMENT-FIRST MODEL (2026-09, see DECISION_LOG.md): pay immediately
       // rather than waiting on the local partner to confirm first.
       // R2-NEW-3: the same request already exists (another tab): go to it.
@@ -671,7 +671,7 @@ function BookServicePageContent() {
             fee={typeof quote.reservationFeeAmount === "number" ? quote.reservationFeeAmount : null}
             breakdown={quoteBreakdownLabel(quote, service.pricingUnit)}
             hostLabel="Pay the host directly"
-            note="The reservation fee is added to the host's price. If the host declines your request, it is refunded in full."
+            note="The reservation fee is added to the host's price. Your request goes to the host after the fee is paid. If the host declines or does not reply in time, it is refunded in full."
           />
         ) : (
           <div className="p-3 rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">Price unavailable. Try again.</div>
