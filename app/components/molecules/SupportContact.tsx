@@ -116,7 +116,7 @@ export default function SupportContact({
         <p className="text-[9px] font-black uppercase tracking-[0.25em] text-slate-500 mb-3">
           {t.title}
         </p>
-        <ul className="space-y-2">
+        <ul>
           {channels.map((c) => (
             <li key={c.key}>
               <a
@@ -124,7 +124,7 @@ export default function SupportContact({
                 target={c.key === 'whatsapp' ? '_blank' : undefined}
                 rel={c.key === 'whatsapp' ? 'noopener noreferrer' : undefined}
                 onClick={() => handleChannelClick(c.key)}
-                className="text-xs text-slate-400 hover:text-white transition-colors inline-flex items-center gap-2"
+                className="text-xs text-slate-400 hover:text-white transition-colors inline-flex min-h-11 items-center gap-2"
               >
                 <span className="text-emerald-400">{c.icon}</span>
                 {c.key === 'whatsapp' ? c.label : c.value}
@@ -182,7 +182,7 @@ export default function SupportContact({
           target={c.key === 'whatsapp' ? '_blank' : undefined}
           rel={c.key === 'whatsapp' ? 'noopener noreferrer' : undefined}
           onClick={() => handleChannelClick(c.key)}
-          className="inline-flex items-center gap-1.5 text-[11px] font-black text-emerald-600 hover:text-emerald-700 transition-colors"
+          className="inline-flex min-h-11 items-center gap-1.5 text-[11px] font-black text-emerald-600 hover:text-emerald-700 transition-colors"
         >
           {c.icon}
           {c.label}
