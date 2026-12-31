@@ -4,7 +4,7 @@ import Button from "@/app/components/atoms/Button";
 import Input from "@/app/components/atoms/Input";
 import Typography from "@/app/components/atoms/Typography";
 import React, { useState, useEffect } from "react";
-import { sanitizePhone, isValidPhone, PHONE_LENGTH, toNationalDigits } from "@/utils/validation";
+import { toNationalDigits } from "@/utils/validation";
 import { fetchCurrentUser, updateUser } from "@/services/userService";
 
 interface ProfileForm {
@@ -47,7 +47,7 @@ export default function EditProfilePage() {
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
-        setFormData((prev) => ({ ...prev, [name]: name === "phone" ? sanitizePhone(value) : value }));
+        setFormData((prev) => ({ ...prev, [name]: value }));
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -69,9 +69,7 @@ export default function EditProfilePage() {
             await updateUser(userId, {
                 firstName,
                 lastName,
-                email: formData.email || null,
-                phone: formData.phone,
-            } as any);
+            });
             setStatus({ type: "success", msg: "Profile saved successfully." });
         } catch {
             setStatus({ type: "error", msg: "Couldn't save your profile. Please try again." });
@@ -97,7 +95,7 @@ export default function EditProfilePage() {
                         Edit Account Details
                     </Typography>
                     <p className="text-xs text-slate-400 font-medium mt-1">
-                        Update your verified contact and identification info stored in our secure database.
+                        Update the name your hosts see.
                     </p>
                 </div>
 
@@ -117,35 +115,24 @@ export default function EditProfilePage() {
                         />
                     </div>
 
-                    <div>
+                    {/* SEC-H0: phone and email can't be changed here (the phone is your sign-in). Read-only. */}
+                    <div data-testid="profile-phone-readonly">
                         <Typography variant="h3" className="text-xs font-black uppercase text-slate-400 tracking-wider">
-                            Email Address
+                            Mobile Number
                         </Typography>
-                        <Input
-                            type="email"
-                            name="email"
-                            value={formData.email}
-                            onChange={handleInputChange}
-                            placeholder="Enter your email address"
-                            className="mt-1.5"
-                        />
+                        <p className="mt-1.5 text-sm font-semibold text-slate-900">
+                            {formData.phone ? `+91 ${"•".repeat(Math.max(0, formData.phone.length - 4))}${formData.phone.slice(-4)}` : "—"}
+                        </p>
+                        <p className="text-xs text-slate-500 mt-0.5">This is the number you sign in with. To change it, contact support.</p>
                     </div>
-
-                    <div>
-                        <Typography variant="h3" className="text-xs font-black uppercase text-slate-400 tracking-wider">
-                            Mobile Number (10-Digit)
-                        </Typography>
-                        <Input
-                            type="tel"
-                            name="phone"
-                            inputMode="numeric"
-                            maxLength={PHONE_LENGTH}
-                            value={formData.phone}
-                            onChange={handleInputChange}
-                            placeholder="Enter 10-digit mobile number"
-                            className="mt-1.5"
-                        />
-                    </div>
+                    {formData.email && (
+                        <div>
+                            <Typography variant="h3" className="text-xs font-black uppercase text-slate-400 tracking-wider">
+                                Email Address
+                            </Typography>
+                            <p className="mt-1.5 text-sm font-semibold text-slate-900 break-all">{formData.email}</p>
+                        </div>
+                    )}
 
                     {status && (
                         <p className={`text-xs font-bold p-3 rounded-xl ${status.type === "success" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-red-50 text-red-600 border border-red-200"}`}>
@@ -153,14 +140,14 @@ export default function EditProfilePage() {
                         </p>
                     )}
 
-                    {(!formData.name.trim() || !isValidPhone(formData.phone)) && (
+                    {!formData.name.trim() && (
                         <p role="alert" className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl">
-                            ⚠️ Please enter your name and a valid 10-digit mobile number.
+                            Please enter your name.
                         </p>
                     )}
 
                     <div className="flex justify-end pt-2">
-                        <Button variant="primary" size="medium" type="submit" disabled={saving || !formData.name.trim() || !isValidPhone(formData.phone)}>
+                        <Button variant="primary" size="medium" type="submit" disabled={saving || !formData.name.trim()}>
                             {saving ? "Saving…" : "Save Profile"}
                         </Button>
                     </div>

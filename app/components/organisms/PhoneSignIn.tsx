@@ -102,7 +102,7 @@ export function usePhoneSignIn(onOutcome: (o: PhoneSignInOutcome) => void) {
         // Save the name typed on the booking page instead of a separate name screen.
         if (profile?.id && isPlaceholderName(profile.firstName, profile.lastName) && name.trim()) {
           const [first, ...rest] = name.trim().split(/\s+/);
-          await updateUser(profile.id, { firstName: first.slice(0, 50), lastName: rest.join(" ").slice(0, 50) } as any).catch(() => undefined);
+          await updateUser(profile.id, { firstName: first.slice(0, 50), lastName: rest.join(" ").slice(0, 50) }).catch(() => undefined);
           displayName = name.trim();
         }
         if (profile?.id) sessionTracker.linkUser(profile.id);

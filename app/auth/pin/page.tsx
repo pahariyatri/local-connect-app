@@ -198,7 +198,7 @@ function PinPageContent() {
     if (missingName && typedName) {
       const [first, ...rest] = typedName.split(/\s+/);
       try {
-        await updateUser(profile.id, { firstName: first.slice(0, 50), lastName: rest.join(' ').slice(0, 50) } as any);
+        await updateUser(profile.id, { firstName: first.slice(0, 50), lastName: rest.join(' ').slice(0, 50) });
         missingName = false;
       } catch { /* fall back to the name screen */ }
     }
