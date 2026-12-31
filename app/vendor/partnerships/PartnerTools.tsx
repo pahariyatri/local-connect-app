@@ -12,6 +12,7 @@ import {
   setMyRateNote,
 } from "@/services/partnershipService";
 import { toApiUiError } from "@/utils/apiErrors";
+import { inventoryNoun } from "@/utils/price";
 import { addDaysToDateString, todayInIST } from "@/lib/travelDate";
 
 const btn = "min-h-[44px] px-4 rounded-xl text-sm font-semibold disabled:opacity-50";
@@ -163,7 +164,7 @@ export function PartnerBooking({ p }: { p: Partnership }) {
                           <input type="radio" name="pb-service" disabled={!ok} checked={pick === s.serviceId} onChange={() => setPick(s.serviceId)} className="mt-1" />
                           <span className="min-w-0">
                             <span className="block text-sm font-semibold text-slate-900 break-words">{s.name}</span>
-                            <span className="block text-xs text-slate-600">{ok ? `${n} ${s.inventory.label || "left"} free for these dates` : "Full or closed on these dates"}</span>
+                            <span className="block text-xs text-slate-600">{ok ? `${n} ${inventoryNoun(s.pricingUnit, s.inventory.label, n)} free for these dates` : "Full or closed on these dates"}</span>
                           </span>
                         </label>
                       </li>

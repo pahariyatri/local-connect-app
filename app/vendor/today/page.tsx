@@ -12,6 +12,7 @@ import { getVendorItems, respondToBookingItem } from "@/services/bookingService"
 import { getMyAvailability, setDayAvailability, setServiceInventory, type ServiceDayAvailability } from "@/services/availabilityService";
 import { addDaysToDateString, todayInIST } from "@/lib/travelDate";
 import PendingRequestCard from "../components/PendingRequestCard";
+import { inventoryNoun } from "@/utils/price";
 import { SERVICE_STATUS_BADGE, SERVICE_STATUS_LABEL, serviceStatus, serviceStatusHint } from "@/utils/serviceStatus";
 import { formatLongWeekdayDate, formatMonthShort, formatWeekdayShort } from "@/utils/date";
 
@@ -227,7 +228,7 @@ export default function VendorTodayPage() {
               {row.inventory.units === null && (
                 <div className="mt-3" data-testid="today-set-units">
                   <label htmlFor={`units-${row.serviceId}`} className="text-sm font-medium text-slate-700 block mb-2">
-                    Set how many {row.inventory.label} you have
+                    Set how many {inventoryNoun(row.pricingUnit, row.inventory.label)} you have
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -259,15 +260,15 @@ export default function VendorTodayPage() {
               )}
               {unitsSet ? (
                 <p className="text-sm text-slate-600 mt-1">
-                  <span className="font-bold text-slate-900">{row.remaining}</span> of {row.totalCapacity} {row.inventory.label} left
+                  <span className="font-bold text-slate-900">{row.remaining}</span> of {row.totalCapacity} {inventoryNoun(row.pricingUnit, row.inventory.label, row.totalCapacity)} left
                   {row.bookedCapacity > 0 ? ` · ${row.bookedCapacity} booked` : ""}
                 </p>
               ) : (
-                <p className="text-sm text-slate-600 mt-1">{row.bookedCapacity} {row.inventory.label} booked</p>
+                <p className="text-sm text-slate-600 mt-1">{row.bookedCapacity} {inventoryNoun(row.pricingUnit, row.inventory.label, row.bookedCapacity)} booked</p>
               )}
               <div className="flex items-center justify-between gap-3 mt-3">
                 {unitsSet ? (
-                  <div className="flex items-center gap-2" role="group" aria-label={`Total ${row.inventory.label} for ${row.serviceName}`}>
+                  <div className="flex items-center gap-2" role="group" aria-label={`Total ${inventoryNoun(row.pricingUnit, row.inventory.label)} for ${row.serviceName}`}>
                     <button
                       type="button"
                       aria-label="One fewer"

@@ -156,7 +156,7 @@ export default function VendorDashboardOverview({ dict, onLoaded }: VendorDashbo
         className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-emerald-200 bg-emerald-50 hover:border-emerald-300">
         <div>
           <p className="text-sm font-bold text-slate-900">Today</p>
-          <p className="text-xs text-slate-600">Answer booking requests and set how many units you have left.</p>
+          <p className="text-xs text-slate-600">Answer booking requests and set how many rooms or seats you have left.</p>
         </div>
         <span className="text-sm font-semibold text-emerald-800 shrink-0">Open →</span>
       </Link>
