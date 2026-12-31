@@ -12,14 +12,12 @@ import {
   setMyRateNote,
 } from "@/services/partnershipService";
 import { toApiUiError } from "@/utils/apiErrors";
+import { addDaysToDateString, todayInIST } from "@/lib/travelDate";
 
 const btn = "min-h-[44px] px-4 rounded-xl text-sm font-semibold disabled:opacity-50";
-const today = () => new Date().toLocaleDateString("en-CA");
-const addDays = (ymd: string, n: number) => {
-  const d = new Date(`${ymd}T00:00:00`);
-  d.setDate(d.getDate() + n);
-  return d.toLocaleDateString("en-CA");
-};
+// Date-input values (YYYY-MM-DD) in India time, same as the API.
+const today = () => todayInIST();
+const addDays = (ymd: string, n: number) => addDaysToDateString(ymd, n);
 
 /** Rate notes for one active partner: what I offer them, and what they offer me. Plain text, nothing computed. */
 export function RateNotes({ p, onSaved }: { p: Partnership; onSaved: (next: Partnership) => void }) {

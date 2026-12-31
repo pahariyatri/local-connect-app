@@ -1,3 +1,4 @@
+import { formatDate as formatDateShared } from "./date";
 /**
  * Vendor-facing booking stage, computed by the backend
  * (local-connect-api: src/feature/booking/vendor-booking-view.ts) and returned
@@ -63,5 +64,5 @@ export const ITEM_STATUS_LABEL: Record<string, string> = {
 
 export const formatInr = (n: number | string | null | undefined) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
-export const formatDate = (d: string | Date | null | undefined) =>
-  d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
+/** Same "12 Jan 2027" format as everywhere else (utils/date.ts, UX audit H2). */
+export const formatDate = (d: string | Date | null | undefined) => formatDateShared(d);

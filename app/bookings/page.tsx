@@ -7,6 +7,7 @@ import Button from "../components/atoms/Button";
 import Card from "../components/molecules/Card";
 import { getUserBookings } from "@/services/bookingService";
 import { useLocalizationContext } from "@/contexts/LocalizationContext";
+import { formatDate } from "@/utils/date";
 
 type BookingStatus = "CREATED" | "PAYMENT_PENDING" | "CONFIRMED" | "VENDOR_ACCEPTED" | "COMPLETED" | "CANCELLED" | "REFUNDED" | "ABANDONED";
 
@@ -213,7 +214,7 @@ export default function BookingsListPage() {
                                 title={getTitle(booking)}
                                 subtitle={
                                     (booking.travelDate
-                                        ? `${new Date(booking.travelDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}${booking.guestCount > 1 ? ` · ${booking.guestCount} guests` : ""}`
+                                        ? `${formatDate(booking.travelDate)}${booking.guestCount > 1 ? ` · ${booking.guestCount} guests` : ""}`
                                         : "Date TBD") + (partnerLabel(booking) ? " · Settled directly with your partner" : "")
                                 }
                                 cornerBadge={

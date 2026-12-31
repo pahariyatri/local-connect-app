@@ -13,6 +13,7 @@ import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, VendorStage, formatInr, stageOf 
 import PendingRequestCard from "../components/PendingRequestCard";
 import { toApiUiError } from "@/utils/apiErrors";
 import { guestCountLabel } from "@/utils/price";
+import { formatDate } from "@/utils/date";
 
 type FilterKey = "requests" | "all" | Exclude<VendorStage, "needs_response">;
 type ViewMode = "list" | "calendar";
@@ -313,7 +314,7 @@ function ManageBookingsPageContent() {
                           <p className="text-xs font-semibold text-emerald-600">Booking #{item.booking?.id} · Day {item.day} · {item.category}</p>
                           <h3 className="text-base font-bold text-slate-900">{item.service?.name || "Service"}</h3>
                           <p className="text-xs text-slate-400 mt-1">
-                            {guestCountLabel(item.service, Number(item.booking?.guestCount ?? 0), item.quantity)} · {item.booking?.travelDate ? new Date(item.booking.travelDate).toLocaleDateString("en-IN") : "—"} · paid
+                            {guestCountLabel(item.service, Number(item.booking?.guestCount ?? 0), item.quantity)} · {formatDate(item.booking?.travelDate)} · paid
                           </p>
                         </div>
                         <label className="block">
@@ -405,7 +406,7 @@ function ManageBookingsPageContent() {
                       </div>
                       <div>
                         <p className="text-xs font-medium text-slate-400 mb-0.5">{res.card.date}</p>
-                        <p className="text-sm font-semibold text-slate-900">{booking.travelDate ? new Date(booking.travelDate).toLocaleDateString() : "—"}</p>
+                        <p className="text-sm font-semibold text-slate-900">{formatDate(booking.travelDate)}</p>
                       </div>
                       <div className="text-right">
                         <p className="text-xs font-medium text-slate-400 mb-0.5">{res.card.earnings}</p>

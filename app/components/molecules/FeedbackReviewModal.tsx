@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Icon } from "../atoms/Icon";
+import { formatDate } from "@/utils/date";
 
 export interface ReviewItem {
   id: string;
@@ -51,7 +52,7 @@ export default function FeedbackReviewModal({
       rating,
       publicComment: publicComment.trim(),
       privateFeedback: privateFeedback.trim() || undefined,
-      createdAt: new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
+      createdAt: formatDate(new Date()),
       verifiedBooking: true,
     };
 

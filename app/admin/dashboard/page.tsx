@@ -32,6 +32,7 @@ import {
     createCampaign,
 } from "@/services/adminService";
 import { toApiUiError } from "@/utils/apiErrors";
+import { formatDate } from "@/utils/date";
 
 type Tab = "overview" | "vendors" | "prebuilt" | "requests" | "payouts" | "growth" | "campaigns" | "supply_demand" | "referrals";
 
@@ -583,7 +584,7 @@ function AdminDashboard() {
                                                 <div className="min-w-0">
                                                     <h4 className="font-bold text-slate-800 text-sm">{vendor.businessName}</h4>
                                                     <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wide mt-0.5">
-                                                        Applied {new Date(vendor.createdAt).toLocaleDateString()}
+                                                        Applied {formatDate(vendor.createdAt)}
                                                     </p>
                                                 </div>
                                                 <Button
@@ -672,7 +673,7 @@ function AdminDashboard() {
                                             <div className="min-w-0">
                                                 <p className="font-bold text-slate-900">{vendor.businessName}</p>
                                                 <p className="text-xs text-slate-600 mt-0.5">
-                                                    <span className="uppercase tracking-wider text-[10px]">{vendor.type || "Local Partner"}</span> · Registered {new Date(vendor.createdAt).toLocaleDateString()}
+                                                    <span className="uppercase tracking-wider text-[10px]">{vendor.type || "Local Partner"}</span> · Registered {formatDate(vendor.createdAt)}
                                                 </p>
                                                 <span className={`mt-1.5 inline-block px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase border ${vendor.isVerified ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
                                                     {vendor.isVerified ? "Verified" : vendor.verificationStatus === "REJECTED" ? "Rejected" : "Unverified"}

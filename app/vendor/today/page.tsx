@@ -12,6 +12,7 @@ import { getVendorItems, respondToBookingItem } from "@/services/bookingService"
 import { getMyAvailability, setDayAvailability, setServiceInventory, type ServiceDayAvailability } from "@/services/availabilityService";
 import { addDaysToDateString, todayInIST } from "@/lib/travelDate";
 import PendingRequestCard from "../components/PendingRequestCard";
+import { formatLongWeekdayDate, formatMonthShort, formatWeekdayShort } from "@/utils/date";
 
 const DAYS_IN_STRIP = 14;
 const MAX_UNITS = 500;
@@ -21,19 +22,13 @@ function buildStrip(): { iso: string; weekday: string; day: number; month: strin
   const today = todayInIST();
   return Array.from({ length: DAYS_IN_STRIP }, (_, i) => {
     const iso = addDaysToDateString(today, i);
-    const d = parseLocal(iso);
     return {
       iso,
-      weekday: i === 0 ? "Today" : d.toLocaleDateString("en-IN", { weekday: "short" }),
-      day: d.getDate(),
-      month: d.toLocaleDateString("en-IN", { month: "short" }),
+      weekday: i === 0 ? "Today" : formatWeekdayShort(iso),
+      day: Number(iso.slice(8, 10)),
+      month: formatMonthShort(iso),
     };
   });
-}
-
-function parseLocal(iso: string) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d);
 }
 
 export default function VendorTodayPage() {
@@ -132,8 +127,7 @@ export default function VendorTodayPage() {
     );
   }
 
-  const chosen = parseLocal(date);
-  const chosenLabel = chosen.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+  const chosenLabel = formatLongWeekdayDate(date);
 
   return (
     <div className="max-w-2xl mx-auto px-4 pb-24 space-y-8">

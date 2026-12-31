@@ -16,6 +16,7 @@ import { nightsBetween } from "@/lib/tripDates";
 import { useAuth } from "@/contexts/AuthContext";
 import Link from "next/link";
 import SupportContact from "../components/molecules/SupportContact";
+import { formatDate } from "@/utils/date";
 
 const RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
 
@@ -49,10 +50,8 @@ const PENDING_POLL_MS = 5000;
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const fmtDate = (d?: string | null) => {
-  if (!d) return '';
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d);
-  if (!m) return '';
-  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const m = d ? /^(\d{4})-(\d{2})-(\d{2})/.exec(d) : null;
+  return m ? formatDate(m[0], '') : '';
 };
 
 /** What the traveler is paying for — read from the booking itself, nothing assumed. */

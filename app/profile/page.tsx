@@ -13,6 +13,7 @@ import { getMyVendor } from "@/services/vendorService";
 import { useAuth } from "@/contexts/AuthContext";
 import { User } from "@/types/userTypes";
 import { toNationalDigits } from "@/utils/validation";
+import { formatDate } from "@/utils/date";
 
 // ─── Icon system — same inline-stroke-SVG convention used across the app ───
 
@@ -226,7 +227,7 @@ export default function ProfilePage() {
                                         </h4>
                                         <p className="text-xs text-slate-400 font-medium mt-1">
                                             {booking.travelDate
-                                                ? new Date(booking.travelDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+                                                ? formatDate(booking.travelDate)
                                                 : "Date TBD"}
                                         </p>
                                         <div className="mt-1.5">

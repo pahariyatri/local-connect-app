@@ -5,6 +5,7 @@ import Link from "next/link";
 import { formatInr } from "@/utils/vendorStage";
 import { guestCountLabel } from "@/utils/price";
 import { partnerSourceLabel } from "@/utils/partnerBooking";
+import { formatDate } from "@/utils/date";
 
 /**
  * One booking-item request waiting for this vendor's answer. Shared by
@@ -32,7 +33,7 @@ export default function PendingRequestCard({
       </div>
       <h3 className="text-base font-bold text-slate-900">{item.service?.name || "Service"}</h3>
       <p className="text-xs text-slate-400 font-medium mt-1">
-        {partnerSourceLabel(item.booking) ?? guestName} · {guestCountLabel(item.service, count, item.quantity)} · {item.booking?.travelDate ? new Date(item.booking.travelDate).toLocaleDateString("en-IN") : "—"}
+        {partnerSourceLabel(item.booking) ?? guestName} · {guestCountLabel(item.service, count, item.quantity)} · {formatDate(item.booking?.travelDate)}
       </p>
       <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-50">
         <div className="flex flex-col">

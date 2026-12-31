@@ -20,6 +20,7 @@ import {
   type RequestSource,
 } from "@/services/serviceRequestService";
 import { toApiUiError } from "@/utils/apiErrors";
+import { formatDate } from "@/utils/date";
 
 /**
  * "Request a service we don't list yet" as a guided journey in the same
@@ -57,7 +58,7 @@ interface Draft {
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
-const fmt = (d: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
+const fmt = (d: string) => formatDate(d, "");
 const field = "w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-base text-slate-900 placeholder:text-slate-400 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-100";
 const label = "block text-sm font-semibold text-slate-800 mb-2";
 

@@ -14,6 +14,7 @@ import {
     retryAdminRefund,
 } from "@/services/adminService";
 import { toApiUiError } from "@/utils/apiErrors";
+import { formatDate, formatDateTime } from "@/utils/date";
 
 const PAGE_SIZE = 20;
 const CLOSED = ["CANCELLED", "COMPLETED", "EXPIRED", "REFUNDED", "VENDOR_REJECTED"];
@@ -24,7 +25,7 @@ const maskPhone = (p?: string | null) => {
     const d = (p || "").replace(/\D/g, "");
     return d.length >= 4 ? `+91 ******${d.slice(-4)}` : "—";
 };
-const fmt = (d?: string | null) => (d ? new Date(d).toLocaleDateString("en-IN") : "—");
+const fmt = (d?: string | null) => formatDate(d);
 
 /**
  * Bookings tab: every booking with payment status, a detail panel (items,
@@ -225,7 +226,7 @@ export default function AdminBookings() {
                                         <ul className="space-y-1.5" data-testid="admin-notifications-panel">
                                             {detail.notifications.map((n: any) => (
                                                 <li key={n.id} className="text-xs text-slate-700">
-                                                    <span className="font-bold text-slate-900">{n.kind}</span> · {new Date(n.createdAt).toLocaleString("en-IN")} · {n.readAt ? "read" : "unread"} · external: {n.externalStatus}
+                                                    <span className="font-bold text-slate-900">{n.kind}</span> · {formatDateTime(n.createdAt)} · {n.readAt ? "read" : "unread"} · external: {n.externalStatus}
                                                     <div className="text-slate-500">{n.title}</div>
                                                 </li>
                                             ))}
