@@ -170,9 +170,9 @@ function LoginPageContent() {
 
             <p className="mt-8 text-[11px] sm:text-xs text-slate-400 leading-relaxed text-center font-medium">
                 {t.termsPrefix}{" "}
-                <Link href={`/terms-conditions`} className="py-3.5 text-slate-700 font-bold underline underline-offset-2 hover:text-slate-900">{t.termsLink}</Link>
+                <Link href={`/terms-conditions`} className="whitespace-nowrap py-3.5 text-slate-700 font-bold underline underline-offset-2 hover:text-slate-900">{t.termsLink}</Link>
                 {" "}{t.and}{" "}
-                <Link href={`/privacy-policy`} className="py-3.5 text-slate-700 font-bold underline underline-offset-2 hover:text-slate-900">{t.privacyLink}</Link>.
+                <Link href={`/privacy-policy`} className="whitespace-nowrap py-3.5 text-slate-700 font-bold underline underline-offset-2 hover:text-slate-900">{t.privacyLink}</Link>.
             </p>
         </AuthShell>
     );

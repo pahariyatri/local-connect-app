@@ -265,8 +265,8 @@ export default function PhoneSignInFields({ s, onPinSignIn }: { s: PhoneSignInSt
       <p className="text-[11px] text-slate-500 leading-relaxed">
         By continuing you agree to our{" "}
         {/* R3-TAP: py-3.5 on an inline link = 44 px tap box, same line layout. */}
-        <Link href="/terms-conditions" className="py-3.5 font-semibold text-slate-700 underline underline-offset-2">Terms</Link> and{" "}
-        <Link href="/privacy-policy" className="py-3.5 font-semibold text-slate-700 underline underline-offset-2">Privacy Policy</Link>.
+        <Link href="/terms-conditions" className="whitespace-nowrap py-3.5 font-semibold text-slate-700 underline underline-offset-2">Terms</Link> and{" "}
+        <Link href="/privacy-policy" className="whitespace-nowrap py-3.5 font-semibold text-slate-700 underline underline-offset-2">Privacy Policy</Link>.
       </p>
       <p className="-mt-2 flex items-center gap-1 text-[11px] text-slate-500">
         Have a PIN?
