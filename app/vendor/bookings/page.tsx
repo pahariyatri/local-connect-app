@@ -9,7 +9,8 @@ import { useLocalizationContext } from "@/contexts/LocalizationContext";
 import Loading from "@/app/components/atoms/Loading";
 import { getVendorBookings, getVendorItems, respondToBookingItem, updateBookingItemFulfilment } from "@/services/bookingService";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
-import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, VendorStage, bookingAmountLabel, countActiveBookings, securedEarnings, stageOf } from "@/utils/vendorStage";
+import AnsweredNote from "../components/AnsweredNote";
+import { VENDOR_STAGE_BADGE, VENDOR_STAGE_CHIP, VendorStage, acceptedMessage, bookingAmountLabel, countActiveBookings, securedEarnings, stageOf } from "@/utils/vendorStage";
 import PendingRequestCard from "../components/PendingRequestCard";
 import { toApiUiError } from "@/utils/apiErrors";
 import { guestCountLabel } from "@/utils/price";
@@ -100,6 +101,8 @@ function ManageBookingsPageContent() {
   const [itemsState, setItemsState] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [respondingId, setRespondingId] = useState<number | null>(null);
   const [respondError, setRespondError] = useState<string | null>(null);
+  // What happens next after Accept / Decline (H6), kept on screen.
+  const [answered, setAnswered] = useState<{ bookingId: number | null; text: string } | null>(null);
   // Accepted + paid items the vendor still has to deliver (owner-driver flow).
   const [toDeliver, setToDeliver] = useState<any[]>([]);
   const [pickupDrafts, setPickupDrafts] = useState<Record<number, string>>({});
@@ -129,7 +132,9 @@ function ManageBookingsPageContent() {
     setRespondingId(itemId);
     try {
       setRespondError(null);
-      await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
+      const res: any = await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
+      const bookingId = res?.bookingId ?? pendingItems.find((i) => i.id === itemId)?.booking?.id ?? null;
+      setAnswered({ bookingId, text: decision === "accept" ? acceptedMessage(res?.bookingStatus) : "Declined. The traveller has been told." });
       setPendingItems((prev) => prev.filter((i) => i.id !== itemId));
       loadItems();
     } catch (err: any) {
@@ -285,6 +290,7 @@ function ManageBookingsPageContent() {
                   <Button onClick={loadItems} variant="outline" className="h-11 px-6 rounded-xl text-xs font-bold">Try again</Button>
                 </div>
               )}
+              {answered && <AnsweredNote {...answered} />}
               {respondError && (
                 <p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-2xl p-3" role="alert">{respondError}</p>
               )}

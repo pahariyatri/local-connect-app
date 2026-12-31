@@ -31,3 +31,14 @@ test('H7: earnings count confirmed and completed only', () => {
   assert.equal(bookingAmountLabel({ vendorStage: 'confirmed', vendorAmount: 3000 }), '₹3,000');
   assert.equal(stageOf({ status: 'EXPIRED' }), 'cancelled');
 });
+
+test('H6: after Accept the host is told the true next step', async () => {
+  const { acceptedMessage, phoneHiddenReason } = await import('../../utils/vendorStage.ts');
+  for (const st of ['CREATED', 'PAYMENT_PENDING', 'PAYMENT_FAILED', 'VENDOR_ACCEPTED', null, undefined]) {
+    assert.equal(acceptedMessage(st), 'Accepted. Waiting for the traveller to pay the reservation fee. Their number is shown after payment.', String(st));
+  }
+  assert.match(acceptedMessage('CONFIRMED'), /confirmed.*number is now on the booking/);
+  assert.equal(phoneHiddenReason('awaiting_payment'), 'Shown after the traveller pays the reservation fee');
+  assert.match(phoneHiddenReason('needs_response'), /after you accept and the traveller pays/);
+  assert.doesNotMatch(phoneHiddenReason('awaiting_payment'), /after you accept/);
+});

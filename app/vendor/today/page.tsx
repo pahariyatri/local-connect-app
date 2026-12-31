@@ -12,6 +12,8 @@ import { getVendorItems, respondToBookingItem } from "@/services/bookingService"
 import { getMyAvailability, setDayAvailability, setServiceInventory, type ServiceDayAvailability } from "@/services/availabilityService";
 import { addDaysToDateString, todayInIST } from "@/lib/travelDate";
 import PendingRequestCard from "../components/PendingRequestCard";
+import AnsweredNote from "../components/AnsweredNote";
+import { acceptedMessage } from "@/utils/vendorStage";
 import { inventoryNoun } from "@/utils/price";
 import { SERVICE_STATUS_BADGE, SERVICE_STATUS_LABEL, serviceStatus, serviceStatusHint } from "@/utils/serviceStatus";
 import { formatLongWeekdayDate, formatMonthShort, formatWeekdayShort } from "@/utils/date";
@@ -42,6 +44,8 @@ export default function VendorTodayPage() {
   const [items, setItems] = useState<any[]>([]);
   const [itemsState, setItemsState] = useState<"loading" | "error" | "ready">("loading");
   const [respondingId, setRespondingId] = useState<number | null>(null);
+  // What happens next after Accept / Decline (H6), kept on screen.
+  const [answered, setAnswered] = useState<{ bookingId: number | null; text: string } | null>(null);
 
   const [rows, setRows] = useState<ServiceDayAvailability[]>([]);
   const [rowsState, setRowsState] = useState<"loading" | "error" | "ready">("loading");
@@ -75,9 +79,10 @@ export default function VendorTodayPage() {
   const respond = async (itemId: number, decision: "accept" | "reject") => {
     setRespondingId(itemId);
     try {
-      await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
+      const res: any = await respondToBookingItem(itemId, decision, decision === "reject" ? "Unable to accommodate this request" : undefined);
+      const bookingId = res?.bookingId ?? items.find((i) => i.id === itemId)?.booking?.id ?? null;
+      setAnswered({ bookingId, text: decision === "accept" ? acceptedMessage(res?.bookingStatus) : "Declined. The traveller has been told." });
       setItems((prev) => prev.filter((i) => i.id !== itemId));
-      showNotification(decision === "accept" ? "Request accepted" : "Request declined", "success");
       loadRows();
     } catch (err: any) {
       showNotification(err?.message || "Could not save your response. Please try again.", "error");
@@ -148,6 +153,7 @@ export default function VendorTodayPage() {
             <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">{items.length}</span>
           )}
         </div>
+        {answered && <AnsweredNote {...answered} />}
         {itemsState === "loading" && <div className="h-24 rounded-2xl bg-white border border-slate-100 animate-pulse" />}
         {itemsState === "error" && (
           <div className="p-5 rounded-2xl bg-white border border-red-100 text-center">

@@ -85,3 +85,26 @@ export function securedEarnings(bookings: Array<{ vendorStage?: string; status?:
 export function bookingAmountLabel(b: { vendorStage?: string; status?: string; vendorAmount?: number | string | null; totalAmount?: number | string | null }): string {
   return stageOf(b) === "cancelled" ? "No charge" : formatInr(b.vendorAmount ?? b.totalAmount);
 }
+
+const PAID_STATUSES = ["CONFIRMED", "TRAVEL_IN_PROGRESS", "COMPLETED"];
+
+/**
+ * What the host is told right after Accept (UX audit H6). Under the current
+ * flow a request can be accepted before the traveller pays; the traveller's
+ * number unlocks only once the reservation fee is paid (API
+ * vendorCanSeeTravelerContact). If the fee was already paid, the booking is
+ * confirmed at once and the number is on the booking.
+ */
+export function acceptedMessage(bookingStatus: string | null | undefined): string {
+  return PAID_STATUSES.includes(String(bookingStatus ?? ""))
+    ? "Accepted. The booking is confirmed. The traveller's number is now on the booking."
+    : "Accepted. Waiting for the traveller to pay the reservation fee. Their number is shown after payment.";
+}
+
+/** Why the traveller's phone is not shown yet, in the words of the next step. */
+export function phoneHiddenReason(stage: VendorStage): string {
+  if (stage === "needs_response") return "Shown after you accept and the traveller pays the reservation fee";
+  if (stage === "awaiting_payment") return "Shown after the traveller pays the reservation fee";
+  if (stage === "cancelled") return "Not shared: this booking is closed";
+  return "Not shared for this booking";
+}
