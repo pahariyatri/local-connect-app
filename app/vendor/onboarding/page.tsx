@@ -8,6 +8,8 @@ import { toNationalDigits } from "@/utils/validation";
 import { toApiUiError } from "@/utils/apiErrors";
 import { api } from "@/lib/apiClient";
 import { createVendorApplication, buildVendorOnboardRequest, getMyVendor } from "@/services/vendorService";
+import ListingDetailsFields from "../../components/molecules/ListingDetailsFields";
+import { listingDetailsPayload, missingListingDetails, type ListingDetails } from "@/utils/listingDetails";
 import { getCategories, getSubcategories } from "@/services/catalogService";
 import { REGIONS } from "@/services/partnershipService";
 import { requestOtp } from "@/services/authService";
@@ -155,6 +157,9 @@ export default function VendorOnboardingPage() {
   const [serviceNameEdited, setServiceNameEdited] = useState(false);
   const [price, setPrice] = useState("");
   const [pricingUnit, setPricingUnit] = useState<PricingUnit>("PER_ROOM_NIGHT");
+  // R4-T13: required details for the first listing (stays / taxis / bikes).
+  const [listingDetails, setListingDetails] = useState<ListingDetails>({});
+  const [showDetailErrors, setShowDetailErrors] = useState(false);
 
   // Catalogue sub-category for the first service (existing catalog service, same as /vendor/services/new)
   const [categories, setCategories] = useState<CatalogNode[]>([]);
@@ -223,7 +228,8 @@ export default function VendorOnboardingPage() {
     price: wantsService && (!price || !(Number(price) > 0)) ? "Enter a price." : undefined,
   };
   const ALL_FIELDS = Object.keys(errors) as FieldName[];
-  const isValid = ALL_FIELDS.every((f) => !errors[f]);
+  const detailsMissing = wantsService ? missingListingDetails(listingDetails, pricingUnit) : [];
+  const isValid = ALL_FIELDS.every((f) => !errors[f]) && detailsMissing.length === 0;
 
   const buildDescription = (): string => {
     const label = type ? CATEGORY_NOUN[type] : "";
@@ -266,6 +272,10 @@ export default function VendorOnboardingPage() {
 
   const handleSubmit = useCallback(async () => {
     markAllTouched(ALL_FIELDS);
+    setShowDetailErrors(true);
+    if (ALL_FIELDS.every((f) => !errors[f]) && detailsMissing.length) {
+      document.getElementById("listing-details-heading")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
     if (!isValid || !type || isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     setSubmitting(true);
@@ -292,6 +302,7 @@ export default function VendorOnboardingPage() {
                   latitude,
                   longitude,
                   imageUrl: photoUrl || undefined,
+                  listingDetails: listingDetailsPayload(listingDetails, pricingUnit) as Record<string, unknown>,
                 },
               }
             : {}),
@@ -309,7 +320,7 @@ export default function VendorOnboardingPage() {
       setSubmitting(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, subcategoryId, businessName, city, latitude, longitude, rooms, vehicle, capacity, treks, agencyRegions, serviceName, price, pricingUnit, photoUrl, contactFirstName, contactLastName, isValid]);
+  }, [type, subcategoryId, businessName, city, latitude, longitude, rooms, vehicle, capacity, treks, agencyRegions, serviceName, price, pricingUnit, photoUrl, contactFirstName, contactLastName, isValid, listingDetails, detailsMissing.length]);
 
   // Role promotion: the new Role.Vendor JWT claim needs exactly one refresh-token
   // rotation (a second one trips the backend's reuse detection), done here on continue.
@@ -559,6 +570,9 @@ export default function VendorOnboardingPage() {
                 error={touched.capacity ? errors.capacity : undefined}
               />
               <p className="text-xs text-slate-500 -mt-2 pl-1">{capacityField.capacityHint}</p>
+              {wantsService && (
+                <ListingDetailsFields pricingUnit={pricingUnit} value={listingDetails} onChange={setListingDetails} showErrors={showDetailErrors} />
+              )}
             </section>
           </>
         )}

@@ -7,6 +7,8 @@ import Button from "../../../../components/atoms/Button";
 import Textarea from "../../../../components/atoms/Textarea";
 import Input from "../../../../components/atoms/Input";
 import { getServiceById, updateService, getCategories, getSubcategories } from "@/services/catalogService";
+import ListingDetailsFields from "../../../../components/molecules/ListingDetailsFields";
+import { listingDetailsPayload, listingDetailsPrompt, listingKind, missingListingDetails, type ListingDetails } from "@/utils/listingDetails";
 import { getMediaKeyFromUrl } from "@/services/mediaService";
 import { submitServiceForReview } from "@/services/prebuiltVendorService";
 import MediaManager, { type MediaItem } from "../../../../components/molecules/MediaManager";
@@ -75,6 +77,9 @@ export default function EditServicePage() {
   const [subcategoryId, setSubcategoryId] = useState<number | null>(null);
   const [subcategoryName, setSubcategoryName] = useState<string | null>(null);
   const [images, setImages] = useState<MediaItem[]>([]);
+  // R4-T13: required listing details (never blocks saving an existing listing).
+  const [listingDetails, setListingDetails] = useState<ListingDetails>({});
+  const [showDetailErrors, setShowDetailErrors] = useState(false);
 
   // Category/subcategory picker — only fetched if the vendor opens it to change category.
   const [changingCategory, setChangingCategory] = useState(false);
@@ -98,6 +103,7 @@ export default function EditServicePage() {
       setIsAvailable(data.isAvailable ?? true);
       setSubcategoryId(data.subcategory?.id ?? null);
       setSubcategoryName(data.subcategory?.name ?? null);
+      setListingDetails((data.listingDetails ?? {}) as ListingDetails);
       // images[0] is always the cover — the create flow stores it that way,
       // and the backend has no separate "cover" concept beyond array order.
       setImages(((data.images || []) as string[]).map((url: string) => ({ url, key: getMediaKeyFromUrl(url) || "" })));
@@ -173,6 +179,13 @@ export default function EditServicePage() {
   // submit=true: save, then send this DRAFT/REJECTED service to the admin approval queue.
   const handleSave = async (submit = false) => {
     if (!service) return;
+    // R4-T13: going to review needs the details (the server checks too).
+    if (submit && missingListingDetails(listingDetails, service.pricingUnit).length) {
+      setShowDetailErrors(true);
+      setSaveError(`Before sending this listing for review, add: ${missingListingDetails(listingDetails, service.pricingUnit).join(", ")}.`);
+      document.getElementById("listing-details-heading")?.scrollIntoView({ block: "center" });
+      return;
+    }
     setSaving(true);
     setSaveError(null);
     try {
@@ -181,6 +194,7 @@ export default function EditServicePage() {
         description: description.trim(),
         capacity: Number(capacity),
         isAvailable,
+        ...(listingKind(service.pricingUnit) !== "other" ? { listingDetails: listingDetailsPayload(listingDetails, service.pricingUnit) } : {}),
         thumbnail: images[0]?.url ?? null,
         images: images.map((i) => i.url),
         ...(subcategoryId ? { subcategoryId } : {}),
@@ -284,6 +298,11 @@ export default function EditServicePage() {
             <p className="text-xs text-amber-900 mt-1">Check every section, add your own photos and a price, then tap <strong>Save &amp; submit for review</strong>. We review it and make it live.</p>
           </div>
         )}
+        {!isDraft && listingDetailsPrompt(missingListingDetails(listingDetails, service.pricingUnit)) && (
+          <p className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold text-amber-900" data-testid="listing-details-prompt">
+            {listingDetailsPrompt(missingListingDetails(listingDetails, service.pricingUnit))}. Travellers ask about this before they book.
+          </p>
+        )}
         {saveError && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3 mb-6">{saveError}</p>}
 
         <div className="space-y-5">
@@ -313,6 +332,8 @@ export default function EditServicePage() {
                   ))}
                 </div>
               </div>
+
+              <ListingDetailsFields pricingUnit={service.pricingUnit} value={listingDetails} onChange={setListingDetails} showErrors={showDetailErrors} />
 
               <div>
                 <p className="block text-xs font-semibold text-slate-700 pl-1 mb-1.5">Category</p>
