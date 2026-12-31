@@ -100,14 +100,23 @@ function BookServicePageContent() {
   // enough that its last row (Clear / Done) sits above that bar.
   const calendarRef = useRef<HTMLDivElement>(null);
   const submitBarRef = useRef<HTMLDivElement>(null);
+  // Re-checked when the calendar changes height (a 6-week month adds a row).
   useEffect(() => {
-    if (!isCalendarOpen) return;
-    const id = window.requestAnimationFrame(() => {
-      const cal = calendarRef.current?.getBoundingClientRect();
-      const barTop = submitBarRef.current?.getBoundingClientRect().top ?? window.innerHeight;
-      if (cal && cal.bottom > barTop - 8) window.scrollBy({ top: cal.bottom - barTop + 12, behavior: "smooth" });
-    });
-    return () => window.cancelAnimationFrame(id);
+    const node = calendarRef.current;
+    if (!isCalendarOpen || !node) return;
+    let frame = 0;
+    const keepVisible = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const cal = node.getBoundingClientRect();
+        const barTop = submitBarRef.current?.getBoundingClientRect().top ?? window.innerHeight;
+        if (cal.bottom > barTop - 8) window.scrollBy({ top: cal.bottom - barTop + 12, behavior: "smooth" });
+      });
+    };
+    keepVisible();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(keepVisible) : null;
+    ro?.observe(node);
+    return () => { window.cancelAnimationFrame(frame); ro?.disconnect(); };
   }, [isCalendarOpen]);
   const submittingRef = useRef(false);
   const idempotencyKeyFor = (sig: string) => {
