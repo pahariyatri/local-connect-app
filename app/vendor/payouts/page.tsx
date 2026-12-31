@@ -41,7 +41,7 @@ export default function VendorPayouts() {
 
   if (state === "loading") {
     return (
-      <div className="max-w-md mx-auto space-y-6 animate-pulse">
+      <div className="max-w-md mx-auto px-4 sm:px-6 space-y-6 animate-pulse">
         <div className="h-9 w-40 bg-slate-100 rounded-lg" />
         <div className="h-40 rounded-3xl bg-slate-100" />
         <div className="h-24 rounded-2xl bg-slate-100" />
@@ -52,7 +52,7 @@ export default function VendorPayouts() {
 
   if (state === "error") {
     return (
-      <div className="max-w-md mx-auto text-center py-16">
+      <div className="max-w-md mx-auto px-4 sm:px-6 text-center py-16">
         <p className="text-sm font-medium text-red-600 mb-4">Could not load your earnings.</p>
         <button onClick={load} className="text-xs font-semibold text-slate-900 underline">Try again</button>
       </div>
@@ -61,7 +61,7 @@ export default function VendorPayouts() {
 
   if (!vendorId) {
     return (
-      <div className="max-w-md mx-auto text-center py-16">
+      <div className="max-w-md mx-auto px-4 sm:px-6 text-center py-16">
         <p className="text-sm font-medium text-slate-500">Complete vendor onboarding to see your earnings here.</p>
       </div>
     );
@@ -70,7 +70,7 @@ export default function VendorPayouts() {
   const currency = summary?.currency === "INR" ? "₹" : `${summary?.currency ?? ""} `;
 
   return (
-    <div className="max-w-md mx-auto">
+    <div className="max-w-md mx-auto px-4 sm:px-6">
         <header className="mb-6 animate-in fade-in slide-in-from-bottom-5 duration-700">
             <Typography variant="h1" className="text-2xl sm:text-3xl font-bold text-slate-900">
                 Earnings
