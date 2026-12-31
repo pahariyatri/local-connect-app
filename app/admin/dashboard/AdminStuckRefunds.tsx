@@ -94,7 +94,8 @@ export default function AdminStuckRefunds({ count, onChanged }: { count: number;
                                         {row.bookingStatus && <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600" title={row.bookingStatus}>Booking: {bookingStatusLabel(row.bookingStatus)}</span>}
                                         {(row.refundAttempts ?? 0) > 0 && <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">{row.refundAttempts} attempt{row.refundAttempts === 1 ? "" : "s"}</span>}
                                     </div>
-                                    {row.failureReason && <p className="mt-1 text-xs text-slate-600 break-words">Reason: {row.failureReason}</p>}
+                                    {/* A paid (SUCCESS) payment can carry a stale reason from an earlier attempt. */}
+                                    {row.failureReason && row.kind !== "PAID_ON_CLOSED_BOOKING" && <p className="mt-1 text-xs text-slate-600 break-words">Reason: {row.failureReason}</p>}
                                     {a.kind === "manual" && a.note && <p className="mt-1 text-xs text-slate-600">{a.note}</p>}
                                 </div>
                                 <div className="flex flex-wrap gap-2">

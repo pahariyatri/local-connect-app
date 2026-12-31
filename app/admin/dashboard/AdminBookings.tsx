@@ -206,7 +206,7 @@ export default function AdminBookings() {
                                         <ul className="space-y-2">
                                             {detail.payments.map((p: any) => (
                                                 <li key={p.id} className="text-sm text-slate-800 flex flex-wrap items-center justify-between gap-2" data-testid="admin-payment-row">
-                                                    <span>{rupees(p.amount)} · <span className="font-semibold">{paymentStatusLabel(p.status)}</span>{p.failureReason ? ` · ${p.failureReason}` : ""}</span>
+                                                    <span>{rupees(p.amount)} · <span className="font-semibold">{paymentStatusLabel(p.status)}</span>{p.failureReason && !["SUCCESS", "REFUNDED"].includes(p.status) ? ` · ${p.failureReason}` : ""}</span>
                                                     {p.canRetryRefund && confirm !== `refund-${p.id}` && (
                                                         <Button
                                                             type="button"
