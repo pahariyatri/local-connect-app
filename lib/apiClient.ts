@@ -19,6 +19,7 @@
  */
 
 import { API_BASE_URL } from '@/utils/constants';
+import { shouldTrySilentRefresh } from './sessionRecovery';
 
 const CACHE_TTL = 30 * 60 * 1000; // 30 minutes for static categories
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -179,7 +180,8 @@ class ApiClient {
     const isGet = !fetchOptions.method || fetchOptions.method === 'GET';
     const maxNetworkRetries = isGet ? (retries ?? 1) : 0; // mutations: never
     const useCache = isGet && sessionCache && !skipCache;
-    const isAuthEndpoint = endpoint.startsWith('/auth/');
+    // R3-SESSION: /auth/me may refresh too (else a 15-min-old session looked dead).
+    const isAuthEndpoint = !shouldTrySilentRefresh(endpoint);
 
     if (useCache) {
       const cached = this.getCached(endpoint);
