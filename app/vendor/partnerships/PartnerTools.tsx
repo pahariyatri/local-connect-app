@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import Modal from "@/app/components/atoms/Modal";
 import Input from "@/app/components/atoms/Input";
@@ -152,7 +153,17 @@ export function PartnerBooking({ p }: { p: Partnership }) {
               <button type="button" disabled={busy || !date} onClick={check} data-testid="partner-check" className={`${btn} border border-emerald-700 text-emerald-800`}>
                 {busy && rows === null ? "Checking..." : "Show what they have"}
               </button>
-              {rows && rows.length === 0 && <p className="text-sm text-slate-600">They have no services open for booking right now.</p>}
+              {rows && rows.length === 0 && (
+                // Not a dead end (A4). There is no message-a-partner path in the app yet, so offer the
+                // next real step: another partner.
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3" data-testid="partner-no-services">
+                  <p className="text-sm font-semibold text-slate-900">They have no services open for booking right now.</p>
+                  <p className="text-xs text-slate-600 mt-1">Ask them to add or reopen a service, or find another partner who serves this place.</p>
+                  <Link href="/vendor/partnerships/add" className="mt-2 inline-flex min-h-[44px] items-center px-4 rounded-xl bg-emerald-700 text-white text-sm font-semibold" data-testid="partner-find-another">
+                    Find another partner
+                  </Link>
+                </div>
+              )}
               {rows && rows.length > 0 && (
                 <ul className="grid gap-2" aria-label="Their services">
                   {rows.map((s) => {
