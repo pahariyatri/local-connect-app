@@ -197,6 +197,8 @@ export interface CreateDirectBookingData {
   guestCount?: number;
   quantity?: number;
   notes?: string;
+  /** T10: taxi pickup / drop as fields too (the server checks pickup is present). */
+  metadata?: { pickup?: string; drop?: string };
   idempotencyKey?: string;
 }
 

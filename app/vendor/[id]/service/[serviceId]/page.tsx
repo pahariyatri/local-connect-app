@@ -15,7 +15,7 @@ import {
 import { ApiClientError } from "@/lib/apiClient";
 import { sessionTracker } from "@/services/sessionService";
 import { addRecentView } from "@/lib/recentlyViewed";
-import { capacityLabel, requestHref, servicePriceUnit, formatINRWithSymbol } from "@/utils/price";
+import { capacityLabel, requestHref, servicePriceUnit, formatINRWithSymbol, seatsUnknown } from "@/utils/price";
 import { getServiceQuote } from "@/services/catalogService";
 
 export default function ServiceDetailsPage() {
@@ -307,6 +307,16 @@ export default function ServiceDetailsPage() {
             </p>
           </section>
           <div className="sticky bottom-0 -mx-4 mt-6 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+            {seatsUnknown({ pricingUnit: service.pricing?.pricingUnit, capacity: service.capacity }) ? (
+              /* T10: seats never set — no direct booking, only a request. */
+              <Link
+                id="service-details-book-cta"
+                href={requestHref(service.pricing?.pricingUnit, service.location?.city)}
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 sm:w-auto sm:min-w-56"
+              >
+                Send a request
+              </Link>
+            ) : (
             <Link
               id="service-details-book-cta"
               href={`/vendor/${vendorId}/book/${service.id}`}
@@ -314,6 +324,7 @@ export default function ServiceDetailsPage() {
             >
               {isStay ? "Choose check-in & check-out" : service.pricing?.pricingUnit === "PER_VEHICLE_DAY" ? "Choose pickup & return" : "Choose a date"}
             </Link>
+            )}
             <p className="mt-2 text-xs text-slate-500">
               <Link href={requestHref(service.pricing?.pricingUnit, service.location?.city)} className="font-semibold text-emerald-700 underline underline-offset-2" data-testid="service-request-link">
                 Need something different? Send a request

@@ -27,8 +27,6 @@ interface BookingService {
   image: string;
 }
 
-/** Upper bound for a taxi whose seats are not set (same as the onboarding seats limit). */
-const MAX_PARTY = 60;
 /** Bike stepper cap until the quote says how many are free. */
 const MAX_BIKES = 10;
 
@@ -80,6 +78,7 @@ function BookServicePageContent() {
   const [notes, setNotes] = useState(() => searchParams.get("notes") || "");
   // Taxi: pickup and drop points travel to the host inside the booking note (already shown in the vendor inbox).
   const [pickup, setPickup] = useState(() => searchParams.get("pickup") || "");
+  const [pickupTouched, setPickupTouched] = useState(false);
   const [drop, setDrop] = useState(() => searchParams.get("drop") || "");
   // Bike rental: how many bikes.
   const [quantity, setQuantity] = useState(() => {
@@ -165,6 +164,9 @@ function BookServicePageContent() {
           category: match.category,
           image: match.thumbnail,
         });
+        // A ?guests= from an old link or another page never exceeds the host's limit (T10).
+        const cap = match.capacity ?? 2;
+        if (match.pricing?.pricingUnit !== "PER_VEHICLE_DAY" && cap > 0) setGuestCount((g) => Math.min(g, cap));
       } catch (err) {
         if (cancelled) return;
         setLoadError(err instanceof ApiClientError && err.statusCode === 404 ? "not_found" : "error");
@@ -217,9 +219,13 @@ function BookServicePageContent() {
   // Stays (check-in/out) and bike rentals (pickup/return) take two dates; taxis and activities one.
   const hasEndDate = isNightlyService || isBike;
   const seatsKnown = isTrip && !seatsUnknown(service);
-  // A taxi with no seats set is not capped at 1 (that was the "Up to 1 guest" bug): the request
-  // goes to the host, who confirms. MAX_PARTY is the onboarding upper bound for seats.
-  const maxGuests = !service ? 1 : isTrip ? (seatsKnown ? service.capacity : MAX_PARTY) : service.capacity;
+  // T10: a taxi whose seats were never set cannot be booked directly (it once
+  // allowed 25 passengers on an Innova) — the traveller sends a request and
+  // the team confirms a vehicle. Known seats cap the passenger stepper.
+  const requestOnly = isTrip && !seatsKnown;
+  const maxGuests = !service ? 1 : service.capacity;
+  // T10: the driver needs a pickup point (server checks this too).
+  const needsPickup = isTrip && !pickup.trim();
   const maxBikes = typeof quote?.availableUnits === "number" ? quote.availableUnits : MAX_BIKES;
   const startLabel = isBike ? "Pickup" : "Check-in";
   const endLabel = isBike ? "Return" : "Check-out";
@@ -265,6 +271,11 @@ function BookServicePageContent() {
       showNotification("Please choose a travel date", "error");
       return;
     }
+    if (needsPickup) {
+      setPickupTouched(true);
+      document.getElementById("booking-pickup")?.focus();
+      return;
+    }
     if (submittingRef.current) return;
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -279,6 +290,7 @@ function BookServicePageContent() {
         guestCount,
         quantity: sendQty,
         notes: composedNotes ? composedNotes.slice(0, 1000) : undefined,
+        metadata: isTrip ? { pickup: pickup.trim().slice(0, 120), ...(drop.trim() ? { drop: drop.trim().slice(0, 120) } : {}) } : undefined,
         idempotencyKey: idempotencyKeyFor(JSON.stringify([service.id, travelDate, sendEnd, guestCount, sendQty, composedNotes])),
       }, { destination: host?.hometown });
       showNotification(result.message || "Booking request sent successfully!", "success");
@@ -346,6 +358,12 @@ function BookServicePageContent() {
           </div>
         </div>
 
+        {requestOnly ? (
+          <div className="p-4 rounded-2xl border border-slate-200 bg-white text-sm text-slate-700 space-y-2" role="status" data-testid="seats-unknown-note">
+            <p className="font-bold text-slate-900">Seats for this vehicle are not set yet</p>
+            <p>Send a request with your date, group size and pickup point. We check with {host.name} and confirm a vehicle for your group. No payment now.</p>
+          </div>
+        ) : (<>
         {/* Date Selection */}
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -457,9 +475,7 @@ function BookServicePageContent() {
           /* Guest / passenger counter */
           <div className="space-y-1.5">
             <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
-              {isTrip
-                ? seatsKnown ? `Passengers (Max ${service.capacity})` : "Passengers"
-                : `Number of Guests (Max ${service.capacity})`}
+              {isTrip ? `Passengers (Max ${service.capacity})` : `Number of Guests (Max ${service.capacity})`}
             </label>
             <div className="flex items-center justify-between p-2 rounded-2xl border border-slate-200 bg-white" data-testid="guest-stepper">
               <button
@@ -509,16 +525,24 @@ function BookServicePageContent() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label htmlFor="booking-pickup" className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
-                Pickup point
+                Pickup point <span className="font-medium normal-case">(required)</span>
               </label>
               <input
                 id="booking-pickup"
                 value={pickup}
                 onChange={(e) => setPickup(e.target.value)}
                 maxLength={120}
-                placeholder="e.g. Kasol bus stand"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 bg-white"
+                placeholder={`Hotel, bus stand or landmark${host.hometown ? ` in ${host.hometown}` : ""}`}
+                required
+                aria-required="true"
+                aria-invalid={needsPickup && pickupTouched}
+                onBlur={() => setPickupTouched(true)}
+                aria-describedby={needsPickup && pickupTouched ? "booking-pickup-error" : undefined}
+                className={`w-full px-3 py-2 rounded-xl border ${needsPickup && pickupTouched ? "border-red-400" : "border-slate-200"} text-base font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 bg-white`}
               />
+              {needsPickup && pickupTouched && (
+                <p id="booking-pickup-error" className="text-xs font-semibold text-red-600">The driver needs a pickup point.</p>
+              )}
             </div>
             <div className="space-y-1.5">
               <label htmlFor="booking-drop" className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
@@ -529,7 +553,7 @@ function BookServicePageContent() {
                 value={drop}
                 onChange={(e) => setDrop(e.target.value)}
                 maxLength={120}
-                placeholder="e.g. Bhuntar airport"
+                placeholder="Where the trip ends (optional)"
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 bg-white"
               />
             </div>
@@ -572,11 +596,12 @@ function BookServicePageContent() {
         ) : (
           <div className="p-3 rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">Price unavailable. Try again.</div>
         )}
-        <p className="text-xs text-slate-500">
+        </>)}
+        {!requestOnly && <p className="text-xs text-slate-500">
           <Link href={requestHref(service.pricingUnit, host.hometown)} className="font-semibold text-emerald-700 underline underline-offset-2" data-testid="booking-request-link">
             Need something different? Send a request
           </Link>
-        </p>
+        </p>}
       </main>
 
       {/* Sticky Submit — sits on the bottom edge. The mobile bottom nav is
@@ -585,6 +610,21 @@ function BookServicePageContent() {
           the bar (UX audit M2). */}
       <div ref={submitBarRef} className="fixed bottom-0 left-0 right-0 p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-md border-t border-slate-100 z-20">
         <div className="max-w-lg mx-auto">
+          {requestOnly ? (
+            <Link
+              href={requestHref(service.pricingUnit, host.hometown)}
+              data-testid="seats-unknown-request"
+              className="w-full h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-widest shadow-lg shadow-emerald-600/25 active:scale-95 transition-all flex items-center justify-center gap-2"
+            >
+              <span>Send a request</span>
+              <span>→</span>
+            </Link>
+          ) : (
+          <>
+          {/* Why the button cannot go on yet, next to the button (T10/T14). */}
+          {user && travelDate && needsPickup && (
+            <p className="mb-2 text-xs font-semibold text-amber-800" role="status" data-testid="submit-blocker">Add a pickup point to continue.</p>
+          )}
           <button
             onClick={handleSubmit}
             disabled={isSubmitting || (!!user && !travelDate)}
@@ -609,6 +649,8 @@ function BookServicePageContent() {
               </>
             )}
           </button>
+          </>
+          )}
         </div>
       </div>
     </div>
