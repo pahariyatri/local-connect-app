@@ -21,6 +21,7 @@ import {
 } from "@/services/serviceRequestService";
 import { toApiUiError } from "@/utils/apiErrors";
 import { formatDate } from "@/utils/date";
+import { AGENT_CONSENT_TEXT, CLIENT_CONTACT_WARNING, CLIENT_LABEL_MAX, clientRequestFields, isClientRequest, looksLikeContact } from "@/utils/requestStatus";
 
 /**
  * "Request a service we don't list yet" as a guided journey in the same
@@ -55,6 +56,8 @@ interface Draft {
   notes: string;
   contactPreference: "in_app" | "call" | "whatsapp";
   consent: boolean;
+  /** A5: travel agent's label for the client (no phone or email). */
+  clientLabel?: string;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -70,7 +73,9 @@ function RequestJourney() {
   const contentRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   const [places, setPlaces] = useState<{ id: number; name: string; type: string }[]>([]);
-  const source = (sp.get("source") as RequestSource) || "explore_empty";
+  // A5: a travel agent asking for a client (button on the agent's Requests page).
+  const forClient = isClientRequest(sp.get("for"));
+  const source: RequestSource = forClient ? "agent" : (sp.get("source") as RequestSource) || "explore_empty";
 
   const initial = useMemo<Draft>(() => {
     if (typeof window !== "undefined" && sp.get("resume") === "1") {
@@ -137,19 +142,21 @@ function RequestJourney() {
   }, [places, d.place]);
   useEffect(() => { contentRef.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: "smooth" }); }, [d.step]);
 
+  const clientLabelBad = forClient && looksLikeContact(d.clientLabel);
+  const notesBad = forClient && looksLikeContact(d.notes);
   const datesOk = (!d.startDate || d.startDate >= today()) && (!d.endDate || !d.startDate || d.endDate >= d.startDate);
   const valid: Record<number, boolean> = {
     1: !!d.category && d.place.trim().length >= 2,
     2: datesOk && (d.flexibleDates || !!d.startDate),
-    3: d.consent,
-    4: !!d.category && d.place.trim().length >= 2 && datesOk && d.consent,
+    3: d.consent && !clientLabelBad && !notesBad,
+    4: !!d.category && d.place.trim().length >= 2 && datesOk && d.consent && !clientLabelBad && !notesBad,
   };
 
   // T14: say why Continue is grey, right next to it (the consent box can be below the fold).
   const blockedReason: Record<number, string> = {
     1: !d.category ? "Choose what you need." : "Enter a place.",
     2: !datesOk ? "Check the dates: the trip can't start in the past or end before it starts." : "Pick a start date, or choose flexible dates.",
-    3: "Tick the box to let us share the request (without your number).",
+    3: clientLabelBad || notesBad ? "Remove the phone number or email first." : forClient ? "Tick the box to confirm your client agreed." : "Tick the box to let us share the request (without your number).",
     4: "Something above is missing. Use Edit to fix it.",
   };
   const goNext = () => { setError(null); if (valid[d.step]) set("step", Math.min(4, d.step + 1)); };
@@ -160,7 +167,7 @@ function RequestJourney() {
     if (!valid[4]) return;
     if (!user) {
       try { window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch { /* storage blocked */ }
-      const back = `/request?resume=1&source=${encodeURIComponent(source)}${sp.get("from") === "plan" ? "&from=plan" : ""}`;
+      const back = `/request?resume=1&source=${encodeURIComponent(source)}${sp.get("from") === "plan" ? "&from=plan" : ""}${forClient ? "&for=client" : ""}`;
       router.push(`/auth/login?redirectTo=${encodeURIComponent(back)}`);
       return;
     }
@@ -188,6 +195,7 @@ function RequestJourney() {
         contactPreference: d.contactPreference,
         consentShareWithVendors: d.consent,
         idempotencyKey: idemKey,
+        ...(forClient ? clientRequestFields(d.clientLabel) : {}),
       });
       try { window.sessionStorage.removeItem(DRAFT_KEY); window.sessionStorage.removeItem(PLAN_KEY); } catch { /* ignore */ }
       setDone({ ref: out?.ref || "" });
@@ -200,6 +208,25 @@ function RequestJourney() {
   };
 
   const catLabel = d.category ? REQUEST_CATEGORY_LABEL[d.category] : "Service";
+
+  if (done && forClient) {
+    return (
+      <main className="max-w-xl mx-auto px-4 pt-8 pb-28" data-testid="request-done">
+        <div className="rounded-3xl bg-white border border-slate-200 shadow-sm p-6 sm:p-8">
+          <h1 className="text-center text-2xl font-black text-slate-900">Request sent</h1>
+          <p className="mt-2 text-center text-sm text-slate-600">
+            {catLabel} in {d.place.trim()}{d.clientLabel?.trim() ? ` for ${d.clientLabel.trim()}` : ""}: request <strong data-testid="service-request-ref">{done.ref}</strong>
+          </p>
+          <p className="mt-4 text-sm text-slate-700">Local partners near {d.place.trim()} can now see it, without your name or your client's. When one says they can help, our team contacts you.</p>
+          <p className="mt-4 rounded-2xl bg-amber-50 p-3 text-xs text-amber-900">We can't promise a match. Nothing is booked or charged.</p>
+          <div className="mt-6 flex flex-col sm:flex-row gap-2">
+            <Link href="/vendor/requests#sent-for-clients" className="flex-1 min-h-[48px] flex items-center justify-center rounded-2xl bg-emerald-700 text-white text-sm font-semibold" data-testid="request-done-sent">See Sent for clients</Link>
+            <Link href="/request?for=client" onClick={() => { setDone(null); setD({ ...initial, step: 1 }); }} className="flex-1 min-h-[48px] flex items-center justify-center rounded-2xl border border-slate-300 text-sm font-semibold text-slate-700">Send another</Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   if (done) {
     const steps = [
@@ -254,7 +281,7 @@ function RequestJourney() {
         </aside>
 
         <div className="lg:col-span-8">
-          <p className="text-xs font-semibold text-emerald-700 mb-1">Request a service</p>
+          <p className="text-xs font-semibold text-emerald-700 mb-1" data-testid="rq-kicker">{forClient ? "Request for a client" : "Request a service"}</p>
           <StepProgress steps={STEPS} currentStep={d.step} totalSteps={STEPS.length} label={`Step ${d.step} of ${STEPS.length}`} />
 
           <div ref={contentRef} tabIndex={-1} className={layoutStyles.content}>
@@ -353,10 +380,21 @@ function RequestJourney() {
             {d.step === 3 && (
               <section className="space-y-7" aria-labelledby="rq-h3">
                 <h1 id="rq-h3" className="text-2xl sm:text-3xl font-black text-slate-900">A few details</h1>
+                {forClient && (
+                  <div>
+                    <label htmlFor="rq-client" className={label}>Who is it for? <span className="font-normal text-slate-500">(optional)</span></label>
+                    <input id="rq-client" data-testid="rq-client" className={field} value={d.clientLabel ?? ""} maxLength={CLIENT_LABEL_MAX}
+                      onChange={(e) => set("clientLabel", e.target.value)} placeholder="e.g. Mehta family" aria-describedby="rq-client-warn" aria-invalid={clientLabelBad} />
+                    <p id="rq-client-warn" className={`mt-1 text-xs ${clientLabelBad ? "text-red-700 font-semibold" : "text-slate-600"}`} data-testid="rq-client-warn">
+                      {clientLabelBad ? "This looks like a phone number or email. Please remove it." : `Only for you to recognise it. ${CLIENT_CONTACT_WARNING}`}
+                    </p>
+                  </div>
+                )}
                 <div>
                   <label htmlFor="rq-notes" className={label}>Anything we should know? <span className="font-normal text-slate-500">(optional)</span></label>
                   <textarea id="rq-notes" rows={4} maxLength={500} className={field} value={d.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Budget, pickup time, room type, food preference, language…" />
                   <p className="mt-1 text-xs text-slate-500">{d.notes.length}/500</p>
+                  {notesBad && <p className="mt-1 text-xs font-semibold text-red-700" data-testid="rq-notes-warn">This looks like a phone number or email. Please remove it.</p>}
                 </div>
                 <fieldset>
                   <legend className={label}>How should we reach you?</legend>
@@ -370,7 +408,9 @@ function RequestJourney() {
                 </fieldset>
                 <label className="flex items-start gap-3 rounded-2xl bg-slate-100 p-4 text-sm text-slate-800">
                   <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-emerald-700" checked={d.consent} onChange={(e) => set("consent", e.target.checked)} data-testid="rq-consent" />
-                  <span>Pahari Yatri may share this request with local providers <strong>without my phone number</strong>, to check if they can help.</span>
+                  {forClient
+                    ? <span data-testid="rq-consent-text">{AGENT_CONSENT_TEXT}</span>
+                    : <span>Pahari Yatri may share this request with local providers <strong>without my phone number</strong>, to check if they can help.</span>}
                 </label>
               </section>
             )}
@@ -380,6 +420,7 @@ function RequestJourney() {
                 <h1 id="rq-h4" className="text-2xl sm:text-3xl font-black text-slate-900">Check and send</h1>
                 <dl className="rounded-3xl border border-slate-200 bg-white divide-y divide-slate-100">
                   {[
+                    ...(forClient ? [["For", d.clientLabel?.trim() || "—", 3] as const] : []),
                     ["What", catLabel, 1],
                     ["Where", d.place, 1],
                     ["When", d.startDate ? `${fmt(d.startDate)}${d.endDate ? ` – ${fmt(d.endDate)}` : ""}${d.flexibleDates ? " (flexible)" : ""}` : "Dates not fixed yet", 2],

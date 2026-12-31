@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import Loading from "@/app/components/atoms/Loading";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
-import { REQUEST_CATEGORY_LABEL, answerServiceRequest, getVendorOpenRequests } from "@/services/serviceRequestService";
+import { REQUEST_CATEGORY_LABEL, REQUEST_STATUS_BADGE, REQUEST_STATUS_LABEL, answerServiceRequest, getVendorOpenRequests, getVendorSentRequests, type RequestStatus } from "@/services/serviceRequestService";
 import { REGIONS, getMyPartnerships, type Partnership } from "@/services/partnershipService";
 import { useVendorKind } from "@/hooks/useVendorKind";
 import { agentHomeCounts } from "@/utils/vendorHome";
 import { toApiUiError } from "@/utils/apiErrors";
 import { formatDate, formatDateRange } from "@/utils/date";
 import { formatInr } from "@/utils/vendorStage";
-import { parseOfferPrice } from "@/utils/requestStatus";
+import { parseOfferPrice, partnerRepliesLine } from "@/utils/requestStatus";
 
 /**
  * Traveler requests in the vendor's own service cities (for a travel agency,
@@ -28,6 +28,14 @@ export default function VendorRequestsPage() {
     if (kind !== "agency") return;
     let cancelled = false;
     getMyPartnerships().then((p) => { if (!cancelled) setPartnerships(p); }).catch(() => { if (!cancelled) setPartnerships(null); });
+    return () => { cancelled = true; };
+  }, [kind]);
+  // A5: requests this agent sent for clients.
+  const [sent, setSent] = useState<any[] | null>(null);
+  useEffect(() => {
+    if (kind !== "agency") return;
+    let cancelled = false;
+    getVendorSentRequests().then((x) => { if (!cancelled) setSent(x); }).catch(() => { if (!cancelled) setSent(null); });
     return () => { cancelled = true; };
   }, [kind]);
   const [rows, setRows] = useState<any[]>([]);
@@ -107,6 +115,12 @@ export default function VendorRequestsPage() {
           Travelers asked for these in {areaLabel || "your area"}.
           Tell us if you can help. We never share the traveler&apos;s details here.
         </p>
+        {kind === "agency" && (
+          <Link href="/request?for=client" data-testid="agent-request-for-client"
+            className="mt-4 inline-flex min-h-[44px] items-center px-5 rounded-xl bg-emerald-700 text-white text-sm font-semibold">
+            Request for a client
+          </Link>
+        )}
       </header>
 
       {kind === "agency" && (() => {
@@ -156,7 +170,7 @@ export default function VendorRequestsPage() {
         </div>
       )}
 
-      <ul id="requests-list" className="space-y-3 pb-16">
+      <ul id="requests-list" className={`space-y-3 ${kind === "agency" ? "pb-8" : "pb-16"}`}>
         {rows.map((r) => {
           const d = r.details || {};
           const ans = r.myAnswer;
@@ -221,6 +235,39 @@ export default function VendorRequestsPage() {
           );
         })}
       </ul>
+
+      {kind === "agency" && (
+        <section id="sent-for-clients" aria-labelledby="sent-h" className="pb-16 scroll-mt-24" data-testid="agent-sent-for-clients">
+          <h2 id="sent-h" className="text-lg font-bold text-slate-900">Sent for clients</h2>
+          <p className="text-sm text-slate-600 mt-1 mb-3">Requests you sent. Partners see them without your name or your client&apos;s.</p>
+          {sent === null && <div className="h-20 rounded-2xl bg-white border border-slate-100 animate-pulse" />}
+          {sent !== null && sent.length === 0 && (
+            <p className="p-4 rounded-2xl bg-white border border-dashed border-slate-300 text-sm text-slate-600">
+              Nothing sent yet. Use &ldquo;Request for a client&rdquo; above.
+            </p>
+          )}
+          <ul className="space-y-3">
+            {(sent ?? []).map((r) => (
+              <li key={r.id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm" data-testid="agent-sent-request">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-xs font-semibold text-slate-500">{r.ref} · {formatDate(r.createdAt)}</p>
+                  <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${REQUEST_STATUS_BADGE[r.status as RequestStatus] ?? "bg-slate-100 text-slate-700"}`}>
+                    {REQUEST_STATUS_LABEL[r.status as RequestStatus] ?? r.status}
+                  </span>
+                </div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {REQUEST_CATEGORY_LABEL[r.category as keyof typeof REQUEST_CATEGORY_LABEL] || r.category} in {r.place}
+                </h3>
+                <p className="text-xs text-slate-600 mt-1">
+                  {r.clientLabel ? `For ${r.clientLabel} · ` : ""}{r.guests} traveler{r.guests === 1 ? "" : "s"}
+                  {r.startDate ? ` · ${formatDateRange(r.startDate, r.endDate)}` : " · dates flexible"}
+                </p>
+                <p className="text-sm text-slate-800 mt-2" data-testid="agent-sent-replies">{partnerRepliesLine(r.partnerReplies)}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

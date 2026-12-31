@@ -306,7 +306,13 @@ export default function AdminServiceRequests() {
                 </div>
 
                 <dl className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
-                  <div><dt className="inline text-slate-500">Traveler: </dt><dd className="inline font-semibold">{[traveler.firstName, traveler.lastName].filter(Boolean).join(" ") || "—"}</dd></div>
+                  {r.requestedBy && (
+                    <div className="sm:col-span-2" data-testid="admin-request-agent">
+                      <dt className="inline text-slate-500">Sent by travel agent: </dt>
+                      <dd className="inline font-semibold">{r.requestedBy.businessName || "Agent"}{r.clientLabel ? ` · for ${r.clientLabel}` : ""}</dd>
+                    </div>
+                  )}
+                  <div><dt className="inline text-slate-500">{r.requestedBy ? "Agent account: " : "Traveler: "}</dt><dd className="inline font-semibold">{[traveler.firstName, traveler.lastName].filter(Boolean).join(" ") || "—"}</dd></div>
                   <div>
                     <dt className="inline text-slate-500">Phone: </dt>
                     <dd className="inline font-semibold">

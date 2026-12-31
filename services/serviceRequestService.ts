@@ -5,7 +5,7 @@ import { api } from '@/lib/apiClient';
  * src/feature/service-request and docs/plans/2026-12-14-demand-capture-request-flow.md.
  */
 export type RequestCategory = 'stay' | 'transport' | 'adventure' | 'culinary' | 'other';
-export type RequestSource = 'explore_empty' | 'explore_footer' | 'destination_page' | 'builder' | 'service_page';
+export type RequestSource = 'explore_empty' | 'explore_footer' | 'destination_page' | 'builder' | 'service_page' | 'agent';
 export type RequestStatus = 'new' | 'reviewing' | 'checking_vendors' | 'matched' | 'no_supply' | 'cancelled_by_traveler' | 'spam';
 
 export interface CreateServiceRequestInput {
@@ -23,6 +23,8 @@ export interface CreateServiceRequestInput {
   contactPreference?: 'in_app' | 'call' | 'whatsapp';
   consentShareWithVendors: boolean;
   idempotencyKey?: string;
+  /** Travel agents only, with source 'agent' (A5). A label, never contact details. */
+  onBehalfOf?: { clientLabel: string };
 }
 
 const unwrap = (raw: any) => (raw && typeof raw === 'object' && 'data' in raw ? raw.data : raw);
@@ -60,6 +62,12 @@ export const getVendorOpenRequests = async (): Promise<{ cities: string[]; regio
     regions: Array.isArray(out?.regions) ? out.regions : [],
     data: Array.isArray(out?.data) ? out.data : [],
   };
+};
+
+/** A5: requests this travel agent sent for clients, with the partner-reply count. */
+export const getVendorSentRequests = async (): Promise<any[]> => {
+  const out = unwrap(await api.get('/service-requests/vendor/sent', { skipCache: true }));
+  return Array.isArray(out) ? out : [];
 };
 
 /** "I can serve this" may carry an optional price (whole rupees) and one line for the team (A3). */
