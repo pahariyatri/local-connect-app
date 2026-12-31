@@ -97,6 +97,19 @@ function BookServicePageContent() {
   // SAME selection reuses the key (server returns the same booking); changing
   // the selection mints a new one. Ref guard blocks a second tap before state updates.
   const idemRef = useRef<{ sig: string; key: string } | null>(null);
+  // M2: the calendar opens inline above the fixed submit bar; scroll just
+  // enough that its last row (Clear / Done) sits above that bar.
+  const calendarRef = useRef<HTMLDivElement>(null);
+  const submitBarRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isCalendarOpen) return;
+    const id = window.requestAnimationFrame(() => {
+      const cal = calendarRef.current?.getBoundingClientRect();
+      const barTop = submitBarRef.current?.getBoundingClientRect().top ?? window.innerHeight;
+      if (cal && cal.bottom > barTop - 8) window.scrollBy({ top: cal.bottom - barTop + 12, behavior: "smooth" });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [isCalendarOpen]);
   const submittingRef = useRef(false);
   const idempotencyKeyFor = (sig: string) => {
     if (!idemRef.current || idemRef.current.sig !== sig) {
@@ -309,7 +322,7 @@ function BookServicePageContent() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-[calc(14rem+env(safe-area-inset-bottom))]">
+    <div className="min-h-screen bg-slate-50 pb-[calc(8rem+env(safe-area-inset-bottom))]">
       <TopNavigation title="Request to Book" />
 
       <main className="max-w-lg mx-auto px-4 pt-20 sm:pt-24 space-y-4">
@@ -374,6 +387,7 @@ function BookServicePageContent() {
           </button>
 
           {isCalendarOpen && (
+            <div ref={calendarRef}>
             <StayCalendar
               mode={hasEndDate ? "range" : "single"}
               startLabel={startLabel}
@@ -390,6 +404,7 @@ function BookServicePageContent() {
               showFields={false}
               onDone={() => setIsCalendarOpen(false)}
             />
+            </div>
           )}
         </div>
 
@@ -581,11 +596,11 @@ function BookServicePageContent() {
         </p>
       </main>
 
-      {/* Sticky Submit — offset above the mobile bottom nav (fixed bottom-0,
-          z-50) for a logged-in traveler; BottomNavigation.tsx renders on
-          this route (only hidden on auth/builder routes) and was
-          intercepting clicks on this button since both sat at bottom-0. */}
-      <div className="fixed bottom-16 md:bottom-0 left-0 right-0 p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-md border-t border-slate-100 z-20">
+      {/* Sticky Submit — sits on the bottom edge. The mobile bottom nav is
+          not rendered on this route (utils/routeChrome.ts), so the old
+          bottom-16 offset left a 64px gap with page content showing below
+          the bar (UX audit M2). */}
+      <div ref={submitBarRef} className="fixed bottom-0 left-0 right-0 p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-md border-t border-slate-100 z-20">
         <div className="max-w-lg mx-auto">
           <button
             onClick={handleSubmit}
