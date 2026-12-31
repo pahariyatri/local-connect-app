@@ -19,7 +19,7 @@ import { profileStats, tripPhoto, tripStatusLabel, tripStatusTone } from "@/util
 
 // ─── Icon system — same inline-stroke-SVG convention used across the app ───
 
-type IconName = "edit" | "help" | "briefcase" | "compass" | "mountain";
+type IconName = "edit" | "help" | "briefcase" | "compass" | "mountain" | "home";
 
 const ICON_PATHS: Record<IconName, ReactNode> = {
     edit: <><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /></>,
@@ -27,6 +27,7 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
     briefcase: <><rect width="20" height="14" x="2" y="7" rx="2" ry="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></>,
     compass: <><circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" /></>,
     mountain: <path d="m8 3 4 8 5-5 5 15H2L8 3z" />,
+    home: <><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M9 22V12h6v10" /></>,
 };
 
 function Icon({ name, className = "" }: { name: IconName; className?: string }) {
@@ -273,6 +274,33 @@ export default function ProfilePage() {
                         <span className="flex-1 text-left text-sm font-medium text-slate-900">Edit Profile</span>
                         <Icon name="compass" className="w-4 h-4 text-slate-300 group-hover:text-slate-500 transition-colors" />
                     </button>
+                    <button
+                        onClick={() => router.push(`/requests`)}
+                        className="w-full flex items-center gap-4 px-5 py-4 hover:bg-slate-50 transition-colors group"
+                    >
+                        <span className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 shrink-0">
+                            <Icon name="compass" className="w-4 h-4" />
+                        </span>
+                        <span className="flex-1 text-left text-sm font-medium text-slate-900">My trip requests</span>
+                        <Icon name="compass" className="w-4 h-4 text-slate-300 group-hover:text-slate-500 transition-colors" />
+                    </button>
+                    {/* T16: moved here from the traveller bottom bar. */}
+                    {!vendorId && (
+                        <button
+                            onClick={() => router.push(`/vendor/onboarding`)}
+                            data-testid="profile-become-host"
+                            className="w-full flex items-center gap-4 px-5 py-4 hover:bg-slate-50 transition-colors group"
+                        >
+                            <span className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 shrink-0">
+                                <Icon name="home" className="w-4 h-4" />
+                            </span>
+                            <span className="flex-1 text-left">
+                                <span className="block text-sm font-medium text-slate-900">List your stay, ride or activity</span>
+                                <span className="block text-xs text-slate-500">Become a host on Pahari Yatri</span>
+                            </span>
+                            <Icon name="compass" className="w-4 h-4 text-slate-300 group-hover:text-slate-500 transition-colors" />
+                        </button>
+                    )}
                     <button
                         onClick={() => router.push(`/about`)}
                         className="w-full flex items-center gap-4 px-5 py-4 hover:bg-slate-50 transition-colors group"

@@ -11,7 +11,7 @@ import UserAvatar from "../molecules/UserAvatar";
  * Mobile Bottom Navigation Bar
  * Standardized 5-tab mobile UX, authenticated users only (see the `!user`
  * early return below) — logged-out visitors get no bottom nav at all:
- * 1. Logged-in Travelers (Explore | My Trips | Plan Trip | Partner | Account)
+ * 1. Logged-in Travelers (Explore | My Trips | Plan Trip | Account) — "List your place" lives in Profile (T16)
  * 2. Logged-in Vendors (Overview | Services | Add Service | Bookings | Profile)
  */
 export default function BottomNavigation({
@@ -34,7 +34,7 @@ export default function BottomNavigation({
   }
 
   // Admin has its own in-page tab navigation (Command Overview / Vendor Queue
-  // / etc.) — the traveler tabs here (Explore/My Trips/Plan/Partner/Profile)
+  // / etc.) — the traveler tabs here (Explore/My Trips/Plan/Profile)
   // are irrelevant to a Super Admin and, being `fixed bottom-0`, previously
   // overlapped real dashboard content on mobile (confirmed live, AUDIT-056).
   if (pathname.startsWith(`/admin`)) {
@@ -68,7 +68,6 @@ export default function BottomNavigation({
     pathname.startsWith(`/builder`) ||
     pathname.startsWith(`/journey`);
 
-  const isPartnerActive = pathname.startsWith(`/vendor/onboarding`);
   const isBookingsActive = pathname.startsWith(`/bookings`);
   const isProfileActive = pathname.startsWith(`/profile`);
 
@@ -84,7 +83,7 @@ export default function BottomNavigation({
       className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-white/95 backdrop-blur-xl border-t border-slate-200/90 shadow-[0_-6px_25px_rgba(0,0,0,0.06)] px-2 py-1.5 transition-all"
       style={{ paddingBottom: "max(0.375rem, env(safe-area-inset-bottom))" }}
     >
-      <div className="max-w-md mx-auto grid grid-cols-5 items-center justify-items-center h-14">
+      <div className={`max-w-md mx-auto grid ${isVendor ? "grid-cols-5" : "grid-cols-4"} items-center justify-items-center h-14`}>
         
         {/* ─── CASE 1: VENDOR / HOST LOGGED IN ─── */}
         {isVendor ? (
@@ -267,26 +266,9 @@ export default function BottomNavigation({
               </span>
             </Link>
 
-            {/* Tab 4: Partner */}
-            <Link
-              href={`/vendor/onboarding`}
-              className={`flex flex-col items-center justify-center w-full py-1 rounded-xl transition-all active:scale-90 ${
-                isPartnerActive ? "text-emerald-600 font-bold" : "text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              <div className="relative">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={isPartnerActive ? "2.5" : "2"} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-                  <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                  <polyline points="9 22 9 12 15 12 15 22" />
-                </svg>
-                {isPartnerActive && <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-emerald-600" />}
-              </div>
-              <span className="text-[10px] tracking-tight mt-0.5 leading-none font-medium">
-                {navDict.partner || "Partner"}
-              </span>
-            </Link>
+            {/* T16: "Partner" (become a host) moved into Profile — not a traveller task. */}
 
-            {/* Tab 5: Account */}
+            {/* Tab 4: Account */}
             <Link
               href={`/profile`}
               className={`flex flex-col items-center justify-center w-full py-1 rounded-xl transition-all active:scale-90 ${
