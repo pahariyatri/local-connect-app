@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import Header from "./components/organisms/Header";
 import BottomNavigation from "./components/organisms/BottomNavigation";
+import { isAuthRoute as isAuthPath, showBottomNav as showBottomNavFor } from "@/utils/routeChrome";
 
 export default function RouteChrome({
   children,
@@ -10,17 +11,13 @@ export default function RouteChrome({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() ?? "";
-  const isAuthRoute = /^\/auth(\/|$)/.test(pathname);
-  const isBuilderRoute = /^\/builder(\/|$)/.test(pathname);
+  const isAuthRoute = isAuthPath(pathname);
   const hasOwnTopNav =
     /^\/(bookings|results)(\/|$)/.test(pathname) ||
     /^\/vendor\/(?!dashboard|bookings|calendar|today|onboarding|partnerships|payouts|requests|services)[^/]+(\/|$)/.test(
       pathname,
     );
-  // Payment and booking-request screens own the bottom of the viewport (Pay /
-  // Continue CTA); the tab bar used to cover terms and the Pay button there.
-  const isTransactionRoute = /^\/checkout(\/|$)/.test(pathname) || /^\/vendor\/[^/]+\/book\//.test(pathname);
-  const showBottomNav = !isAuthRoute && !isBuilderRoute && !isTransactionRoute;
+  const showBottomNav = showBottomNavFor(pathname);
 
   return (
     <>
