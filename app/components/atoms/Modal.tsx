@@ -33,7 +33,7 @@ export default function Modal({ children, isOpen, onClose }: ModalProps) {
                     {/* Close button */}
                     <button
                         type="button"
-                        className="absolute top-3 right-3 text-slate-500 hover:text-slate-900"
+                        className="absolute top-1.5 right-1.5 w-11 h-11 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100"
                         aria-label="Close modal"
                         onClick={onClose}
                     >

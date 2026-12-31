@@ -33,7 +33,7 @@ const ServiceDetailsModal = ({ service, onClose }: ServiceDetailsModalProps) => 
                     
                     <button
                         onClick={onClose}
-                        className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/60 backdrop-blur-md text-white flex items-center justify-center text-sm font-bold hover:bg-black transition-all"
+                        className="absolute top-4 right-4 w-11 h-11 rounded-full bg-black/60 backdrop-blur-md text-white flex items-center justify-center text-sm font-bold hover:bg-black transition-all"
                         aria-label="Close"
                     >
                         ✕

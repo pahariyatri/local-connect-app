@@ -37,7 +37,7 @@ export default function PendingRequestCard({
       <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-50">
         <div className="flex flex-col">
           <span className="text-lg font-bold text-emerald-600">{formatInr(item.subtotal ?? item.vendorPrice)}</span>
-          <Link href={`/vendor/bookings/${item.booking?.id}`} className="text-xs font-semibold text-slate-600 underline underline-offset-2">View details</Link>
+          <Link href={`/vendor/bookings/${item.booking?.id}`} className="-ml-2 inline-flex min-h-11 items-center px-2 text-xs font-semibold text-slate-600 underline underline-offset-2">View details</Link>
         </div>
         <div className="flex gap-2">
           <button

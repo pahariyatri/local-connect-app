@@ -84,7 +84,7 @@ export default function FeedbackReviewModal({
         <div className="p-5 sm:p-6 bg-slate-900 text-white relative">
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm font-bold transition-colors"
+            className="absolute top-3 right-3 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm font-bold transition-colors"
             aria-label="Close"
           >
             ✕

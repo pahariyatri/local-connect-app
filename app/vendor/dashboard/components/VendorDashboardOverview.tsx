@@ -185,7 +185,7 @@ export default function VendorDashboardOverview({ dict, onLoaded }: VendorDashbo
           <Typography variant="h3" className="text-base font-bold text-slate-900">
               {res.recent_bookings.title}
           </Typography>
-          <Link href={`/vendor/bookings`} className="text-xs font-semibold text-emerald-600 hover:text-emerald-700">
+          <Link href={`/vendor/bookings`} className="-my-3 -mr-2 inline-flex min-h-11 items-center px-2 text-xs font-semibold text-emerald-600 hover:text-emerald-700">
               View All →
           </Link>
         </div>
@@ -227,7 +227,7 @@ export default function VendorDashboardOverview({ dict, onLoaded }: VendorDashbo
           <Typography variant="h3" className="text-base font-bold text-slate-900">
               My Services
           </Typography>
-          <Link href={`/vendor/services`} className="text-xs font-semibold text-emerald-600 hover:text-emerald-700">
+          <Link href={`/vendor/services`} className="-my-3 -mr-2 inline-flex min-h-11 items-center px-2 text-xs font-semibold text-emerald-600 hover:text-emerald-700">
               View All →
           </Link>
         </div>

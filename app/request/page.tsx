@@ -382,8 +382,8 @@ function RequestJourney() {
                   ].map(([k, v, s]) => (
                     <div key={String(k)} className="flex items-start justify-between gap-4 px-5 py-3.5">
                       <dt className="text-sm text-slate-500">{k}</dt>
-                      <dd className="flex items-start gap-3 text-right"><span className="text-sm font-semibold text-slate-900 break-words">{v}</span>
-                        <button type="button" onClick={() => set("step", Number(s))} className="text-xs font-semibold text-emerald-700 underline">Edit</button></dd>
+                      <dd className="flex items-start gap-1 text-right"><span className="text-sm font-semibold text-slate-900 break-words">{v}</span>
+                        <button type="button" onClick={() => set("step", Number(s))} aria-label={`Edit ${String(k).toLowerCase()}`} className="-my-3 -mr-3 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center px-2 text-xs font-semibold text-emerald-700 underline">Edit</button></dd>
                     </div>
                   ))}
                 </dl>

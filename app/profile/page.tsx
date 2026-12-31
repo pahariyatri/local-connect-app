@@ -177,7 +177,7 @@ export default function ProfilePage() {
                         <Typography variant="h2" className="text-base font-bold text-slate-900">
                             Recent Bookings
                         </Typography>
-                        <Link href={`/bookings`} className="text-xs font-semibold text-emerald-600 hover:text-emerald-700">
+                        <Link href={`/bookings`} className="-my-3 -mr-2 inline-flex min-h-11 items-center px-2 text-xs font-semibold text-emerald-600 hover:text-emerald-700">
                             All Trips
                         </Link>
                     </div>

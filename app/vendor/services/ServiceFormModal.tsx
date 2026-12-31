@@ -278,7 +278,7 @@ const AddEditServiceForm = ({
                                 <Typography variant="h2" className="text-2xl font-black text-slate-900 uppercase tracking-tighter italic">
                                     Revenue <span className="text-emerald-500">Configuration.</span>
                                 </Typography>
-                                <button onClick={() => setIsPricingModalOpen(false)} className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 hover:bg-slate-900 hover:text-white transition-all">✕</button>
+                                <button onClick={() => setIsPricingModalOpen(false)} aria-label="Close" className="w-11 h-11 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 hover:bg-slate-900 hover:text-white transition-all">✕</button>
                             </div>
                             <p className="text-slate-400 text-[9px] font-black uppercase tracking-widest">Pricing Strategy & Payout Index</p>
                         </header>

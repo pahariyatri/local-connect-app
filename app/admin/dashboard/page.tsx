@@ -570,7 +570,7 @@ function AdminDashboard() {
                                     <Typography variant="h3" className="text-base font-black text-emerald-700 uppercase tracking-widest">
                                         Pending Vendor Verifications ({pendingVendorsList.length})
                                     </Typography>
-                                    <button onClick={() => setActiveTab("vendors")} className="text-xs font-bold text-emerald-700 hover:underline">View All →</button>
+                                    <button onClick={() => setActiveTab("vendors")} className="-my-3 -mr-2 inline-flex min-h-11 items-center px-2 text-xs font-bold text-emerald-700 hover:underline">View All →</button>
                                 </div>
                                 {pendingVendorsList.length === 0 ? (
                                     <div className="text-center py-12 border border-dashed border-slate-200 rounded-2xl">
@@ -1045,7 +1045,8 @@ function AdminDashboard() {
                     <div className="bg-white border border-slate-200 w-full max-w-lg rounded-3xl p-6 relative shadow-2xl">
                         <button
                             onClick={() => setShowCampaignModal(false)}
-                            className="absolute top-4 right-4 text-slate-600 hover:text-slate-900 font-bold"
+                            className="absolute top-2 right-2 w-11 h-11 rounded-full flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-bold"
+                            aria-label="Close"
                         >
                             ✕
                         </button>
@@ -1184,7 +1185,8 @@ function AdminDashboard() {
                         <button
                             type="button"
                             onClick={() => setShowBulkConfirmModal(false)}
-                            className="absolute top-4 right-4 text-slate-600 hover:text-slate-900 font-bold text-sm"
+                            className="absolute top-2 right-2 w-11 h-11 rounded-full flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-bold text-sm"
+                            aria-label="Close"
                         >
                             ✕
                         </button>
