@@ -15,6 +15,7 @@ import english from "@/dictionaries/en.json";
 import { exploreToRequestCategory, REQUEST_CATEGORY_LABEL } from "@/services/serviceRequestService";
 import styles from "./explore.module.css";
 import { servicePriceUnit, formatINRWithSymbol } from "@/utils/price";
+import { exploreFilterSummary } from "@/utils/bookingLabels";
 import { getLocations, getServices } from "@/services/catalogService";
 import { suggestPlace, placesWithSupply, type PlaceSupply } from "@/utils/placeSuggest";
 
@@ -51,6 +52,8 @@ function ExplorePageContent() {
   const rawPage = Number(searchParams.get("page") || 1);
   const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const [draft, setDraft] = useState(query);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterSummary = exploreFilterSummary({ date: fDate, endDate: fEnd, guests: fGuests, maxPrice: fMax });
   const [services, setServices] = useState<DiscoveryService[]>([]);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -232,8 +235,19 @@ function ExplorePageContent() {
             </button>
           ))}
         </nav>
+        {/* R2-M8: one "Filters" button + summary line (same pattern as Find partners). */}
+        <div className="mt-3">
+          <button type="button" onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen} aria-controls="explore-trip-filters"
+            data-testid="explore-filters-toggle"
+            className={`min-h-[44px] px-4 rounded-xl text-sm font-semibold border ${filterSummary.count ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-700 border-slate-300"}`}>
+            Filters{filterSummary.count ? ` (${filterSummary.count})` : ""}
+          </button>
+          {!filtersOpen && filterSummary.text && (
+            <span className="ml-3 text-xs text-slate-600" data-testid="explore-filters-summary">{filterSummary.text}</span>
+          )}
+        </div>
         {/* T12: when, how many, and a price cap. Native inputs: no new components or colours. */}
-        <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2" data-testid="explore-trip-filters">
+        {filtersOpen && <div id="explore-trip-filters" className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2" data-testid="explore-trip-filters">
           <label className="flex flex-col text-[11px] font-semibold text-slate-600">From
             <input type="date" min={new Date().toISOString().slice(0, 10)} value={fDate} onChange={(e) => updateUrl({ date: e.target.value || null, endDate: fEnd && e.target.value && fEnd > e.target.value ? fEnd : null, page: null }, true)} data-testid="explore-date" className="mt-1 h-11 rounded-xl border border-slate-300 bg-white px-2 text-sm text-slate-900" />
           </label>
@@ -251,7 +265,7 @@ function ExplorePageContent() {
               {[1000, 2000, 3000, 5000, 10000].map((n) => <option key={n} value={n}>Up to {formatINRWithSymbol(n)}</option>)}
             </select>
           </label>
-        </div>
+        </div>}
       </section>
       <section className={styles.results} aria-label={copy.results} aria-busy={isLoading}>
         <div className={styles.resultsHeading}><div><h2>{categoryLabel}</h2><p role="status" aria-live="polite">{isLoading ? copy.searching : error ? copy.try_again_short : `${total} ${total === 1 ? copy.result : copy.results_label}${query ? ` · ${query}` : ""}`}</p></div>{hasFilters && <button type="button" className={styles.reset} onClick={reset}><Icon name="close" className="w-3.5 h-3.5" />{copy.reset}</button>}</div>

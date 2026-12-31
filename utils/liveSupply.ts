@@ -44,3 +44,34 @@ export function supplyLabel(c: SupplyCounts): string {
   parts[0] = `${parts[0].split(' ')[0]} verified ${parts[0].split(' ').slice(1).join(' ')}`;
   return parts.join(' · ');
 }
+
+/**
+ * R2-T11: Home quick-pick chips = towns that really have bookable listings,
+ * in the preferred (search-demand) order first, then by listing count.
+ * Reads the public service list (already gated to approved services of
+ * verified vendors). Empty when nothing is bookable — no invented chips.
+ */
+export function livePlacePicks(
+  services: { addresses?: { city?: string | null; isPrimary?: boolean | null }[] | null }[],
+  preferred: string[],
+  max = 5,
+): string[] {
+  const counts = new Map<string, { name: string; n: number }>();
+  for (const svc of Array.isArray(services) ? services : []) {
+    const addr = Array.isArray(svc?.addresses) ? svc.addresses.find((x) => x?.isPrimary) ?? svc.addresses[0] : null;
+    const city = String(addr?.city || '').trim();
+    if (!city) continue;
+    const k = city.toLowerCase();
+    const cur = counts.get(k) ?? { name: city, n: 0 };
+    cur.n += 1;
+    counts.set(k, cur);
+  }
+  const rank = (k: string) => {
+    const i = preferred.findIndex((p) => p.toLowerCase() === k);
+    return i === -1 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  return [...counts.entries()]
+    .sort(([a, x], [b, y]) => rank(a) - rank(b) || y.n - x.n || a.localeCompare(b))
+    .slice(0, max)
+    .map(([, v]) => v.name);
+}

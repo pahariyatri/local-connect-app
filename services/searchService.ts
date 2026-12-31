@@ -27,6 +27,8 @@ export interface DiscoveryService {
     cancellationPolicy: string;
     termsAndConditions: string;
     capacity: number;
+    /** Stays only: most guests one booking can take (R2-NEW-2). */
+    maxGuests?: number | null;
     isAvailable: boolean;
     serviceArea: string;
     vendor: {

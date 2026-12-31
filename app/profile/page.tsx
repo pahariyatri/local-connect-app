@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import PinOffer from "../components/molecules/PinOffer";
 import { useEffect, useState, type ReactNode } from "react";
 import Typography from "@/app/components/atoms/Typography";
 import LocalImage from "@/app/components/atoms/Image";
@@ -173,6 +174,8 @@ export default function ProfilePage() {
                         </div>
                     ))}
                 </div>
+
+                <PinOffer returnTo="/profile" />
 
                 {/* Recent Bookings */}
                 <section className="animate-in fade-in slide-in-from-bottom-3 duration-700 delay-200">

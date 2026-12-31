@@ -27,8 +27,9 @@ function headline(b: StatusBooking): string {
     const items = (b.items || []).filter((i) => i.status !== "REPLACED" && i.status !== "REMOVED");
     if (b.status === "CONFIRMED" && items.some((i) => i.status === "PENDING")) return "Paid – waiting for host";
     const labels: Record<string, string> = {
-        CREATED: "Complete your payment",
-        PAYMENT_PENDING: "Payment in progress",
+        // R2-T6: an open Razorpay order is not a payment in progress.
+        CREATED: "Payment due",
+        PAYMENT_PENDING: "Payment due",
         PAYMENT_FAILED: "Payment failed",
         CONFIRMED: "Confirmed",
         TRAVEL_IN_PROGRESS: "Trip in progress",

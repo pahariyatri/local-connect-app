@@ -3,11 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const store = new Map();
-globalThis.sessionStorage = {
+const fake = {
   getItem: (k) => (store.has(k) ? store.get(k) : null),
   setItem: (k, v) => store.set(k, String(v)),
   removeItem: (k) => store.delete(k),
 };
+globalThis.sessionStorage = fake; // phone / typed name
+globalThis.localStorage = fake; // PIN offer (R2-T3: survives a new tab)
 const { rememberPinTicket, recallPinTicket, forgetPinTicket, rememberAuthName, recallAuthName } = await import('../../lib/authPhone.ts');
 
 test('PIN ticket: kept until it expires, then gone', (t) => {
@@ -17,9 +19,9 @@ test('PIN ticket: kept until it expires, then gone', (t) => {
   Date.now = () => now;
   rememberPinTicket('ticket-abc', 'u1');
   assert.equal(recallPinTicket('u1'), 'ticket-abc');
-  now += 8 * 60 * 1000;
+  now += 22 * 60 * 60 * 1000;
   assert.equal(recallPinTicket('u1'), 'ticket-abc');
-  now += 2 * 60 * 1000; // past 9 minutes (server TTL is 10)
+  now += 2 * 60 * 60 * 1000; // past 23 h (server TTL is 24 h)
   assert.equal(recallPinTicket('u1'), null);
   assert.equal(store.has('py_pin_ticket'), false);
 });
