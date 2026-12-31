@@ -11,6 +11,8 @@ export type ShareService = {
   price: number | null;
   unit: string;
   thumbnail: string | null;
+  /** Admin-set verification of the vendor (discovery vendor.verified). */
+  verified: boolean;
 };
 
 /**
@@ -39,6 +41,7 @@ export async function getShareService(vendorId: string, serviceId: string): Prom
       price: typeof s.pricing?.unitPrice === "number" ? s.pricing.unitPrice : null,
       unit: s.pricing ? servicePriceUnit(s.pricing)?.long ?? "" : "",
       thumbnail: thumb && !thumb.endsWith("/images/destination-placeholder.jpg") ? thumb : null,
+      verified: s.vendor?.verified === true,
     };
   } catch {
     return null;

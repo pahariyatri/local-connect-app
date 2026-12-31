@@ -1,5 +1,6 @@
 "use client";
 
+import { isAdminVerified, publicInfoNote } from "@/utils/verified";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Loading from "@/app/components/atoms/Loading";
@@ -132,9 +133,16 @@ export default function FindPartnersPage() {
                   {v.regions.length ? ` · ${v.regions.map(regionLabel).join(", ")}` : ""}
                 </p>
               </div>
-              <span className="shrink-0 text-[11px] font-semibold rounded-full px-2.5 py-1 bg-emerald-100 text-emerald-800">Verified</span>
+              {/* Only the admin-set verification (R4-VERIFIED), never hardcoded. */}
+              {isAdminVerified(v) && (
+                <span className="shrink-0 text-[11px] font-semibold rounded-full px-2.5 py-1 bg-emerald-100 text-emerald-800" data-testid="partner-verified">Verified</span>
+              )}
             </div>
             <p className="text-sm text-slate-700 mt-2 line-clamp-2">{v.description}</p>
+            {/* Pre-built profile: the "listed from public information" note stays visible past the 2-line cut. */}
+            {publicInfoNote(v.description) && (
+              <p className="text-xs text-slate-500 mt-1" data-testid="partner-public-info-note">{publicInfoNote(v.description)}</p>
+            )}
             {/^https?:\/\//i.test(v.agencyProfile?.website || "") && (
               <a href={v.agencyProfile!.website} target="_blank" rel="noopener noreferrer nofollow" className="text-xs font-semibold text-emerald-700 underline mt-1 inline-block">
                 Website

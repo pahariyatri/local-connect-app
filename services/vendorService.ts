@@ -1,6 +1,7 @@
 /**
  * Vendor Service — profile management and intelligent service discovery
  */
+import { isAdminVerified } from '@/utils/verified';
 import { api } from '@/lib/apiClient';
 import { sessionTracker } from './sessionService';
 import type { Vendor } from '@/app/results/components/VendorSelectionCard';
@@ -48,7 +49,7 @@ export function mapServicesToVendors(services: any[]): Record<string, Vendor[]> 
       category: type,
       description: s.description,
       city: Array.isArray(s.addresses) && s.addresses.length > 0 ? s.addresses[0]?.city : undefined,
-      verified: s.vendor?.verificationStatus === 'VERIFIED',
+      verified: isAdminVerified(s.vendor),
     };
     if (categorized[type]) categorized[type].push(mapped);
   });

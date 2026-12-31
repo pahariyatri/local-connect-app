@@ -64,7 +64,7 @@ export default async function Image({ params }: { params: Promise<{ id: string; 
         />
         <div style={{ position: "absolute", left: 60, right: 60, bottom: 52, display: "flex", flexDirection: "column", color: "white" }}>
           <div style={{ display: "flex", fontSize: 26, fontWeight: 700, color: "#a7f3d0", letterSpacing: 2, textShadow: "0 2px 8px rgba(0,0,0,0.7)" }}>
-            {`${s?.vendor ? `${s.vendor.toUpperCase()} · ` : ""}VERIFIED LOCAL PARTNER`}
+            {`${s?.vendor ? s.vendor.toUpperCase() : ""}${s?.verified ? `${s?.vendor ? " · " : ""}VERIFIED LOCAL PARTNER` : ""}`}
           </div>
           <div style={{ display: "flex", fontSize: 64, fontWeight: 700, textShadow: "0 2px 12px rgba(0,0,0,0.6)", lineHeight: 1.1, marginTop: 10 }}>
             {s?.name ?? "Local stays, rides and guides"}
