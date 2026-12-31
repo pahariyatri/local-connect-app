@@ -19,6 +19,9 @@ export default function FindPartnersPage() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // M8: region/type chips took ~300px above the first partner at 390px;
+  // they now sit behind one "Filters" button next to the search box.
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Only the newest request may update the list: a slow earlier response
   // (e.g. before a filter was tapped) must not overwrite newer results.
@@ -68,27 +71,44 @@ export default function FindPartnersPage() {
   }
 
   const chip = (on: boolean) =>
-    `min-h-[40px] px-4 rounded-full text-sm font-semibold border ${on ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-700 border-slate-300"}`;
+    `min-h-[44px] px-4 rounded-full text-sm font-semibold border ${on ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-700 border-slate-300"}`;
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-16" data-testid="find-partners">
       <header className="mb-5">
-        <Link href="/vendor/partnerships" className="text-sm font-semibold text-emerald-700">← My network</Link>
+        <Link href="/vendor/partnerships" className="-my-2 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700">← My network</Link>
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-2">Find partners</h1>
         <p className="text-sm text-slate-600 mt-1">Only businesses verified by Pahari Yatri are listed. Your business must be verified to send a request.</p>
       </header>
 
-      <div className="space-y-3 mb-5">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Region">
-          <button type="button" className={chip(!region)} onClick={() => setRegion("")}>All regions</button>
-          {REGIONS.map((r) => <button key={r.id} type="button" className={chip(region === r.id)} onClick={() => setRegion(r.id)}>{r.label}</button>)}
+      <div className="mb-5">
+        <div className="flex gap-2">
+          <label htmlFor="partner-search" className="sr-only">Search by name</label>
+          <input id="partner-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name"
+            className="min-w-0 flex-1 min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-base" />
+          <button type="button" onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen} aria-controls="partner-filters"
+            data-testid="partner-filters-toggle"
+            className={`shrink-0 min-h-[44px] px-4 rounded-xl text-sm font-semibold border ${region || type ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-700 border-slate-300"}`}>
+            Filters{region || type ? ` (${(region ? 1 : 0) + (type ? 1 : 0)})` : ""}
+          </button>
         </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Type">
-          <button type="button" className={chip(!type)} onClick={() => setType("")}>All types</button>
-          {TYPES.map((t) => <button key={t} type="button" className={chip(type === t)} onClick={() => setType(t)}>{TYPE_LABEL[t]}</button>)}
-        </div>
-        <input id="partner-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name"
-          className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-base" />
+        {(region || type) && !filtersOpen && (
+          <p className="mt-2 text-xs text-slate-600" data-testid="partner-filters-summary">
+            {[region ? regionLabel(region) : null, type ? TYPE_LABEL[type] || type : null].filter(Boolean).join(" · ")}
+          </p>
+        )}
+        {filtersOpen && (
+          <div id="partner-filters" className="space-y-3 mt-3">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Region">
+              <button type="button" className={chip(!region)} onClick={() => setRegion("")}>All regions</button>
+              {REGIONS.map((r) => <button key={r.id} type="button" className={chip(region === r.id)} onClick={() => setRegion(r.id)}>{r.label}</button>)}
+            </div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Type">
+              <button type="button" className={chip(!type)} onClick={() => setType("")}>All types</button>
+              {TYPES.map((t) => <button key={t} type="button" className={chip(type === t)} onClick={() => setType(t)}>{TYPE_LABEL[t]}</button>)}
+            </div>
+          </div>
+        )}
       </div>
 
       {error && <p role="alert" className="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{error}</p>}

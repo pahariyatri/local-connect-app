@@ -411,21 +411,32 @@
   .main {
     padding: 0 20px 36px;
   }
+  /* M8: the intro, toolbar and 210px card image put the first result
+     ~490px down at 390x844. Keep the heading, drop the eyebrow and
+     subtitle on phones, tighten spacing and the card image. */
   .intro {
     display: block;
-    padding: 30px 0 18px;
+    padding: 14px 0 8px;
   }
   .intro h1 {
-    font-size: 34px;
+    font-size: 26px;
   }
+  .eyebrow,
   .subtitle {
-    font-size: 12px;
+    display: none;
   }
   .planLink {
     display: none;
   }
   .toolbar {
     padding-top: 8px;
+    padding-bottom: 10px;
+  }
+  .results {
+    padding-top: 12px;
+  }
+  .resultsHeading {
+    margin-bottom: 12px;
   }
   .searchForm {
     gap: 8px;
@@ -465,10 +476,10 @@
     grid-template-columns: 1fr;
   }
   .cardImage {
-    height: 210px;
+    height: 168px;
   }
   .skeleton > div {
-    height: 210px;
+    height: 168px;
   }
   .plannerBanner {
     flex-direction: column;
