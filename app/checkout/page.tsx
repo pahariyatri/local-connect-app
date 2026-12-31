@@ -534,7 +534,7 @@ function CheckoutPageContent() {
         {!isPaying && state !== 'success' && (
           <button
             onClick={() => router.push(`/bookings/${bookingId}`)}
-            className="w-full mt-4 text-xs text-slate-400 font-bold uppercase tracking-widest hover:text-slate-600 transition-colors"
+            className="w-full mt-2 min-h-11 text-xs text-slate-400 font-bold uppercase tracking-widest hover:text-slate-600 transition-colors"
           >
             ← Back to booking
           </button>

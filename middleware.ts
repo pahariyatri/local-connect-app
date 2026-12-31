@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { hasSessionCookie } from "./lib/sessionRecovery";
 
 export function middleware(request: NextRequest) {
     const pathname = request.nextUrl.pathname;
@@ -67,9 +68,12 @@ export function middleware(request: NextRequest) {
         // Staging prefixes its auth cookies (NEXT_PUBLIC_AUTH_COOKIE_PREFIX,
         // e.g. "stg_") so they never collide with production's cookies on
         // .pahariyatri.com. Production leaves it unset → "accessToken".
-        const token = request.cookies.get(`${process.env.NEXT_PUBLIC_AUTH_COOKIE_PREFIX ?? ''}accessToken`);
+        // R3-SESSION: the access cookie expires with the 15-min access token;
+        // the refresh cookie (30 days) still means "signed in" — the page's
+        // first API call refreshes silently. The API checks every token.
+        const signedInHint = hasSessionCookie((n) => request.cookies.has(n), process.env.NEXT_PUBLIC_AUTH_COOKIE_PREFIX ?? '');
 
-        if (!token) {
+        if (!signedInHint) {
             // Redirect to the login page if no token is found
             const loginUrl = new URL(`/auth/login`, request.url);
             loginUrl.searchParams.set("redirectTo", pathname);
