@@ -120,3 +120,86 @@ export const STUCK_REFUND_KIND_LABEL: Record<string, string> = {
     PAID_ON_CLOSED_BOOKING: "Paid, booking closed, no refund",
 };
 export const stuckRefundKindLabel = (code?: string | null) => pick(STUCK_REFUND_KIND_LABEL, code);
+
+// ── UX round 2: labels from status AND item statuses, and close reason fallback ──
+
+type ItemLike = { status?: string | null } | string;
+export type BookingLike = {
+    status?: string | null;
+    source?: string | null;
+    reservationFeeAmount?: number | string | null;
+    items?: ItemLike[] | null;
+    /** Stuck-refund rows send item statuses as plain strings. */
+    itemStatuses?: string[] | null;
+    payments?: { status?: string | null }[] | null;
+    metadata?: { closeReason?: string | null } | null;
+};
+
+const itemStatusesOf = (b: BookingLike): string[] =>
+    (b.items ?? b.itemStatuses ?? [])
+        .map((i) => String(typeof i === "string" ? i : i?.status ?? "").toUpperCase())
+        .filter((s) => s && s !== "REPLACED" && s !== "REMOVED");
+
+/** Partner bookings (and any booking with no fee) are settled with the host: no online fee. */
+export const feeDue = (b: BookingLike) => b.source !== "PARTNER" && Number(b.reservationFeeAmount ?? 0) > 0;
+
+/**
+ * One label for a booking from its status AND its items (NEW-9): a CREATED
+ * booking whose host already accepted reads "Host accepted, fee due", the
+ * same as VENDOR_ACCEPTED; a partner booking never says "fee due"; a paid
+ * booking whose host declined says so even if its status is still CONFIRMED
+ * (legacy data, e.g. staging #3).
+ */
+export function bookingStateLabel(b: BookingLike): string {
+    const status = String(b.status ?? "").toUpperCase();
+    const items = itemStatusesOf(b);
+    const anyRejected = items.includes("REJECTED");
+    const anyPending = items.includes("PENDING");
+    const allAccepted = items.length > 0 && items.every((s) => s === "ACCEPTED");
+    const unpaid = ["CREATED", "PAYMENT_PENDING", "PAYMENT_FAILED", "VENDOR_ACCEPTED"].includes(status);
+    if (unpaid) {
+        const accepted = allAccepted || (status === "VENDOR_ACCEPTED" && !anyRejected);
+        if (!feeDue(b)) return anyRejected ? "Host declined" : accepted ? "Host accepted" : "Waiting for host";
+        if (anyRejected) return "Host declined, pick another";
+        if (status === "PAYMENT_FAILED") return accepted ? "Host accepted, payment failed" : "Payment failed";
+        if (accepted) return "Host accepted, fee due";
+        return bookingStatusLabel(status);
+    }
+    if (status === "CONFIRMED") {
+        if (items.length > 0 && items.every((s) => s === "REJECTED")) return "Paid, host declined";
+        if (anyPending) return "Paid, waiting for host";
+    }
+    return bookingStatusLabel(status);
+}
+
+const PAID_PAYMENT = ["PROCESSING", "SUCCESS", "REFUNDED", "REFUND_PENDING", "REFUND_FAILED"];
+
+/**
+ * Why an EXPIRED / ABANDONED booking closed (P4, round 2). Uses
+ * metadata.closeReason when the API stored it; for older bookings (before
+ * API 4d9fd6b, e.g. staging #44) it applies the API's own rule
+ * (booking-close-reason.ts closeReasonFor) to the data: a declined, never
+ * replaced item → NO_REPLACEMENT_CHOSEN; a fee that was due and never paid
+ * → PAYMENT_NOT_COMPLETED; otherwise NO_HOST_RESPONSE.
+ */
+export function closeReasonOf(b: BookingLike): string | null {
+    const stored = b.metadata?.closeReason;
+    if (stored) return stored;
+    const status = String(b.status ?? "").toUpperCase();
+    if (status === "ABANDONED") return "PAYMENT_NOT_COMPLETED";
+    if (status !== "EXPIRED") return null;
+    if (itemStatusesOf(b).includes("REJECTED")) return "NO_REPLACEMENT_CHOSEN";
+    const paid = (b.payments ?? []).some((p) => PAID_PAYMENT.includes(String(p?.status ?? "").toUpperCase()));
+    if (feeDue(b) && !paid) return "PAYMENT_NOT_COMPLETED";
+    return "NO_HOST_RESPONSE";
+}
+
+/** Short admin form of the close reason. */
+export function closeReasonShort(reason?: string | null): string | null {
+    switch (reason) {
+        case "PAYMENT_NOT_COMPLETED": return "fee not paid in time";
+        case "NO_REPLACEMENT_CHOSEN": return "host declined, no replacement chosen";
+        case "NO_HOST_RESPONSE": return "host did not reply in time";
+        default: return null;
+    }
+}

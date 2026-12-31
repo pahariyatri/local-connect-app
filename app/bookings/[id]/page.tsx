@@ -16,7 +16,7 @@ import { getPaymentStatus, type PaymentStatusView } from "@/services/paymentServ
 import { discoverServices, buildDiscoveryParams, mapServicesToVendors, EMPTY_VENDORS } from "@/services/vendorService";
 import DiscoveryDrawer from "../../components/molecules/DiscoveryDrawer";
 import SupportContact from "../../components/molecules/SupportContact";
-import { expiredBookingMessage } from "@/lib/status-labels";
+import { closeReasonOf, expiredBookingMessage } from "@/lib/status-labels";
 import PriceSplit from "../../components/molecules/PriceSplit";
 import { formatINRWithSymbol, guestCountLabel } from "@/utils/price";
 import { tripStatusLabel, UNPAID_STATUSES } from "@/utils/travelerTrips";
@@ -55,6 +55,7 @@ interface BookingData {
   travelDate: string;
   guestCount?: number;
   metadata?: { endDate?: string | null; quantity?: number; closeReason?: string } | null;
+  payments?: { status?: string | null }[];
   package?: { name?: string; destinations?: string[] };
   tripSnapshot?: { destinations?: string[] };
   items?: BookingItemData[];
@@ -392,7 +393,7 @@ export default function BookingDetailPage() {
               {!isPartner && waitingForHost && "Your reservation fee is paid. The host has not accepted yet — if they decline, the fee is refunded."}
               {!isPartner && status === 'CONFIRMED' && !waitingForHost && "Payment completed — we're handling the confirmations for you. Local partner contacts appear below as they confirm."}
               {status === 'VENDOR_REJECTED' && 'This booking could not be confirmed by local partners.'}
-              {status === 'EXPIRED' && expiredBookingMessage(booking?.metadata?.closeReason)}
+              {status === 'EXPIRED' && expiredBookingMessage(booking ? closeReasonOf(booking) : null)}
               {status === 'CANCELLED' && 'This booking was cancelled.'}
             </p>
           </div>
