@@ -104,6 +104,12 @@ function LoginPageContent() {
             subtitle={AUTH_MODE === "otp" ? t.otpSubtitle : t.subtitle}
         >
             <div className="space-y-5">
+                {/* R5-RQ: a request in progress says why we ask for the phone. */}
+                {redirectTo && /^\/request(\?|$)/.test(safeRedirect(redirectTo)) && (
+                    <p className="rounded-2xl bg-emerald-50 p-3 text-sm font-medium text-emerald-900" data-testid="login-request-why">
+                        Enter your phone so our team can reach you about this request.
+                    </p>
+                )}
                 <div>
                     <label htmlFor="phone">Mobile number</label>
                     <div className={`w-full h-14 sm:h-15 rounded-2xl border-2 flex items-center transition-all bg-slate-50/70 ${
