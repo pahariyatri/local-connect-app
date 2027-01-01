@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import Loading from "@/app/components/atoms/Loading";
-import { PartnerBooking, RateNotes } from "./PartnerTools";
+import { PartnerBooking, PartnerPriceAgreement, RateNotes } from "./PartnerTools";
 import { useMyVendorId } from "@/hooks/useMyVendorId";
 import {
   Partnership,
@@ -91,6 +91,7 @@ export default function PartnershipsPage() {
           Partner since {formatDate(p.startDate || p.createdAt)}
         </p>
       )}
+      {p.status === "Active" && <PartnerPriceAgreement p={p} onSaved={(next) => setRows((r) => r.map((x) => (x.id === next.id ? next : x)))} />}
       {p.status === "Active" && <RateNotes p={p} onSaved={(next) => setRows((r) => r.map((x) => (x.id === next.id ? next : x)))} />}
       <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>
     </li>

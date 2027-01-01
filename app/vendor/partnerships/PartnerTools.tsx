@@ -11,9 +11,12 @@ import {
   getPartnerAvailability,
   sendPartnerBookingRequest,
   setMyRateNote,
+  sharePartnerRates,
 } from "@/services/partnershipService";
 import { toApiUiError } from "@/utils/apiErrors";
-import { inventoryNoun } from "@/utils/price";
+import { formatINRWithSymbol, inventoryNoun } from "@/utils/price";
+import { partnerPriceLine } from "@/utils/partnerPrice";
+import { formatDate } from "@/utils/date";
 import { addDaysToDateString, todayInIST } from "@/lib/travelDate";
 
 const btn = "min-h-[44px] px-4 rounded-xl text-sm font-semibold disabled:opacity-50";
@@ -65,6 +68,62 @@ export function RateNotes({ p, onSaved }: { p: Partnership; onSaved: (next: Part
           </div>
         </div>
       </Modal>
+    </div>
+  );
+}
+
+/**
+ * "Sign": each side can give the other its partner (B2B) price on their bookings.
+ * The agreement line is shown before the switch is turned on; turning it off keeps
+ * bookings already made at their price (the API prices a booking when it is sent).
+ */
+export function PartnerPriceAgreement({ p, onSaved }: { p: Partnership; onSaved: (next: Partnership) => void }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const name = p.partner.businessName;
+
+  const set = async (share: boolean) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      onSaved(await sharePartnerRates(p.id, share));
+      setAsking(false);
+    } catch (e) {
+      setErr(toApiUiError(e, "Could not save that.").message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 bg-slate-50 rounded-xl p-2.5" data-testid="partner-price-agreement">
+      <p className="text-[11px] font-semibold text-slate-600">Partner price (B2B)</p>
+      {p.theyShareRates && <p className="text-sm text-slate-800 mt-1" data-testid="they-give-price">{name} gives you their partner price when you book them.</p>}
+      {p.iShareRates ? (
+        <>
+          <p className="text-sm text-slate-800 mt-1" data-testid="i-give-price">
+            You give {name} your partner price{p.iAgreedAt ? ` (agreed ${formatDate(p.iAgreedAt)})` : ""}. Set it on each service.
+          </p>
+          <button type="button" disabled={busy} onClick={() => set(false)} data-testid="price-switch-off" className="min-h-[44px] text-sm font-semibold text-slate-700 underline disabled:opacity-50">Turn off</button>
+        </>
+      ) : asking ? (
+        <div role="group" aria-label="Agree to give your partner price">
+          <p className="text-sm text-slate-800 mt-1" data-testid="price-agreement-line">
+            I agree to give {name} my partner price on their bookings. I can turn this off any time; bookings already made keep their price.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => set(true)} data-testid="price-agree" className={`${btn} bg-emerald-700 text-white`}>{busy ? "Saving..." : "I agree"}</button>
+            <button type="button" disabled={busy} onClick={() => setAsking(false)} className={`${btn} border border-slate-300 text-slate-700`}>Not now</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <p className="text-sm text-slate-800 mt-1">You are not giving {name} your partner price.</p>
+          <button type="button" onClick={() => setAsking(true)} data-testid="price-switch-on" className="min-h-[44px] text-sm font-semibold text-emerald-700 underline">Give this partner my B2B price</button>
+        </>
+      )}
+      {err && <p role="alert" className="text-sm text-red-700 mt-1">{err}</p>}
     </div>
   );
 }
@@ -175,6 +234,11 @@ export function PartnerBooking({ p }: { p: Partnership }) {
                           <input type="radio" name="pb-service" disabled={!ok} checked={pick === s.serviceId} onChange={() => setPick(s.serviceId)} className="mt-1" />
                           <span className="min-w-0">
                             <span className="block text-sm font-semibold text-slate-900 break-words">{s.name}</span>
+                            {partnerPriceLine(s, formatINRWithSymbol) && (
+                              <span className="block text-xs font-semibold text-emerald-800" data-testid="partner-price-line">
+                                {partnerPriceLine(s, formatINRWithSymbol)}{s.partnerPrice != null ? " · same price every day" : ""}
+                              </span>
+                            )}
                             <span className="block text-xs text-slate-600">{ok ? `${n} ${inventoryNoun(s.pricingUnit, s.inventory.label, n)} free for these dates` : "Full or closed on these dates"}</span>
                           </span>
                         </label>

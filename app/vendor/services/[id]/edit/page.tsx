@@ -16,6 +16,7 @@ import { toApiUiError } from "@/utils/apiErrors";
 import { capacityFieldFor } from "@/lib/vendorServiceDefaults";
 import Loading from "@/app/components/atoms/Loading";
 import { SERVICE_STATUS_BADGE, SERVICE_STATUS_LABEL, availabilitySavedMessage, saveAvailability, serviceStatus } from "@/utils/serviceStatus";
+import { partnerPriceError, partnerPricePayload } from "@/utils/partnerPrice";
 import { useNotification } from "@/contexts/NotificationContext";
 
 type SectionId = "details" | "location" | "pricing" | "photos" | "description";
@@ -66,6 +67,7 @@ export default function EditServicePage() {
   const [description, setDescription] = useState("");
   const [weekdayPrice, setWeekdayPrice] = useState("");
   const [weekendPrice, setWeekendPrice] = useState("");
+  const [b2bPrice, setB2bPrice] = useState("");
   const [isAvailable, setIsAvailable] = useState(true);
   // The Bookings switch saves on its own, at once (round 2, NEW-1).
   const [availabilitySaving, setAvailabilitySaving] = useState(false);
@@ -116,6 +118,7 @@ export default function EditServicePage() {
       const weekend = data.prices?.find((p: any) => p.dayType === "weekend");
       setWeekdayPrice(weekday ? String(weekday.price) : "");
       setWeekendPrice(weekend ? String(weekend.price) : "");
+      setB2bPrice(data.b2bPrice != null ? String(data.b2bPrice) : "");
       setLoadState("ready");
     } catch (err) {
       setLoadError(toApiUiError(err, "We could not load this service.").message);
@@ -135,7 +138,8 @@ export default function EditServicePage() {
     getSubcategories(categoryId).then((subs) => setSubcategories(Array.isArray(subs) ? subs : [])).catch(() => setSubcategories([]));
   }, [categoryId]);
 
-  const isFormValid = name.trim().length >= 3 && Number(weekdayPrice) > 0 && description.trim().length >= 10;
+  const b2bError = partnerPriceError(b2bPrice, weekdayPrice, weekendPrice);
+  const isFormValid = !b2bError && name.trim().length >= 3 && Number(weekdayPrice) > 0 && description.trim().length >= 10;
 
   // Per-section completeness drives the progress bar and the Done / Needs-attention
   // badges, so a vendor sees at a glance what is filled and what is left.
@@ -207,6 +211,7 @@ export default function EditServicePage() {
           { price: Number(weekdayPrice), dayType: "weekday" },
           ...(weekendPrice ? [{ price: Number(weekendPrice), dayType: "weekend" }] : []),
         ],
+        b2bPrice: partnerPricePayload(b2bPrice),
       });
       if (submit) await submitServiceForReview(service.id);
       router.push(submit ? `/vendor/services?submitted=1` : `/vendor/services`);
@@ -399,6 +404,10 @@ export default function EditServicePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input label="Weekday price (₹)" name="weekdayPrice" type="number" inputMode="numeric" value={weekdayPrice} onChange={(e) => setWeekdayPrice(e.target.value)} placeholder="Required" />
               <Input label="Weekend price (₹)" name="weekendPrice" type="number" inputMode="numeric" value={weekendPrice} onChange={(e) => setWeekendPrice(e.target.value)} placeholder="Same as weekday" />
+            </div>
+            <div className="mt-4">
+              <Input label="Partner price (B2B, ₹, optional)" name="b2bPrice" type="number" inputMode="numeric" value={b2bPrice} onChange={(e) => setB2bPrice(e.target.value)} placeholder="Leave empty if none"
+                error={b2bError} hint="Only partners you accept see this price. It is used when they book you. Same price every day." />
             </div>
           </SectionCard>
 

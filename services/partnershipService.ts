@@ -36,6 +36,9 @@ export type Partnership = {
   note: string | null;
   iShareRates: boolean;
   theyShareRates: boolean;
+  /** When each side agreed to give the other its partner (B2B) price; null = off. */
+  iAgreedAt?: string | null;
+  theyAgreedAt?: string | null;
   myRateNote: string | null;
   theirRateNote: string | null;
   rateUpdatedAt: string | null;
@@ -82,6 +85,10 @@ export type PartnerServiceAvailability = {
   name: string;
   pricingUnit: string;
   inventory: { units: number | null; label: string };
+  /** Lowest public price (null if none). */
+  publicPrice?: number | null;
+  /** Their partner price for me: present only when they gave me their B2B price. */
+  partnerPrice?: number | null;
   days: PartnerServiceDay[];
 };
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { partnerPriceError, partnerPricePayload } from "@/utils/partnerPrice";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -144,6 +145,7 @@ export default function NewServicePage() {
   const [pricingUnit, setPricingUnit] = useState<PricingUnit>("PER_ROOM_NIGHT");
   const [weekdayPrice, setWeekdayPrice] = useState("");
   const [weekendPrice, setWeekendPrice] = useState("");
+  const [b2bPrice, setB2bPrice] = useState("");
   const [capacity, setCapacity] = useState("2");
   const [inclusionsText, setInclusionsText] = useState("");
   const [exclusionsText, setExclusionsText] = useState("");
@@ -167,6 +169,7 @@ export default function NewServicePage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const isSubmittingRef = useRef(false);
 
+  const b2bError = partnerPriceError(b2bPrice, weekdayPrice, weekendPrice);
   const errors = {
     name: name.trim().length < 3 ? "Give this service a clear name (at least 3 characters)." : undefined,
     subcategoryId: !subcategoryId ? "Choose a category and sub-category." : undefined,
@@ -183,7 +186,7 @@ export default function NewServicePage() {
     switch (s) {
       case 1: return !errors.name && !errors.subcategoryId && !errors.description;
       case 2: return !errors.city && !errors.state && !errors.street && !errors.postalCode;
-      case 3: return !errors.weekdayPrice && !errors.capacity && detailsMissing.length === 0;
+      case 3: return !errors.weekdayPrice && !errors.capacity && !b2bError && detailsMissing.length === 0;
       case 4: return true;
       case 5: return true;
       default: return false;
@@ -248,6 +251,7 @@ export default function NewServicePage() {
           isPrimary: true,
         }],
         prices,
+        ...(partnerPricePayload(b2bPrice) !== null ? { b2bPrice: partnerPricePayload(b2bPrice) } : {}),
       });
       router.replace(`/vendor/services`);
     } catch (err) {
@@ -257,7 +261,7 @@ export default function NewServicePage() {
       isSubmittingRef.current = false;
       setSubmitting(false);
     }
-  }, [vendorId, subcategoryId, name, description, shortDescription, capacity, pricingUnit, images, inclusionsText, exclusionsText, cancellationPolicy, city, state, street, postalCode, latitude, longitude, weekdayPrice, weekendPrice, listingDetails, router]);
+  }, [vendorId, subcategoryId, name, description, shortDescription, capacity, pricingUnit, images, inclusionsText, exclusionsText, cancellationPolicy, city, state, street, postalCode, latitude, longitude, weekdayPrice, weekendPrice, b2bPrice, listingDetails, router]);
 
   if (resolvingVendor) return <Loading />;
 
@@ -453,6 +457,8 @@ export default function NewServicePage() {
               <Input label="Base / Weekday price (₹)" name="weekdayPrice" type="number" value={weekdayPrice} onChange={(e) => setWeekdayPrice(e.target.value)} onBlur={() => markTouched("weekdayPrice")} placeholder="1500" error={touched.weekdayPrice ? errors.weekdayPrice : undefined} />
               <Input label="Weekend price (₹, optional)" name="weekendPrice" type="number" value={weekendPrice} onChange={(e) => setWeekendPrice(e.target.value)} placeholder="Same as weekday" />
             </div>
+            <Input label="Partner price (B2B, ₹, optional)" name="b2bPrice" type="number" inputMode="numeric" value={b2bPrice} onChange={(e) => setB2bPrice(e.target.value)} placeholder="Leave empty if none"
+              error={b2bError} hint="Only partners you accept see this price. It is used when they book you. Same price every day." />
 
             <div>
               <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2 mb-1 flex items-center gap-2">
