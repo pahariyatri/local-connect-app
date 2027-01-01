@@ -45,8 +45,8 @@ import {
  */
 
 const field = "w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-base text-slate-900 placeholder:text-slate-400 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-100";
-const label = "block text-sm font-semibold text-slate-800 mb-2";
-const chipBase = "min-h-[44px] px-4 rounded-full border text-sm font-semibold";
+const label = "block text-sm font-semibold text-slate-800 mb-1.5";
+const chipBase = "min-h-[44px] shrink-0 whitespace-nowrap px-4 rounded-full border text-sm font-semibold";
 const chipOn = "border-emerald-600 bg-emerald-50 text-emerald-800";
 const chipOff = "border-slate-300 bg-white text-slate-700";
 
@@ -223,13 +223,12 @@ function RequestJourney() {
   const placeChips = orderPlaces(places).filter((p) => !d.place || p.name.toLowerCase().includes(d.place.trim().toLowerCase())).slice(0, 10);
 
   return (
-    <main className="max-w-xl mx-auto px-4 pt-6 sm:pt-10 pb-56" data-testid="request-journey">
-      <p className="text-xs font-semibold text-emerald-700 mb-1" data-testid="rq-kicker">{forClient ? "Request for a client" : "Request a service"}</p>
-      <h1 className="text-2xl sm:text-3xl font-black text-slate-900">What do you need?</h1>
-      <p className="text-sm text-slate-600 mt-1">Tell us in a few taps. Our team will call or WhatsApp you.</p>
+    <main className="max-w-xl mx-auto px-4 pt-4 sm:pt-10 pb-48" data-testid="request-journey">
+      <p className="text-xs font-semibold text-emerald-700" data-testid="rq-kicker">{forClient ? "Request for a client" : "Request a service"}</p>
+      <h1 className="text-xl sm:text-3xl font-black text-slate-900">What do you need?</h1>
 
-      <div className="mt-6 space-y-7">
-        <div role="radiogroup" aria-label="What do you need" className="flex flex-wrap gap-2">
+      <div className="mt-3 space-y-4">
+        <div role="radiogroup" aria-label="What do you need" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
           {chips.map((c) => (
             <button key={c.id} type="button" role="radio" aria-checked={d.what === c.id} onClick={() => set("what", c.id)} data-testid={`rq-cat-${c.id}`}
               className={`${chipBase} ${d.what === c.id ? chipOn : chipOff}`}>{c.label}</button>
@@ -240,7 +239,7 @@ function RequestJourney() {
           <label htmlFor="rq-place" className={label}>Where?</label>
           <input id="rq-place" className={field} value={d.place} maxLength={120} onChange={(e) => set("place", e.target.value)} placeholder="Village or town, e.g. Tosh" autoComplete="off" />
           {placeChips.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2" aria-label="Places we cover">
+            <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" aria-label="Places we cover">
               {placeChips.map((p) => (
                 <button key={p.id} type="button" onClick={() => setD((x) => ({ ...x, place: p.name, to: x.to || p.name }))}
                   className={`${chipBase} ${d.place === p.name ? chipOn : chipOff}`}>{p.name}</button>
@@ -271,8 +270,8 @@ function RequestJourney() {
           {problem === "dates" && <p className="mt-2 text-sm text-red-700">{PROBLEM_TEXT.dates}</p>}
         </div>
 
-        <div className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-3 pl-4">
-          <div><p className="font-bold text-slate-900">People</p><p className="text-xs text-slate-500">How many are travelling?</p></div>
+        <div className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-3 py-1 pl-4">
+          <p className="font-bold text-slate-900">People</p>
           <div className="flex items-center gap-3">
             <button type="button" aria-label="Fewer people" onClick={() => set("guests", Math.max(1, d.guests - 1))} disabled={d.guests <= 1}
               className="w-11 h-11 rounded-full border border-slate-200 text-xl font-bold disabled:opacity-40">−</button>
@@ -352,13 +351,12 @@ function RequestJourney() {
             {problem && problem !== "dates" && (
               <p className="mb-1 text-xs font-semibold text-slate-700 text-center" data-testid="rq-blocked" aria-live="polite">{PROBLEM_TEXT[problem]}</p>
             )}
-            <p className="mb-2 text-xs text-slate-600 text-center" data-testid="rq-consent-text">{forClient ? AGENT_CONSENT_TEXT : SEND_CONSENT_TEXT}</p>
+            <p className="mb-2 text-[11px] leading-snug text-slate-600 text-center" data-testid="rq-consent-text">{forClient ? AGENT_CONSENT_TEXT : SEND_CONSENT_TEXT}</p>
             <div className={layoutStyles.actions} style={{ gridTemplateColumns: "minmax(0, 1fr)", marginLeft: 0 }}>
               <Button onClick={send} disabled={!!problem || busy} className={layoutStyles.primary} data-testid="rq-submit">
                 {busy ? "Sending…" : "Send request"}
               </Button>
             </div>
-            {!user && authStatus !== "hydrating" && <p className="mt-2 text-xs text-slate-500 text-center">Next, you enter your phone number so our team can reach you.</p>}
           </div>
         </div>,
         document.body,
