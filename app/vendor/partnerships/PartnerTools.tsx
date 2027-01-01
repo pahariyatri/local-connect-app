@@ -87,7 +87,7 @@ export function PartnerPriceAgreement({ p, onSaved }: { p: Partnership; onSaved:
     setBusy(true);
     setErr(null);
     try {
-      onSaved(await sharePartnerRates(p.id, share));
+      onSaved(await sharePartnerRates(p.id, share, share));
       setAsking(false);
     } catch (e) {
       setErr(toApiUiError(e, "Could not save that.").message);

@@ -1,3 +1,4 @@
+import { shareRatesBody } from "@/lib/shareRatesBody";
 import { api } from '@/lib/apiClient';
 
 /** Partner network (local-connect-api src/feature/vendor/partnership). Agents are vendors with type "agency". */
@@ -70,8 +71,9 @@ export const requestPartnership = async (partnerId: string, note?: string): Prom
 export const respondPartnership = async (id: number, accept: boolean): Promise<Partnership> =>
   unwrap(await api.patch(`/partnership/${id}/respond`, { accept }));
 
-export const sharePartnerRates = async (id: number, share: boolean): Promise<Partnership> =>
-  unwrap(await api.patch(`/partnership/${id}/share-rates`, { share }));
+/** Turning sharing ON needs the explicit agreement (the "I agree" line); the API rejects it otherwise. */
+export const sharePartnerRates = async (id: number, share: boolean, agreed = false): Promise<Partnership> =>
+  unwrap(await api.patch(`/partnership/${id}/share-rates`, shareRatesBody(share, agreed)));
 
 export const endPartnership = async (id: number): Promise<Partnership> =>
   unwrap(await api.patch(`/partnership/${id}/end`, {}));
